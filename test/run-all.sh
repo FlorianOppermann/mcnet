@@ -18,6 +18,9 @@ for f in $(ls test/de/oppermann/mcnet/SelfTest*.java | sort -V); do
   else
     echo "$t: FAILED"
     echo "$out" | grep -v '^ok' | tail -40
+    if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+      echo "$out" | grep -E '^FAIL|Exception' | head -5 | sed "s/^/::error title=$t::/"
+    fi
     failed=1
   fi
 done
@@ -26,5 +29,6 @@ if out=$(bash test/run-lobby-test.sh 2>&1); then
   echo "LobbyTest: $(echo "$out" | grep -c '^ok') checks OK"
 else
   echo "LobbyTest: FAILED"; echo "$out" | grep -v '^ok' | tail -40; failed=1
+  [[ -n "${GITHUB_ACTIONS:-}" ]] && echo "$out" | grep -E '^FAIL|error:' | head -5 | sed "s/^/::error title=LobbyTest::/"
 fi
 exit $failed
