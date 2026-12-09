@@ -97,12 +97,33 @@ final class ServerManager {
   private volatile Path nodesFile;
 
   /** Liest nodes.properties (weitere Knoten wie das Homelab). */
+  private volatile long nodesMtime;
+
   String loadNodes(Path file) {
     this.nodesFile = file;
+    nodesMtime = mtime(file);
     Nodes n = new Nodes(localNode(), file);
     String msg = n.reload();
     this.nodes = n;
     return msg;
+  }
+
+  private static long mtime(Path f) {
+    try {
+      return Files.exists(f) ? Files.getLastModifiedTime(f).toMillis() : 0;
+    } catch (IOException e) {
+      return 0;
+    }
+  }
+
+  /** nodes.properties von außen geändert (z. B. "mcnet node add")? Dann neu einlesen. */
+  boolean reloadNodesIfChanged() {
+    Path f = nodesFile;
+    if (f == null || mtime(f) == nodesMtime) {
+      return false;
+    }
+    log.info("nodes.properties geändert – Knoten: " + reloadNodes());
+    return true;
   }
 
   String reloadNodes() {
@@ -1213,6 +1234,7 @@ final class ServerManager {
 
   /** Alle 30 s: Zustand abgleichen und leere Server schlafen legen. */
   void idleTick() {
+    reloadNodesIfChanged();
     try {
       sync();
     } catch (RuntimeException e) {

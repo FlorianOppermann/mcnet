@@ -96,8 +96,9 @@ final class Nodes {
         Files.createDirectories(file.getParent());
         try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
           w.write("""
-              # Weitere Knoten (z. B. dein Homelab über Tailscale). Nach Änderungen: /mc nodes reload
-              # Die Zeilen gibt node-install.sh auf dem Knoten fertig aus. Beispiel:
+              # Weitere Knoten (z. B. dein Homelab über Tailscale). Änderungen werden automatisch übernommen.
+              # Am einfachsten: auf dem Knoten den Installer ausführen, dann hier "sudo mcnet node add <code>".
+              # Beispiel:
               # homelab.docker=http://100.101.102.103:2375
               # homelab.address=100.101.102.103
               # homelab.dir=/opt/mcnet-node/servers

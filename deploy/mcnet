@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# mcnet – manage the installation on this machine. Installed to /usr/local/bin/mcnet by install.sh.
+# mcnet – manage the installation on this machine (main server or node).
+# Installed to /usr/local/bin/mcnet by install.sh / node-install.sh.
 set -euo pipefail
 
 REPO="FlorianOppermann/mcnet"
 CONF=/etc/mcnet.conf
-MCNET_DIR="" MCNET_LANG=""
+MCNET_DIR="" MCNET_LANG="" MCNET_ROLE=""
 # shellcheck disable=SC1090
 [[ -f "$CONF" ]] && source "$CONF"
-MCNET_DIR="${MCNET_DIR:-/opt/mcnet}"
+ROLE="${MCNET_ROLE:-main}"
+if [[ "$ROLE" == node ]]; then MCNET_DIR="${MCNET_DIR:-/opt/mcnet-node}"; else MCNET_DIR="${MCNET_DIR:-/opt/mcnet}"; fi
 L="${MCNET_LANG:-}"
 if [[ -z "$L" ]]; then
   case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*|*_DE*|*_AT*|*_CH*) L=de ;; *) L=en ;; esac
@@ -23,10 +25,25 @@ env_get() { grep -E "^$1=" "$MCNET_DIR/.env" 2>/dev/null | tail -1 | cut -d= -f2
 env_set() {
   if grep -qE "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi
 }
+version() { cat "$MCNET_DIR/VERSION" 2>/dev/null || echo "?"; }
+node_name() { (source "$MCNET_DIR/node.conf" 2>/dev/null && echo "${NAME:-?}") || echo "?"; }
+
+usage_node() {
+  cat <<EOF
+mcnet $(version) – $(t "Knoten" "node") $(node_name) – $MCNET_DIR
+
+  mcnet status                 $(t "Tailscale, Docker-Proxy und Spiel-Server auf diesem Knoten" "Tailscale, Docker proxy and game servers on this node")
+  mcnet update [--force]       $(t "neueste Version von GitHub einspielen" "install the latest release from GitHub")
+  mcnet logs <server>          $(t "Log eines Spiel-Servers live verfolgen" "follow the log of a game server")
+  mcnet node code              $(t "Kopplungscode für den Hauptserver anzeigen" "show the pairing code for the main server")
+  mcnet version
+EOF
+}
 
 usage() {
+  if [[ "$ROLE" == node ]]; then usage_node; return; fi
   cat <<EOF
-mcnet $(cat "$MCNET_DIR/VERSION" 2>/dev/null || echo "?") – $MCNET_DIR
+mcnet $(version) – $MCNET_DIR
 
   mcnet status                 $(t "Zustand von Proxy, Lobby und Servern" "state of proxy, lobby and servers")
   mcnet update [--force] [--version vX.Y.Z]
@@ -39,13 +56,17 @@ mcnet $(cat "$MCNET_DIR/VERSION" 2>/dev/null || echo "?") – $MCNET_DIR
   mcnet dashboard              $(t "Tailscale + Web-Dashboard einrichten" "set up Tailscale + the web dashboard")
   mcnet bedrock                $(t "Bedrock-Crossplay (Geyser/Floodgate) einrichten oder aktualisieren" "set up or update Bedrock crossplay (Geyser/Floodgate)")
   mcnet config                 $(t ".env bearbeiten und übernehmen" "edit .env and apply it")
+  mcnet node add <code>        $(t "Knoten mit seinem Kopplungscode hinzufügen" "add a node using its pairing code")
+  mcnet node list | remove <name>
   mcnet version
 EOF
 }
 
+# ---------------------------------------------------------------- main server
+
 cmd_status() {
   in_dir
-  echo "mcnet $(cat VERSION 2>/dev/null || echo "?")  ·  $MCNET_DIR"
+  echo "mcnet $(version)  ·  $MCNET_DIR"
   echo
   docker compose ps --format 'table {{.Service}}\t{{.Status}}' 2>/dev/null || docker compose ps
   echo
@@ -63,6 +84,9 @@ cmd_status() {
   echo "Port:       ${port:-25565}"
   echo "Dashboard:  ${web:-$(t "nicht eingerichtet – mcnet dashboard" "not set up – mcnet dashboard")}"
   echo "$(t "Karte" "Map"):      Port ${map:-8100}  (/map)"
+  if [[ -f "$(nodes_file)" ]] && grep -qE '^[a-z][a-z0-9-]*\.docker=' "$(nodes_file)"; then
+    echo; echo "$(t "Knoten:" "Nodes:")"; cmd_node_list
+  fi
 }
 
 cmd_update() {
@@ -70,7 +94,7 @@ cmd_update() {
   local tmp
   tmp="$(mktemp)"
   curl -fsSL "https://raw.githubusercontent.com/${REPO}/main/get.sh" -o "$tmp" || die "$(t "GitHub nicht erreichbar." "Cannot reach GitHub.")"
-  bash "$tmp" --dir "$MCNET_DIR" --lang "$L" "$@"
+  bash "$tmp" --dir "$MCNET_DIR" --role "$ROLE" --lang "$L" "$@"
   rm -f "$tmp"
 }
 
@@ -93,16 +117,20 @@ cmd_restart() {
   esac
 }
 
-cmd_dashboard() {
-  need_root; in_dir
+ts_up() {
   if ! command -v tailscale >/dev/null 2>&1; then
     info "$(t "Installiere Tailscale …" "Installing Tailscale …")"
     curl -fsSL https://tailscale.com/install.sh | sh
   fi
-  if ! tailscale status >/dev/null 2>&1; then
+  if ! tailscale ip -4 >/dev/null 2>&1; then
     info "$(t "Melde diesen Server bei Tailscale an – öffne den Link, der gleich erscheint:" "Log this server in to Tailscale – open the link shown below:")"
-    tailscale up
+    tailscale up --hostname mcnet
   fi
+}
+
+cmd_dashboard() {
+  need_root; in_dir
+  ts_up
   info "$(t "Gebe das Dashboard im Tailnet frei (HTTPS) …" "Sharing the dashboard in your tailnet (HTTPS) …")"
   if ! tailscale serve --bg 8080; then
     warn "$(t "tailscale serve ist fehlgeschlagen. Meist müssen HTTPS-Zertifikate im Tailscale-Admin (DNS → HTTPS) einmal erlaubt werden – danach: mcnet dashboard" "tailscale serve failed. Usually HTTPS certificates must be enabled once in the Tailscale admin (DNS → HTTPS) – then run: mcnet dashboard")"
@@ -123,6 +151,144 @@ cmd_config() {
   docker compose up -d
 }
 
+# ---------------------------------------------------------------- nodes
+
+nodes_file() { echo "$MCNET_DIR/velocity/server/plugins/mcnet/nodes.properties"; }
+
+# Pairing code: the node's nodes.properties lines, base64 encoded
+node_code() {
+  local NAME="" MAXRAM="" PORTS="" PVE_NODE="" PVE_IP="" PVE_TYPE="" PVE_VMID="" PVE_TOKEN="" PVE_FP="" ip props
+  [[ -f "$MCNET_DIR/node.conf" ]] || die "$(t "Kein Knoten eingerichtet." "No node set up here.")"
+  # shellcheck disable=SC1091
+  source "$MCNET_DIR/node.conf"
+  ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
+  [[ -n "$ip" ]] || die "$(t "Tailscale hat keine IP – läuft es?" "Tailscale has no IP – is it running?")"
+  props="${NAME}.docker=http://${ip}:2375
+${NAME}.address=${ip}
+${NAME}.dir=${MCNET_DIR}/servers
+${NAME}.maxram=${MAXRAM}
+${NAME}.ports=${PORTS}"
+  if [[ -n "$PVE_TOKEN" ]]; then
+    props+="
+${NAME}.proxmox=https://${PVE_IP}:8006
+${NAME}.proxmox.token=root@pam!mcnet-${NAME}=${PVE_TOKEN}
+${NAME}.proxmox.node=${PVE_NODE}
+${NAME}.proxmox.vmid=${PVE_VMID}
+${NAME}.proxmox.type=${PVE_TYPE}
+${NAME}.proxmox.fingerprint=${PVE_FP}
+${NAME}.proxmox.idle=15"
+  fi
+  printf 'mcnet-node:%s' "$(printf '%s\n' "$props" | base64 -w0)"
+}
+
+cmd_node_add() {
+  need_root; in_dir
+  local code="${1:-}" props name docker addr pve f line
+  [[ "$code" == mcnet-node:* ]] || die "$(t "Aufruf: mcnet node add mcnet-node:… (Code vom Knoten)" "Usage: mcnet node add mcnet-node:… (code from the node)")"
+  props="$(printf '%s' "${code#mcnet-node:}" | base64 -d 2>/dev/null)" || die "$(t "Code ist beschädigt." "The code is damaged.")"
+  name="$(printf '%s\n' "$props" | sed -n 's/^\([a-z][a-z0-9-]*\)\.docker=.*/\1/p' | head -1)"
+  [[ "$name" =~ ^[a-z][a-z0-9-]{0,15}$ && "$name" != local ]] || die "$(t "Code ist beschädigt." "The code is damaged.")"
+  while IFS= read -r line; do
+    [[ -z "$line" ]] && continue
+    [[ "$line" =~ ^${name}\.[a-z.]+=[^[:cntrl:]]*$ ]] || die "$(t "Code enthält eine ungültige Zeile:" "The code contains an invalid line:") $line"
+  done <<<"$props"
+  docker="$(printf '%s\n' "$props" | sed -n "s/^${name}\.docker=//p")"
+  addr="$(printf '%s\n' "$props" | sed -n "s/^${name}\.address=//p")"
+  pve="$(printf '%s\n' "$props" | sed -n "s/^${name}\.proxmox=//p")"
+
+  info "$(t "Knoten" "Node") ${name} (${addr})"
+  ts_up
+  if curl -fsS --max-time 6 "${docker%/}/_ping" >/dev/null 2>&1; then
+    info "$(t "Docker auf dem Knoten ist erreichbar" "Docker on the node is reachable")"
+  else
+    warn "$(t "Docker auf ${addr}:2375 antwortet nicht – sind beide Rechner im selben Tailnet? (tailscale status)" "Docker on ${addr}:2375 does not answer – are both machines in the same tailnet? (tailscale status)")"
+  fi
+  if [[ -n "$pve" ]]; then
+    tailscale set --accept-routes >/dev/null 2>&1 || true
+    if curl -ksS --max-time 6 -o /dev/null "$pve" 2>/dev/null; then
+      info "$(t "Proxmox ist erreichbar" "Proxmox is reachable") (${pve})"
+    else
+      warn "$(t "Proxmox (${pve}) ist von hier nicht erreichbar. Ein Gerät im Heimnetz muss das Netz als Tailscale-Subnet-Router anbieten (tailscale set --advertise-routes=192.168.x.0/24) und die Route muss in der Tailscale-Admin-Konsole freigegeben sein. Bis dahin bleibt der Knoten einfach immer an." "Proxmox (${pve}) is not reachable from here. A device in your home network has to offer the network as a Tailscale subnet router (tailscale set --advertise-routes=192.168.x.0/24) and the route must be approved in the Tailscale admin console. Until then the node simply stays on.")"
+    fi
+  fi
+  f="$(nodes_file)"
+  mkdir -p "$(dirname "$f")"
+  touch "$f"
+  sed -i "/^${name}\./d; /^# mcnet node ${name}\$/d" "$f"
+  { echo "# mcnet node ${name}"; printf '%s\n' "$props"; } >> "$f"
+  chown 1000:1000 "$f" 2>/dev/null || true
+  chmod 600 "$f"
+  info "$(t "Eingetragen – mcnet übernimmt den Knoten innerhalb von 30 Sekunden." "Added – mcnet picks the node up within 30 seconds.")"
+  echo "    $(t "Prüfen im Spiel: /mc nodes   ·   Server dort anlegen: /mc create <name> <typ> node=${name}" "Check in game: /mc nodes   ·   create servers there: /mc create <name> <type> node=${name}")"
+}
+
+cmd_node_list() {
+  local f key url n
+  f="$(nodes_file)"
+  if [[ ! -f "$f" ]] || ! grep -qE '^[a-z][a-z0-9-]*\.docker=' "$f"; then
+    echo "$(t "Keine zusätzlichen Knoten." "No additional nodes.")"
+    return
+  fi
+  grep -E '^[a-z][a-z0-9-]*\.docker=' "$f" | while IFS='=' read -r key url; do
+    n="${key%.docker}"
+    if curl -fsS --max-time 4 "${url%/}/_ping" >/dev/null 2>&1; then echo "  ${n}  ${url}  $(t erreichbar reachable)"
+    else echo "  ${n}  ${url}  $(t "nicht erreichbar (schläft?)" "not reachable (asleep?)")"; fi
+  done
+}
+
+cmd_node_remove() {
+  need_root; in_dir
+  local name="${1:-}" f
+  [[ "$name" =~ ^[a-z][a-z0-9-]{0,15}$ ]] || die "$(t "Aufruf: mcnet node remove <name>" "Usage: mcnet node remove <name>")"
+  f="$(nodes_file)"
+  grep -q "^${name}\.docker=" "$f" 2>/dev/null || die "$(t "Diesen Knoten gibt es nicht:" "No such node:") ${name}"
+  sed -i "/^${name}\./d; /^# mcnet node ${name}\$/d" "$f"
+  info "$(t "Knoten ${name} entfernt. Server dort sind danach unbekannt – vorher mit /mc move umziehen." "Node ${name} removed. Servers there become unknown – move them first with /mc move.")"
+}
+
+cmd_node() {
+  local sub="${1:-}"
+  [[ $# -gt 0 ]] && shift
+  case "$sub" in
+    code)
+      [[ "$ROLE" == node ]] || die "$(t "Nur auf einem Knoten." "Only on a node.")"
+      if [[ "${1:-}" == --raw ]]; then node_code
+      else echo "$(t "Auf dem Hauptserver ausführen:" "Run on the main server:")"; echo; echo "  sudo mcnet node add $(node_code)"; echo; fi ;;
+    add) [[ "$ROLE" == main ]] || die "$(t "Nur auf dem Hauptserver." "Only on the main server.")"; cmd_node_add "$@" ;;
+    list|"") [[ "$ROLE" == main ]] || die "$(t "Nur auf dem Hauptserver." "Only on the main server.")"; in_dir; cmd_node_list ;;
+    remove|rm) [[ "$ROLE" == main ]] || die "$(t "Nur auf dem Hauptserver." "Only on the main server.")"; cmd_node_remove "$@" ;;
+    *) usage; exit 1 ;;
+  esac
+}
+
+cmd_node_status() {
+  echo "mcnet $(version) – $(t "Knoten" "node") $(node_name) – $MCNET_DIR"
+  echo
+  echo "Tailscale:     $(tailscale ip -4 2>/dev/null | head -n1 || true)"
+  echo "Docker-Proxy:  $(docker inspect -f '{{.State.Status}}' mcnet-node-proxy 2>/dev/null || t "fehlt" "missing")"
+  echo "$(t "Platte" "Disk"):        $(df -h --output=pcent "$MCNET_DIR" 2>/dev/null | tail -1 | tr -d ' ') $(t belegt used)"
+  echo
+  local servers
+  servers="$(docker ps -a --filter label=mcnet.managed=true --format '{{.Names}}\t{{.Status}}' | sed 's/^mcnet-//' || true)"
+  if [[ -n "$servers" ]]; then echo "$(t "Spiel-Server:" "Game servers:")"; echo "$servers" | sed 's/^/  /'
+  else echo "$(t "Noch keine Spiel-Server auf diesem Knoten." "No game servers on this node yet.")"; fi
+}
+
+# ---------------------------------------------------------------- dispatch
+
+if [[ "$ROLE" == node ]]; then
+  case "${1:-help}" in
+    status) cmd_node_status ;;
+    update|upgrade) shift; cmd_update "$@" ;;
+    logs|log) [[ -n "${2:-}" ]] || die "mcnet logs <server>"; docker logs -f --tail 200 "mcnet-$2" ;;
+    node) shift; cmd_node "$@" ;;
+    version|--version|-v) version ;;
+    help|-h|--help) usage_node ;;
+    *) usage_node; exit 1 ;;
+  esac
+  exit 0
+fi
+
 case "${1:-help}" in
   status) cmd_status ;;
   update|upgrade) shift; cmd_update "$@" ;;
@@ -134,7 +300,8 @@ case "${1:-help}" in
   dashboard) cmd_dashboard ;;
   bedrock) need_root; in_dir; bash bedrock.sh ;;
   config) cmd_config ;;
-  version|--version|-v) cat "$MCNET_DIR/VERSION" 2>/dev/null || echo "?" ;;
+  node) shift; cmd_node "$@" ;;
+  version|--version|-v) version ;;
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;
 esac

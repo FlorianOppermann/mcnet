@@ -35,8 +35,10 @@ Auf dem Server als root:
 curl -fsSL https://raw.githubusercontent.com/FlorianOppermann/mcnet/main/get.sh | sudo bash
 ```
 
-Der Installer lädt das neueste Release von GitHub nach `/opt/mcnet`, installiert bei Bedarf
-Docker und fragt kurz nach: Minecraft-Name (Admin), Port, RAM pro Server, wie viele Server
+Der Installer fragt zuerst, ob der Rechner **Hauptserver** (Proxy und Lobby, hier verbinden sich
+die Spieler) oder **Knoten** (zusätzlicher Rechner für Spiel-Server, siehe
+[Homelab-Knoten](#homelab-knoten)) werden soll. Als Hauptserver lädt er das neueste Release nach
+`/opt/mcnet`, installiert bei Bedarf Docker und fragt kurz nach: Minecraft-Name (Admin), Port, RAM pro Server, wie viele Server
 gleichzeitig laufen dürfen, und Zeitzone. Die Vorschläge in `[Klammern]` berechnet er aus dem
 RAM des Servers – Enter übernimmt sie. Auf Wunsch öffnet er die Ports in `ufw` und richtet
 Tailscale samt Web-Dashboard ein. In der **Cloud-Firewall** (z. B. Hetzner) musst du TCP 25565
@@ -49,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/FlorianOppermann/mcnet/main/get.sh 
   | sudo bash -s -- --admin DeinName --port 25565 --max-ram 4G --yes
 ```
 
-Weitere Optionen: `--dir`, `--version v0.14.0`, `--zip mcnet.zip` (offline), `--tailscale no`,
+Weitere Optionen: `--role main|node`, `--dir`, `--version v0.14.0`, `--zip mcnet.zip` (offline), `--tailscale no`,
 `--ufw no`, `--lang de|en`. Ein Zip-Release lässt sich auch von Hand entpacken und mit
 `./install.sh` einrichten.
 
@@ -66,6 +68,7 @@ Weitere Optionen: `--dir`, `--version v0.14.0`, `--zip mcnet.zip` (offline), `--
 | `sudo mcnet dashboard` | Tailscale + Web-Dashboard einrichten |
 | `sudo mcnet bedrock` | Bedrock-Crossplay einrichten/aktualisieren |
 | `sudo mcnet config` | `.env` bearbeiten und übernehmen |
+| `sudo mcnet node add <code>` · `mcnet node list` · `sudo mcnet node remove <name>` | Knoten verwalten |
 
 Beim Update werden nur die mcnet-Dateien ersetzt. Eine selbst geänderte `docker-compose.yml`
 wird vorher gesichert (`docker-compose.yml.bak-…`), eine geänderte `velocity.toml` bleibt
@@ -304,18 +307,28 @@ lxc.cgroup2.devices.allow: c 10:200 rwm
 lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file
 ```
 
-**2. Im LXC** (`node-install.sh` liegt im mcnet-Ordner):
+**2. Im LXC** denselben Einzeiler wie beim Hauptserver ausführen und **„2) Knoten“** wählen:
 
 ```bash
-bash node-install.sh homelab 8G       # Name und RAM-Budget für mcnet
+curl -fsSL https://raw.githubusercontent.com/FlorianOppermann/mcnet/main/get.sh | sudo bash
 ```
 
-Das Skript installiert Docker und Tailscale, startet die Docker-API **nur auf der Tailscale-IP**
-und gibt fünf Zeilen aus.
+Der Installer fragt nach Name (z. B. `homelab`) und RAM-Budget, installiert Docker und Tailscale
+(Link zum Anmelden erscheint) und startet die Docker-API **nur auf der Tailscale-IP**. Läuft er in
+einem Proxmox-LXC oder einer VM, bietet er die [Proxmox-Steuerung](#proxmox-steuerung-knoten-nur-bei-bedarf-an)
+gleich mit an. Am Ende zeigt er einen **Kopplungscode**.
 
-**3. Auf dem Hetzner-Server** (Tailscale muss dort laufen, siehe Dashboard) die Zeilen in
-`velocity/server/plugins/mcnet/nodes.properties` eintragen, dann im Spiel `/mc nodes reload`.
-`/mc nodes` zeigt, ob der Knoten erreichbar ist.
+**3. Auf dem Hauptserver** den angezeigten Befehl ausführen:
+
+```bash
+sudo mcnet node add mcnet-node:…
+```
+
+Der Befehl richtet bei Bedarf Tailscale ein, prüft, ob der Knoten erreichbar ist, und trägt ihn in
+`velocity/server/plugins/mcnet/nodes.properties` ein. mcnet übernimmt ihn innerhalb von 30 Sekunden,
+`/mc nodes` zeigt ihn an. Code verloren? Auf dem Knoten `mcnet node code`. Weitere Befehle auf dem
+Hauptserver: `mcnet node list`, `sudo mcnet node remove <name>`. Auf dem Knoten selbst gibt es
+`mcnet status`, `mcnet logs <server>` und `sudo mcnet update`.
 
 **4. Server dort anlegen:** `/mc create atm10 modpack 1.21.1 pack=curseforge:all-the-mods-10 loader=neoforge ram=8G node=homelab`
 – oder im Dashboard das Feld *Knoten* wählen. Alles andere (Start, Stop, Konsole, Dateien, Plugins,
@@ -333,37 +346,35 @@ Klonen, Zurücksetzen, Maps, Vorlagen) funktioniert wie auf Hetzner.
 mcnet kann den Container des Knotens über die Proxmox-API starten, sobald jemand einen
 Homelab-Server betreten will, und ihn herunterfahren, wenn dort 15 Minuten nichts läuft.
 
-**1. API-Token** – in der Proxmox-Shell (113 = ID des Containers):
+**Mit dem Installer (empfohlen):** Beim Einrichten des Knotens die Frage nach Proxmox mit Ja
+beantworten. Der Installer zeigt einen kurzen Block für die **Shell des Proxmox-Hosts**
+(Web-Oberfläche → Rechenzentrum → Host → Shell). Der legt ein API-Token an, gibt ihm nur das Recht,
+diesen einen Container zu starten und zu stoppen, und gibt eine Zeile `MCNET-PVE|…` aus. Diese Zeile
+im Installer einfügen – Token, Container-ID und Zertifikats-Fingerabdruck stecken dann im
+Kopplungscode. Nachträglich: auf dem Knoten `sudo mcnet update --force --proxmox yes`.
+
+**Hauptserver muss Proxmox erreichen** – über einen Tailscale-Subnet-Router im Heimnetz
+(`tailscale set --advertise-routes=192.168.x.0/24` auf einem Gerät zu Hause, Route in der
+Tailscale-Admin-Konsole freigeben). `mcnet node add` schaltet auf dem Hauptserver
+`--accept-routes` ein und prüft die Verbindung. Ohne Route bleibt der Knoten einfach immer an.
+
+**Von Hand** geht es weiterhin – in der Proxmox-Shell (113 = ID des Containers):
 
 ```bash
 pveum user token add root@pam mcnet --privsep 1
 pveum acl modify /vms/113 --tokens 'root@pam!mcnet' --roles PVEVMUser
-```
-
-Den angezeigten `value` (eine UUID) gibt es nur einmal – gleich notieren.
-
-**2. Fingerabdruck des Proxmox-Zertifikats** (Proxmox-Shell):
-
-```bash
 openssl x509 -noout -fingerprint -sha256 -in /etc/pve/local/pveproxy-ssl.pem 2>/dev/null \
   || openssl x509 -noout -fingerprint -sha256 -in /etc/pve/local/pve-ssl.pem
 ```
 
-**3. Hetzner muss Proxmox erreichen** – über deinen Tailscale-Subnet-Router:
-
-```bash
-tailscale set --accept-routes          # auf dem Hetzner-Server
-curl -sk https://192.168.1.10:8006 >/dev/null && echo erreichbar
-```
-
-**4. In `nodes.properties`** ergänzen und `/mc nodes reload`:
+und dann in `nodes.properties` ergänzen (wird nach dem Speichern automatisch übernommen):
 
 ```
 homelab.proxmox=https://192.168.1.10:8006
-homelab.proxmox.token=root@pam!mcnet=<value aus Schritt 1>
+homelab.proxmox.token=root@pam!mcnet=<value aus pveum>
 homelab.proxmox.node=pve
 homelab.proxmox.vmid=113
-homelab.proxmox.fingerprint=<SHA256 aus Schritt 2, z. B. AB:CD:…>
+homelab.proxmox.fingerprint=<SHA256, z. B. AB:CD:…>
 homelab.proxmox.idle=15
 ```
 

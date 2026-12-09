@@ -327,6 +327,22 @@ public class SelfTest13 {
     check(Monitor.plan(survival, Set.of()).equals(List.of("list", "tick query", "tps", "mspt", "paper chunkinfo *", "execute if entity @e"))
         && Monitor.plan(modded, Set.of("tick query")).equals(List.of("list", "neoforge tps", "execute if entity @e")), "Befehlsliste je Server-Typ");
 
+    // Block aus "mcnet node add" (Kopplungscode) muss sich so einlesen lassen
+    Properties np = new Properties();
+    np.load(new java.io.StringReader("# mcnet node homelab\nhomelab.docker=http://100.64.1.5:2375\nhomelab.address=100.64.1.5\n"
+        + "homelab.dir=/opt/mcnet-node/servers\nhomelab.maxram=6G\nhomelab.ports=25600-25699\nhomelab.proxmox=https://192.168.1.10:8006\n"
+        + "homelab.proxmox.token=root@pam!mcnet-homelab=11111111-2222-3333-4444-555555555555\nhomelab.proxmox.node=pve\n"
+        + "homelab.proxmox.vmid=113\nhomelab.proxmox.type=lxc\nhomelab.proxmox.fingerprint=" + "AB:".repeat(31) + "AB\nhomelab.proxmox.idle=15\n"));
+    Nodes.Node pn = Nodes.parse("homelab", np);
+    check(pn.maxRamMb == 6144 && pn.proxmox != null && pn.portFrom == 25600 && pn.powerIdleMinutes == 15, "Kopplungscode-Block wird als Knoten mit Proxmox erkannt");
+
+    // nodes.properties von außen geändert (mcnet node add) → wird von selbst neu geladen
+    check(!mgr.reloadNodesIfChanged(), "nodes.properties unverändert: nichts tun");
+    Files.writeString(data.resolve("nodes.properties"), Files.readString(data.resolve("nodes.properties"))
+        + "zweit.docker=http://127.0.0.1:1\nzweit.address=127.0.0.1\nzweit.maxram=4G\n");
+    Files.setLastModifiedTime(data.resolve("nodes.properties"), java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000));
+    check(mgr.reloadNodesIfChanged() && mgr.nodes().get("zweit") != null && !mgr.reloadNodesIfChanged(), "Geänderte nodes.properties automatisch übernommen");
+
     // ============================================================ Web
     McCommand mc = new McCommand(px, mgr, st, cfg);
     LobbyBridge bridge = new LobbyBridge(mgr, mc, st, new SelfTest3.NullLogger());

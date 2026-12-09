@@ -62,11 +62,16 @@ few questions (admin Minecraft name, port, RAM per server, how many servers may 
 zone) with suggestions based on the machine's RAM. Optionally it opens the ports in `ufw` and sets up
 Tailscale plus the web dashboard. Open TCP 25565 and TCP 8100 (live map) in your cloud firewall.
 
+It first asks whether the machine becomes the **main server** (proxy and lobby, players connect
+here) or a **node** – an extra machine, e.g. a Proxmox container at home, that runs game servers for
+an existing main server. A node ends with a pairing code; run `sudo mcnet node add <code>` on the main
+server and the node is connected (optionally including Proxmox power control).
+
 Unattended:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/FlorianOppermann/mcnet/main/get.sh \
-  | sudo bash -s -- --admin YourName --port 25565 --max-ram 4G --yes
+  | sudo bash -s -- --role main --admin YourName --port 25565 --max-ram 4G --yes
 ```
 
 Afterwards the `mcnet` command manages the installation:
@@ -76,6 +81,7 @@ mcnet status            # proxy, lobby and game servers
 sudo mcnet update       # latest release – worlds, .env and settings stay
 mcnet logs [velocity|lobby|<server>]
 sudo mcnet dashboard    # Tailscale + web dashboard
+sudo mcnet node add <code>   # connect a node
 mcnet help
 ```
 

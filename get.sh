@@ -6,7 +6,9 @@
 # Run it again (or "mcnet update") to update: worlds, .env and your configuration stay.
 #
 # Options (after "bash -s --" when piping):
-#   --dir PATH          installation folder (default /opt/mcnet)
+#   --role main|node    main server (proxy, lobby – players connect here) or an extra node
+#                       for game servers; asked on the first install
+#   --dir PATH          installation folder (default /opt/mcnet, nodes /opt/mcnet-node)
 #   --version vX.Y.Z    a specific release instead of the latest
 #   --zip FILE          install from a downloaded mcnet.zip instead of GitHub
 #   --force             reinstall even if this version is already installed
@@ -15,7 +17,8 @@
 set -euo pipefail
 
 REPO="FlorianOppermann/mcnet"
-DIR="/opt/mcnet"
+DIR=""
+ROLE=""
 WANT="latest"
 ZIP=""
 FORCE=0
@@ -24,11 +27,12 @@ PASS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dir) DIR="${2:?}"; shift 2 ;;
+    --role) ROLE="${2:?}"; shift 2 ;;
     --version) WANT="${2:?}"; shift 2 ;;
     --zip) ZIP="${2:?}"; shift 2 ;;
     --force) FORCE=1; shift ;;
     --lang) L="${2:?}"; shift 2 ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) PASS+=("$1"); shift ;;
   esac
 done
@@ -39,6 +43,34 @@ t() { if [[ "$L" == de ]]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
 info() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m  %s\n' "$*"; }
 die()  { printf '\033[1;31m%s\033[0m %s\n' "$(t FEHLER: ERROR:)" "$*" >&2; exit 1; }
+
+# --- Role: main server or node ------------------------------------------------------
+if [[ -z "$ROLE" && -f /etc/mcnet.conf ]]; then
+  ROLE="$(sed -n 's/^MCNET_ROLE=//p' /etc/mcnet.conf | tail -1)"
+  [[ -z "$DIR" ]] && DIR="$(sed -n 's/^MCNET_DIR=//p' /etc/mcnet.conf | tail -1)"
+  ROLE="${ROLE:-main}"
+fi
+if [[ -z "$ROLE" ]]; then
+  if [[ -f "${DIR:-/opt/mcnet}/.env" ]]; then ROLE=main
+  elif [[ -f "${DIR:-/opt/mcnet-node}/docker-compose.yml" ]] && grep -q 'mcnet-node' "${DIR:-/opt/mcnet-node}/docker-compose.yml"; then ROLE=node
+  elif { true </dev/tty; } 2>/dev/null && [[ " ${PASS[*]:-} " != *" --yes "* ]]; then
+    {
+      echo
+      echo "$(t "Was soll dieser Rechner werden?" "What should this machine become?")"
+      echo "  1) $(t "Hauptserver – Proxy und Lobby, hier verbinden sich die Spieler" "Main server – proxy and lobby, players connect here")"
+      echo "  2) $(t "Knoten – zusätzlicher Rechner für Spiel-Server eines bestehenden Hauptservers" "Node – extra machine for the game servers of an existing main server")"
+      printf '\033[1;35m?\033[0m  %s [1] ' "$(t "Auswahl" "Choice")"
+    } >/dev/tty
+    IFS= read -r choice </dev/tty || true
+    case "${choice:-1}" in 2|k|K|n|N|node|knoten|Knoten) ROLE=node ;; *) ROLE=main ;; esac
+  else
+    ROLE=main
+  fi
+fi
+[[ "$ROLE" == main || "$ROLE" == node ]] || die "--role main|node"
+if [[ -z "$DIR" ]]; then
+  if [[ "$ROLE" == node ]]; then DIR=/opt/mcnet-node; else DIR=/opt/mcnet; fi
+fi
 
 [[ $EUID -eq 0 ]] || die "$(t "Bitte als root ausführen: curl -fsSL … | sudo bash" "Please run as root: curl -fsSL … | sudo bash")"
 [[ "$(uname -s)" == Linux ]] || die "$(t "mcnet läuft nur unter Linux." "mcnet runs on Linux only.")"
@@ -71,7 +103,7 @@ else
   URL="$(printf '%s' "$JSON" | grep -o '"browser_download_url": *"[^"]*/mcnet\.zip"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/')"
   [[ -n "$URL" ]] || die "$(t "Im Release ${TAG} fehlt mcnet.zip." "Release ${TAG} has no mcnet.zip.")"
   INSTALLED="$(cat "$DIR/VERSION" 2>/dev/null || true)"
-  if [[ -f "$DIR/.env" && "v${INSTALLED}" == "$TAG" && $FORCE -eq 0 ]]; then
+  if [[ ( -f "$DIR/.env" || -f "$DIR/node.conf" ) && "v${INSTALLED}" == "$TAG" && $FORCE -eq 0 ]]; then
     info "$(t "mcnet ${INSTALLED} ist schon aktuell." "mcnet ${INSTALLED} is already up to date.") ($(t "Neu einspielen mit --force" "reinstall with --force"))"
     exit 0
   fi
@@ -80,9 +112,24 @@ else
 fi
 unzip -q "$TMP/mcnet.zip" -d "$TMP/x"
 SRC="$TMP/x/mcnet"
-[[ -f "$SRC/install.sh" && -f "$SRC/velocity/plugins/mcnet-velocity.jar" ]] || die "$(t "mcnet.zip ist unvollständig." "mcnet.zip is incomplete.")"
+[[ -f "$SRC/install.sh" && -f "$SRC/node-install.sh" && -f "$SRC/velocity/plugins/mcnet-velocity.jar" ]] || die "$(t "mcnet.zip ist unvollständig." "mcnet.zip is incomplete.")"
 
-# --- Copy files (keeps .env, data/, velocity/server/, extra plugins) --------------------
+# --- Node: only the node script and the mcnet command ----------------------------------
+if [[ "$ROLE" == node ]]; then
+  UPDATE=0
+  [[ -f "$DIR/node.conf" || -f "$DIR/docker-compose.yml" ]] && UPDATE=1
+  info "$( [[ $UPDATE -eq 1 ]] && t "Aktualisiere Knoten in" "Updating node in" || t "Installiere Knoten nach" "Installing node to") ${DIR}"
+  mkdir -p "$DIR"
+  for f in node-install.sh mcnet VERSION README.md README.de.md LICENSE THIRD_PARTY_NOTICES.md; do
+    [[ -f "$SRC/$f" ]] && cp "$SRC/$f" "$DIR/$f"
+  done
+  chmod +x "$DIR/node-install.sh" "$DIR/mcnet"
+  ARGS=(--lang "$L")
+  [[ $UPDATE -eq 1 ]] && ARGS+=(--update)
+  exec bash "$DIR/node-install.sh" "${ARGS[@]}" "${PASS[@]}"
+fi
+
+# --- Main server: copy files (keeps .env, data/, velocity/server/, extra plugins) -----------
 UPDATE=0
 [[ -f "$DIR/.env" ]] && UPDATE=1
 if [[ $UPDATE -eq 1 ]]; then
