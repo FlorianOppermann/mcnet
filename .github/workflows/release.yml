@@ -1,8 +1,12 @@
 name: Release
 
+# Two ways to publish a release:
+#  - Actions → Release → "Run workflow": creates v<version from velocity-plugin.json> from main
+#  - or publish a release on GitHub yourself: the files are built and attached to it
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -20,8 +24,19 @@ jobs:
         run: bash test/run-all.sh
       - name: Package
         run: ./package.sh
+      - name: Version
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v$(cat dist/mcnet/VERSION)" >> "$GITHUB_OUTPUT"
+          fi
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          name: mcnet ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           files: |
             dist/mcnet.zip
