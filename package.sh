@@ -12,7 +12,8 @@ cp deploy/docker-compose.yml deploy/install.sh deploy/node-install.sh deploy/imp
 cp -r deploy/velocity/config dist/mcnet/velocity/
 cp plugin/build/mcnet-velocity.jar dist/mcnet/velocity/plugins/
 cp lobby/build/mcnet-lobby.jar dist/mcnet/lobby/
-cp README.md README.de.md LICENSE THIRD_PARTY_NOTICES.md dist/mcnet/
-chmod +x dist/mcnet/*.sh
+cp deploy/mcnet README.md README.de.md LICENSE THIRD_PARTY_NOTICES.md dist/mcnet/
+grep -o '"version": *"[^"]*"' plugin/src/main/resources/velocity-plugin.json | sed -E 's/.*"([^"]*)"$/\1/' > dist/mcnet/VERSION
+chmod +x dist/mcnet/*.sh dist/mcnet/mcnet
 (cd dist && zip -qr mcnet.zip mcnet)
 echo "OK: dist/mcnet.zip"

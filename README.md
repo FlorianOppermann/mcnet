@@ -51,17 +51,36 @@ Players ──► Velocity (25565) ──► Lobby (Paper)
 
 ## Install
 
-Download `mcnet.zip` from the [latest release](https://github.com/FlorianOppermann/mcnet/releases)
-(or build it yourself, see below), then on the server:
+On a Debian/Ubuntu server, as root:
 
 ```bash
-unzip mcnet.zip -d /opt && cd /opt/mcnet
-./install.sh YourMinecraftName
+curl -fsSL https://raw.githubusercontent.com/FlorianOppermann/mcnet/main/get.sh | sudo bash
 ```
 
-The script installs Docker if needed, creates `.env` with a random forwarding secret and starts
-everything with Docker Compose. Configuration, commands, the dashboard, the second host, Discord and
-all other features are described in [README.de.md](README.de.md).
+The installer downloads the latest release to `/opt/mcnet`, installs Docker if needed and asks a
+few questions (admin Minecraft name, port, RAM per server, how many servers may run at once, time
+zone) with suggestions based on the machine's RAM. Optionally it opens the ports in `ufw` and sets up
+Tailscale plus the web dashboard. Open TCP 25565 and TCP 8100 (live map) in your cloud firewall.
+
+Unattended:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FlorianOppermann/mcnet/main/get.sh \
+  | sudo bash -s -- --admin YourName --port 25565 --max-ram 4G --yes
+```
+
+Afterwards the `mcnet` command manages the installation:
+
+```bash
+mcnet status            # proxy, lobby and game servers
+sudo mcnet update       # latest release – worlds, .env and settings stay
+mcnet logs [velocity|lobby|<server>]
+sudo mcnet dashboard    # Tailscale + web dashboard
+mcnet help
+```
+
+The installer speaks German or English depending on the system locale (`--lang de|en`).
+All features are described in [README.de.md](README.de.md).
 
 ## Build from source
 
@@ -87,7 +106,8 @@ monitor.
 | `plugin/` | Velocity plugin: server manager, commands, dashboard, Discord, live map, monitor |
 | `plugin/src/main/resources/web`, `…/map` | Dashboard and map front-ends (plain JS, no build step) |
 | `lobby/` | Paper plugin for the lobby: menus, dialogs, NPCs, portals, parkour |
-| `deploy/` | `docker-compose.yml`, install scripts, Velocity config |
+| `get.sh` | One-line installer/updater (downloads the latest release) |
+| `deploy/` | `docker-compose.yml`, `install.sh`, the `mcnet` command, node/import/Bedrock scripts, Velocity config |
 | `test/` | Self-tests, lobby test, demo launchers |
 
 ## Security notes

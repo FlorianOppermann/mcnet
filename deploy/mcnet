@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# mcnet – manage the installation on this machine. Installed to /usr/local/bin/mcnet by install.sh.
+set -euo pipefail
+
+REPO="FlorianOppermann/mcnet"
+CONF=/etc/mcnet.conf
+MCNET_DIR="" MCNET_LANG=""
+# shellcheck disable=SC1090
+[[ -f "$CONF" ]] && source "$CONF"
+MCNET_DIR="${MCNET_DIR:-/opt/mcnet}"
+L="${MCNET_LANG:-}"
+if [[ -z "$L" ]]; then
+  case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*|*_DE*|*_AT*|*_CH*) L=de ;; *) L=en ;; esac
+fi
+t() { if [[ "$L" == de ]]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+info() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m!!\033[0m  %s\n' "$*"; }
+die()  { printf '\033[1;31m%s\033[0m %s\n' "$(t FEHLER: ERROR:)" "$*" >&2; exit 1; }
+
+need_root() { [[ $EUID -eq 0 ]] || die "$(t "Bitte mit sudo ausführen." "Please run with sudo.")"; }
+in_dir() { [[ -f "$MCNET_DIR/docker-compose.yml" ]] || die "$(t "Keine Installation in" "No installation in") $MCNET_DIR"; cd "$MCNET_DIR"; }
+env_get() { grep -E "^$1=" "$MCNET_DIR/.env" 2>/dev/null | tail -1 | cut -d= -f2- || true; }
+env_set() {
+  if grep -qE "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi
+}
+
+usage() {
+  cat <<EOF
+mcnet $(cat "$MCNET_DIR/VERSION" 2>/dev/null || echo "?") – $MCNET_DIR
+
+  mcnet status                 $(t "Zustand von Proxy, Lobby und Servern" "state of proxy, lobby and servers")
+  mcnet update [--force] [--version vX.Y.Z]
+                               $(t "neueste Version von GitHub einspielen (Welten und .env bleiben)" "install the latest release from GitHub (worlds and .env stay)")
+  mcnet logs [velocity|lobby|<server>]
+                               $(t "Log live verfolgen (Strg+C beendet)" "follow a log (Ctrl+C to quit)")
+  mcnet restart [velocity|lobby|all]
+  mcnet start | stop           $(t "ganzes Netzwerk starten/stoppen" "start/stop the whole network")
+  mcnet console                $(t "Velocity-Konsole (verlassen: Strg+P, Strg+Q)" "Velocity console (leave: Ctrl+P, Ctrl+Q)")
+  mcnet dashboard              $(t "Tailscale + Web-Dashboard einrichten" "set up Tailscale + the web dashboard")
+  mcnet bedrock                $(t "Bedrock-Crossplay (Geyser/Floodgate) einrichten oder aktualisieren" "set up or update Bedrock crossplay (Geyser/Floodgate)")
+  mcnet config                 $(t ".env bearbeiten und übernehmen" "edit .env and apply it")
+  mcnet version
+EOF
+}
+
+cmd_status() {
+  in_dir
+  echo "mcnet $(cat VERSION 2>/dev/null || echo "?")  ·  $MCNET_DIR"
+  echo
+  docker compose ps --format 'table {{.Service}}\t{{.Status}}' 2>/dev/null || docker compose ps
+  echo
+  local servers
+  servers="$(docker ps -a --filter label=mcnet.managed=true --format '{{.Names}}\t{{.Status}}' | sed 's/^mcnet-//' || true)"
+  if [[ -n "$servers" ]]; then
+    echo "$(t "Spiel-Server (lokal):" "Game servers (local):")"
+    echo "$servers" | sed 's/^/  /'
+  else
+    echo "$(t "Noch keine Spiel-Server – im Spiel: /mc create <name> paper" "No game servers yet – in game: /mc create <name> paper")"
+  fi
+  echo
+  local port web map
+  port="$(env_get MC_PORT)"; web="$(env_get MCNET_WEB_URL)"; map="$(env_get MAP_PORT)"
+  echo "Port:       ${port:-25565}"
+  echo "Dashboard:  ${web:-$(t "nicht eingerichtet – mcnet dashboard" "not set up – mcnet dashboard")}"
+  echo "$(t "Karte" "Map"):      Port ${map:-8100}  (/map)"
+}
+
+cmd_update() {
+  need_root
+  local tmp
+  tmp="$(mktemp)"
+  curl -fsSL "https://raw.githubusercontent.com/${REPO}/main/get.sh" -o "$tmp" || die "$(t "GitHub nicht erreichbar." "Cannot reach GitHub.")"
+  bash "$tmp" --dir "$MCNET_DIR" --lang "$L" "$@"
+  rm -f "$tmp"
+}
+
+cmd_logs() {
+  in_dir
+  case "${1:-velocity}" in
+    velocity|proxy) docker compose logs -f --tail 200 velocity ;;
+    lobby) docker compose logs -f --tail 200 lobby ;;
+    *) docker logs -f --tail 200 "mcnet-$1" ;;
+  esac
+}
+
+cmd_restart() {
+  need_root; in_dir
+  case "${1:-velocity}" in
+    velocity|proxy) docker compose restart velocity ;;
+    lobby) docker compose restart lobby ;;
+    all) docker compose restart ;;
+    *) die "$(t "velocity, lobby oder all" "velocity, lobby or all")" ;;
+  esac
+}
+
+cmd_dashboard() {
+  need_root; in_dir
+  if ! command -v tailscale >/dev/null 2>&1; then
+    info "$(t "Installiere Tailscale …" "Installing Tailscale …")"
+    curl -fsSL https://tailscale.com/install.sh | sh
+  fi
+  if ! tailscale status >/dev/null 2>&1; then
+    info "$(t "Melde diesen Server bei Tailscale an – öffne den Link, der gleich erscheint:" "Log this server in to Tailscale – open the link shown below:")"
+    tailscale up
+  fi
+  info "$(t "Gebe das Dashboard im Tailnet frei (HTTPS) …" "Sharing the dashboard in your tailnet (HTTPS) …")"
+  if ! tailscale serve --bg 8080; then
+    warn "$(t "tailscale serve ist fehlgeschlagen. Meist müssen HTTPS-Zertifikate im Tailscale-Admin (DNS → HTTPS) einmal erlaubt werden – danach: mcnet dashboard" "tailscale serve failed. Usually HTTPS certificates must be enabled once in the Tailscale admin (DNS → HTTPS) – then run: mcnet dashboard")"
+    return 1
+  fi
+  local name
+  name="$(tailscale status --json 2>/dev/null | grep -o '"DNSName": *"[^"]*"' | head -1 | sed -E 's/.*"([^"]*)"$/\1/; s/\.$//')"
+  [[ -n "$name" ]] || die "$(t "Tailscale-Name nicht gefunden." "Tailscale name not found.")"
+  env_set MCNET_WEB_URL "https://${name}"
+  docker compose up -d velocity >/dev/null
+  info "Dashboard: https://${name}  ($(t "Konto anlegen: im Spiel /mc web" "create an account: /mc web in game"))"
+}
+
+cmd_config() {
+  need_root; in_dir
+  "${EDITOR:-nano}" .env
+  info "$(t "Übernehme Änderungen …" "Applying changes …")"
+  docker compose up -d
+}
+
+case "${1:-help}" in
+  status) cmd_status ;;
+  update|upgrade) shift; cmd_update "$@" ;;
+  logs|log) shift; cmd_logs "$@" ;;
+  restart) shift; cmd_restart "$@" ;;
+  start) need_root; in_dir; docker compose up -d ;;
+  stop) need_root; in_dir; docker compose stop ;;
+  console) in_dir; docker attach mcnet-velocity ;;
+  dashboard) cmd_dashboard ;;
+  bedrock) need_root; in_dir; bash bedrock.sh ;;
+  config) cmd_config ;;
+  version|--version|-v) cat "$MCNET_DIR/VERSION" 2>/dev/null || echo "?" ;;
+  help|-h|--help) usage ;;
+  *) usage; exit 1 ;;
+esac

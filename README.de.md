@@ -27,21 +27,50 @@ Spieler ──► Velocity (Port 25565) ──► Lobby (Paper)
   (`/mc join`, `/server`, Klick in `/mc list`) startet er automatisch wieder. Die
   Welt bleibt dabei erhalten.
 
-## Installation (Hetzner, Debian 12/13, ARM oder x86)
+## Installation (Debian/Ubuntu, ARM oder x86)
+
+Auf dem Server als root:
 
 ```bash
-# Ordner hochladen, z. B. vom Mac:
-scp -r mcnet root@<server-ip>:/opt/
-
-ssh root@<server-ip>
-cd /opt/mcnet
-chmod +x install.sh
-./install.sh DeinMinecraftName
+curl -fsSL https://raw.githubusercontent.com/FlorianOppermann/mcnet/main/get.sh | sudo bash
 ```
 
-Das Skript installiert Docker, falls es fehlt. Danach erzeugt es `.env` mit einem
-zufälligen Forwarding-Secret und startet alles. In der **Hetzner Cloud Firewall**
-muss TCP 25565 offen sein.
+Der Installer lädt das neueste Release von GitHub nach `/opt/mcnet`, installiert bei Bedarf
+Docker und fragt kurz nach: Minecraft-Name (Admin), Port, RAM pro Server, wie viele Server
+gleichzeitig laufen dürfen, und Zeitzone. Die Vorschläge in `[Klammern]` berechnet er aus dem
+RAM des Servers – Enter übernimmt sie. Auf Wunsch öffnet er die Ports in `ufw` und richtet
+Tailscale samt Web-Dashboard ein. In der **Cloud-Firewall** (z. B. Hetzner) musst du TCP 25565
+und TCP 8100 (Live-Karte) selbst freigeben.
+
+Ohne Fragen, z. B. für Skripte:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FlorianOppermann/mcnet/main/get.sh \
+  | sudo bash -s -- --admin DeinName --port 25565 --max-ram 4G --yes
+```
+
+Weitere Optionen: `--dir`, `--version v0.14.0`, `--zip mcnet.zip` (offline), `--tailscale no`,
+`--ufw no`, `--lang de|en`. Ein Zip-Release lässt sich auch von Hand entpacken und mit
+`./install.sh` einrichten.
+
+### Der Befehl `mcnet`
+
+| Befehl | |
+|---|---|
+| `mcnet status` | Zustand von Proxy, Lobby und Spiel-Servern, Port, Dashboard-Adresse |
+| `sudo mcnet update` | neueste Version einspielen – Welten, `.env` und Einstellungen bleiben |
+| `mcnet logs [velocity\|lobby\|<server>]` | Log live verfolgen |
+| `sudo mcnet restart [velocity\|lobby\|all]` | neu starten |
+| `sudo mcnet start` / `stop` | ganzes Netzwerk starten/stoppen |
+| `mcnet console` | Velocity-Konsole (verlassen mit Strg+P, Strg+Q) |
+| `sudo mcnet dashboard` | Tailscale + Web-Dashboard einrichten |
+| `sudo mcnet bedrock` | Bedrock-Crossplay einrichten/aktualisieren |
+| `sudo mcnet config` | `.env` bearbeiten und übernehmen |
+
+Beim Update werden nur die mcnet-Dateien ersetzt. Eine selbst geänderte `docker-compose.yml`
+wird vorher gesichert (`docker-compose.yml.bak-…`), eine geänderte `velocity.toml` bleibt
+unangetastet. ViaVersion/ViaBackwards werden bei jedem Update neu geladen, damit neue
+Minecraft-Versionen sofort gehen.
 
 > **Läuft auf dem Server schon ein anderer Minecraft-Server auf 25565** (z. B.
 > Craftoria per systemd)? Dann setzt du in `.env` `MC_PORT=25566` und rufst
@@ -592,7 +621,8 @@ selbst brauchen zusammen ungefähr 2,5 GB. Auf einem 8-GB-Server bleiben also et
 ## Betrieb
 
 ```bash
-docker compose logs -f velocity        # Proxy + mcnet-Plugin
+mcnet logs                             # Proxy + mcnet-Plugin
+docker compose logs -f velocity        # dasselbe von Hand
 docker logs -f mcnet-<name>            # ein bestimmter Server
 docker ps -a --filter label=mcnet.managed=true
 docker compose pull && docker compose up -d   # Velocity/Lobby aktualisieren
@@ -600,9 +630,9 @@ docker compose pull && docker compose up -d   # Velocity/Lobby aktualisieren
 
 **Backup:** Alles Wichtige liegt in `data/` (Welten) und `.env`.
 
-**Plugin aktualisieren:** Neues `mcnet-velocity.jar` nach `velocity/plugins/` kopieren,
-dann `docker compose restart velocity`. Hat sich die `docker-compose.yml` geändert (z. B. neuer Port),
-stattdessen `docker compose up -d`.
+**Aktualisieren:** `sudo mcnet update` (siehe [Installation](#installation-debianubuntu-arm-oder-x86)).
+Von Hand geht es weiterhin: neues `mcnet-velocity.jar` nach `velocity/plugins/`, dann
+`docker compose restart velocity`.
 
 ## Grenzen dieser Version
 
