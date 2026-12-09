@@ -1,0 +1,26 @@
+name: mcnet-lobby
+version: 0.13.1
+main: de.oppermann.mcnet.lobby.LobbyPlugin
+api-version: '1.21'
+description: Lobby für mcnet – Server-Kompass, Schutz, Doppelsprung, Admin-Menü
+author: Florian Oppermann
+commands:
+  menu:
+    description: Serverauswahl öffnen
+    aliases: [servers]
+  adminmenu:
+    description: Admin-Menü öffnen
+    aliases: [am]
+  build:
+    description: Baumodus an/aus (Admins)
+  lobbyop:
+    description: OP in der Lobby vergeben (Admins)
+    usage: /lobbyop <spieler>
+  npc:
+    description: NPCs verwalten (Admins) – create|remove|skin|target
+  portal:
+    description: Portale verwalten (Admins) – pos1|pos2|create|remove
+  warp:
+    description: Zu einem Ort in der Lobby teleportieren (/warp list)
+  parkour:
+    description: Parkour-Strecken der Lobby (/parkour leave beendet)

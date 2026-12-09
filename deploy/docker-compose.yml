@@ -1,0 +1,102 @@
+# mcnet – Minecraft-Netzwerk mit Lobby und Servern "on the go"
+# Konfiguration in .env (wird von install.sh angelegt).
+name: mcnet
+
+services:
+  velocity:
+    image: itzg/mc-proxy:java25
+    container_name: mcnet-velocity
+    restart: unless-stopped
+    ports:
+      - "${MC_PORT:-25565}:25565"
+      # Bedrock (Handy/Konsole) über Geyser – nur aktiv, wenn bedrock.sh ausgeführt wurde
+      - "${BEDROCK_PORT:-19132}:19132/udp"
+      # Web-Dashboard: nur lokal – "tailscale serve --bg 8080" macht es im Tailnet per HTTPS erreichbar
+      - "127.0.0.1:${MCNET_WEB_PORT:-8080}:8080"
+      # Live-Karte: öffentlich, nur lesen (in der Hetzner-Firewall TCP 8100 freigeben)
+      - "${MAP_PORT:-8100}:8100"
+    environment:
+      TYPE: VELOCITY
+      MEMORY: 768m                         # etwas Luft für das Malen der Live-Karte
+      TZ: ${TZ:-Europe/Berlin}
+      # ViaVersion/ViaBackwards liegen als Jar in velocity/plugins (lädt install.sh von GitHub).
+      # Nicht per HANGAR_PROJECTS: ist Hangar down, startet Velocity sonst gar nicht.
+      VELOCITY_FORWARDING_SECRET: ${MCNET_SECRET:?MCNET_SECRET fehlt – install.sh ausführen}
+      # --- mcnet-Plugin ---
+      MCNET_HOST_SERVERS_DIR: ${MCNET_DIR:?MCNET_DIR fehlt}/data/servers
+      MCNET_SERVERS_DIR: /servers
+      MCNET_DOCKER_URL: http://docker-proxy:2375
+      MCNET_NETWORK: mcnet
+      MCNET_ADMINS: ${MCNET_ADMINS:-}
+      MCNET_MAX_RUNNING: ${MCNET_MAX_RUNNING:-2}
+      MCNET_DEFAULT_RAM: ${MCNET_DEFAULT_RAM:-2G}
+      MCNET_MAX_RAM: ${MCNET_MAX_RAM:-4G}
+      MCNET_IDLE_MINUTES: ${MCNET_IDLE_MINUTES:-10}
+      MCNET_START_TIMEOUT: ${MCNET_START_TIMEOUT:-600}
+      MCNET_STOP_ON_SHUTDOWN: ${MCNET_STOP_ON_SHUTDOWN:-true}
+      MCNET_WEB_PORT: 8080
+      MCNET_WEB_URL: ${MCNET_WEB_URL:-}
+      # optional: eigener CurseForge-API-Key → Update-Hinweise auch für CurseForge-Modpacks
+      MCNET_CF_API_KEY: ${MCNET_CF_API_KEY:-}
+      # Live-Karte (0 = aus). MCNET_MAP_URL nur setzen, wenn die Karte unter einer eigenen Adresse läuft
+      MCNET_MAP_PORT: 8100
+      MCNET_MAP_PUBLIC_PORT: ${MAP_PORT:-8100}
+      MCNET_MAP_URL: ${MCNET_MAP_URL:-}
+    volumes:
+      - ./velocity/config:/config:ro       # velocity.toml
+      - ./velocity/plugins:/plugins:ro     # mcnet-velocity.jar
+      - ./velocity/server:/server          # Arbeitsverzeichnis (Logs, Plugin-Daten)
+      - ./data/servers:/servers            # Welten der dynamischen Server
+    networks: [mcnet, control]
+    depends_on: [lobby, docker-proxy]
+    stop_grace_period: 90s                 # damit laufende Server sauber gestoppt werden
+
+  lobby:
+    image: itzg/minecraft-server:latest
+    container_name: mcnet-lobby
+    restart: unless-stopped
+    environment:
+      EULA: "TRUE"
+      TYPE: PAPER
+      VERSION: LATEST
+      MEMORY: 1G
+      TZ: ${TZ:-Europe/Berlin}
+      ONLINE_MODE: "FALSE"            # Auth macht Velocity
+      MOTD: mcnet Lobby
+      LEVEL_TYPE: FLAT
+      MODE: adventure
+      FORCE_GAMEMODE: "TRUE"
+      DIFFICULTY: peaceful
+      PVP: "FALSE"
+      SPAWN_MONSTERS: "FALSE"
+      SPAWN_ANIMALS: "FALSE"
+      SPAWN_NPCS: "FALSE"
+      GENERATE_STRUCTURES: "FALSE"
+      ALLOW_NETHER: "FALSE"
+      VIEW_DISTANCE: 6
+      SIMULATION_DISTANCE: 4
+      USE_AIKAR_FLAGS: "TRUE"
+    volumes:
+      - ./data/lobby:/data
+    networks: [mcnet]
+
+  # Gibt Velocity nur die nötigen Teile der Docker-API frei (Container + Images),
+  # statt den kompletten Docker-Socket hineinzureichen. Nur im internen Netz erreichbar.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: mcnet-docker-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      POST: 1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [control]
+
+networks:
+  mcnet:
+    name: mcnet            # die dynamischen Server hängen sich hier ein
+  control:
+    name: mcnet-control
+    internal: true         # kein Internet, nur Velocity <-> docker-proxy

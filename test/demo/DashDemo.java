@@ -1,0 +1,127 @@
+package de.oppermann.mcnet;
+
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.file.*;
+import java.util.*;
+
+/** Startet das Dashboard mit Beispieldaten (ohne Docker) für Browser-Tests. */
+public class DashDemo {
+  public static void main(String[] a) throws Exception {
+    HttpServer fake = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    fake.createContext("/", ex -> {
+      String p = ex.getRequestURI().getPath();
+      byte[] b = p.equals("/containers/json") ? "[]".getBytes()
+          : p.endsWith("/logs") ? "[12:00:01 INFO]: Starting minecraft server version 1.21.4\n[12:00:09 INFO]: Done (8.1s)! For help, type \"help\"\n\u001b[32m[12:01:00 INFO]: PixHD joined the game\u001b[0m\n".getBytes()
+          : "{\"message\":\"no\"}".getBytes();
+      ex.sendResponseHeaders(p.equals("/containers/json") || p.endsWith("/logs") ? 200 : 404, b.length); ex.getResponseBody().write(b); ex.close();
+    });
+    fake.start();
+    String url = "http://127.0.0.1:" + fake.getAddress().getPort();
+    Path root = Files.createTempDirectory("demo");
+    Path servers = Files.createDirectories(root.resolve("servers"));
+    Files.createDirectories(servers.resolve("survival/plugins"));
+    Files.writeString(servers.resolve("survival/server.properties"), "motd=Survival\npvp=true\n");
+    Files.writeString(servers.resolve("survival/plugins/worldedit.jar"), "x");
+    Files.createDirectories(servers.resolve("survival/world"));
+    Settings cfg = Settings.fromMap(Map.of("VELOCITY_FORWARDING_SECRET", "x", "MCNET_HOST_SERVERS_DIR", "/opt/x",
+        "MCNET_SERVERS_DIR", servers.toString(), "MCNET_DOCKER_URL", url, "MCNET_ADMINS", "PixHD", "MCNET_MAX_RAM", "8G"));
+    com.velocitypowered.api.proxy.ProxyServer px = (com.velocitypowered.api.proxy.ProxyServer) java.lang.reflect.Proxy.newProxyInstance(
+        DashDemo.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.proxy.ProxyServer.class},
+        (o, mm, args) -> switch (mm.getName()) { case "getServer", "getPlayer" -> Optional.empty(); case "getAllPlayers" -> List.of(); default -> null; });
+    ServerManager mgr = new ServerManager(px, null, new SelfTest3.NullLogger(), cfg);
+    Files.writeString(root.resolve("nodes.properties"), "homelab.docker=http://127.0.0.1:1\nhomelab.address=100.64.0.7\nhomelab.maxram=8G\nhomelab.proxmox=https://192.168.1.10:8006\nhomelab.proxmox.token=root@pam!mcnet=11111111-2222-3333-4444-555555555555\nhomelab.proxmox.vmid=113\nhomelab.proxmox.fingerprint=" + "AB:".repeat(31) + "AB\n");
+    mgr.loadNodes(root.resolve("nodes.properties"));
+    mgr.nodes().get("homelab").online = false;
+    mgr.nodes().get("homelab").poweredOff = true;
+    mgr.nodes().local().diskPercent = 42;
+    java.lang.reflect.Field f = ServerManager.class.getDeclaredField("servers"); f.setAccessible(true);
+    @SuppressWarnings("unchecked") Map<String, ManagedServer> m = (Map<String, ManagedServer>) f.get(mgr);
+    ManagedServer s1 = new ManagedServer("survival", ServerType.PAPER, "1.21.4", "3G", "PixHD", 1); s1.running = true;
+    s1.usage = new DockerClient.Usage(2100, 3400, 37.4);
+    s1.tps = 13.4;
+    ManagedServer s2 = new ManagedServer("delight", ServerType.MODPACK, "1.21.1", "6G", "PixHD", 1); s2.pack = "curseforge:delightful-engineering-2"; s2.loader = "neoforge";
+    ManagedServer s3 = new ManagedServer("atm10", ServerType.MODPACK, "1.21.1", "8G", "PixHD", 1); s3.node = "homelab"; s3.port = 25600; s3.rconPort = 25601; s3.pack = "curseforge:all-the-mods-10"; s3.loader = "neoforge";
+    ManagedServer s4 = new ManagedServer("vanilla", ServerType.FABRIC, "LATEST", "2G", "Tom", 1);
+    m.put("survival", s1); m.put("delight", s2); m.put("atm10", s3); m.put("vanilla", s4);
+    NetworkState st = NetworkState.load(root.resolve("state.json"), new SelfTest3.NullLogger());
+    st.setAlwaysOn("survival", true); st.whitelistAdd("Freund1"); st.setAddress("flo.duckdns.org:25566");
+    McCommand mc = new McCommand(px, mgr, st, cfg);
+    mgr.setTemplates(new Templates(root));
+    mgr.templates().save(new Templates.Template("survival-basis", "paper", "1.21.4", "3G", Map.of("difficulty", "hard"), true, false, "survival", 1));
+    LobbyBridge bridge = new LobbyBridge(mgr, mc, st, new SelfTest3.NullLogger());
+    Stats stats = new Stats(root.resolve("stats.json"), new SelfTest3.NullLogger(), "Europe/Berlin");
+    long now = System.currentTimeMillis();
+    String[] names = {"PixHD", "Freund1", "Tom", "Ben", "Lena"};
+    String[] srvs = {"survival", "delight", "vanilla", "lobby"};
+    java.util.Random rnd = new java.util.Random(7);
+    for (int d = 0; d < 20; d++) {
+      for (int k = 0; k < names.length; k++) {
+        if (rnd.nextInt(3) == 0) continue;
+        long t = now - d * 86_400_000L - rnd.nextInt(6) * 3_600_000L;
+        java.util.UUID u = java.util.UUID.nameUUIDFromBytes(names[k].getBytes());
+        stats.connected(u, names[k], srvs[rnd.nextInt(srvs.length)], t);
+        stats.tick(java.util.List.of(names).subList(0, 1 + rnd.nextInt(names.length)), t + 1_800_000L);
+        stats.disconnected(u, t + (30 + rnd.nextInt(200)) * 60_000L);
+      }
+    }
+    bridge.setStats(stats);
+    java.lang.reflect.Field uf = ServerManager.class.getDeclaredField("updates"); uf.setAccessible(true);
+    @SuppressWarnings("unchecked") Map<String, Updates.Update> upd = (Map<String, Updates.Update>) uf.get(mgr);
+    upd.put("survival", new Updates.Update("version", "1.21.4", "26.3", "26.3"));
+    st.initAccess("vanilla");
+    st.addMember("vanilla", "Freund1");
+    // Etappe 4: Moderation, Wartung, Protokoll
+    AuditLog audit = new AuditLog(root.resolve("audit.log"), new SelfTest3.NullLogger(), 90);
+    Moderation mod = new Moderation(root.resolve("moderation.json"), new SelfTest3.NullLogger());
+    ModTools tools = new ModTools(px, mgr, st, mc, mod, audit);
+    mc.setTools(tools);
+    bridge.setTools(tools);
+    mod.addMod("Freund1");
+    mod.add(Moderation.BAN, "Griefer99", null, "Griefing am Spawn", "PixHD", now - 3_600_000L, 0, "survival");
+    mod.add(Moderation.MUTE, "Tom", null, "Caps-Spam", "Freund1", now - 600_000L, 7_200_000L, "lobby");
+    mod.add(Moderation.WARN, "Ben", null, "Bitte keine Werbung", "Freund1", now - 86_400_000L, 0, "delight");
+    mod.add(Moderation.KICK, "Lena", null, "AFK", "PixHD", now - 2 * 86_400_000L, 0, "survival");
+    mod.addReport("Ben", "Tom", "survival", "fliegt mit Hacks herum", now - 900_000L);
+    Moderation.Report r2 = mod.addReport("Lena", "Griefer99", "survival", "hat mein Haus angezündet", now - 7_200_000L);
+    mod.closeReport(r2.id, "PixHD", "gebannt", now - 3_500_000L);
+    st.setMaintenance("delight", new NetworkState.Maint(now, now + 5_400_000L, "Modpack-Update", "PixHD"));
+    audit.record("PixHD", AuditLog.GAME, "ban", "Griefer99", "dauerhaft Griefing am Spawn");
+    audit.record("Freund1", AuditLog.MENU, "mute", "Tom", "2h Caps-Spam");
+    audit.record("PixHD", AuditLog.WEB, "maintenance on", "delight", "1h Modpack-Update");
+    audit.record("PixHD", AuditLog.DISCORD, "start", "survival", null);
+    audit.record("PixHD", AuditLog.WEB, "file save", "survival", "server.properties");
+    audit.record("System", AuditLog.SYSTEM, "maintenance off", "Netzwerk", "Zeit abgelaufen");
+    WebAccounts acc = new WebAccounts(root.resolve("web.json"));
+    mc.setWeb(acc, "https://8gb-default.tail1234.ts.net");
+    Web web = new Web(Integer.parseInt(a[0]), acc, mgr, mc, bridge, new SelfTest3.NullLogger());
+    web.setTools(tools);
+    // Leistung: 7 Tage Beispieldaten
+    Monitor mon = new Monitor(mgr, root.resolve("perf"), new SelfTest3.NullLogger());
+    long nowS = now / 1000;
+    java.util.Random pr = new java.util.Random(3);
+    Monitor.Series ps = mon.seriesFor(Monitor.serverKey("survival"), Monitor.SERVER_FIELDS.size());
+    Monitor.Series pn = mon.seriesFor(Monitor.nodeKey("local"), Monitor.HOST_FIELDS.size());
+    for (long t = nowS - 7 * 86400; t <= nowS; t += 60) {
+      double hour = ((t / 3600) + 1) % 24;
+      boolean evening = hour >= 17 && hour <= 23;
+      boolean off = hour >= 3 && hour < 9;
+      double players = off ? Double.NaN : evening ? 2 + pr.nextInt(4) : pr.nextInt(2);
+      double mspt = off ? Double.NaN : 6 + players * 4 + pr.nextGaussian() * 2 + (t > nowS - 5400 && t < nowS - 3000 ? 55 : 0);
+      double tps = off ? Double.NaN : Math.min(20, 1000 / Math.max(50, mspt));
+      if (!off) {
+        ps.add(new double[] {t, tps, mspt, mspt * 1.7, 30 + players * 12 + pr.nextGaussian() * 5, 1800 + players * 150 + pr.nextInt(80), 3400,
+            players, 600 + players * 280, 900 + players * 120 + pr.nextInt(40)});
+      }
+      pn.add(new double[] {t, 18 + (off ? 0 : players * 9) + pr.nextGaussian() * 3, 4200 + (off ? 0 : 2300) + pr.nextInt(150), 7800, 42 + (t - nowS + 7 * 86400) / 86400.0});
+    }
+    mon.raise(Monitor.Kind.LAG, "survival", "🐢 **survival** laggt: TPS 12,4 · 81 ms pro Tick (seit 4 min unter 15)", null);
+    mon.event(Monitor.Kind.CRASH, "delight", "⚠️ **delight** hat sich unerwartet beendet (zu wenig RAM – vom System beendet)", null);
+    mon.setDiscord((x, y) -> { });
+    web.setMonitor(mon);
+    web.start();
+    System.out.println("CODE " + acc.createCode("PixHD"));
+    System.out.flush();
+    Thread.sleep(Long.MAX_VALUE);
+  }
+}

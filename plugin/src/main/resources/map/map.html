@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex">
+<title>mcnet · Live-Karte</title>
+<link rel="stylesheet" href="/map/map.css">
+</head>
+<body>
+<div id="map" tabindex="0" aria-label="Karte – ziehen zum Verschieben, Mausrad zum Zoomen">
+  <div id="tiles"></div>
+  <div id="markers"></div>
+</div>
+<header id="bar">
+  <div class="brand"><span class="logo"></span>mcnet <span class="muted">Live-Karte</span></div>
+  <select id="server" aria-label="Server"></select>
+  <div id="dims" class="seg" role="tablist"></div>
+  <button id="toggle-players" class="btn" type="button">Spieler <span id="pcount" class="pill">0</span></button>
+</header>
+<aside id="players" class="hidden" aria-label="Spieler"></aside>
+<div id="notice" class="hidden"></div>
+<div id="coords" class="chip">x 0 · z 0</div>
+<div id="zoom">
+  <button id="zin" class="btn" type="button" aria-label="Hineinzoomen">+</button>
+  <button id="zout" class="btn" type="button" aria-label="Herauszoomen">−</button>
+</div>
+<script src="/map/map.js"></script>
+</body>
+</html>

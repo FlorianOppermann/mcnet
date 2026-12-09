@@ -1,0 +1,130 @@
+package de.oppermann.mcnet;
+
+import com.velocitypowered.api.proxy.server.RegisteredServer;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Ein dynamischer Server. Docker-Labels sind die einzige "Datenbank". */
+final class ManagedServer {
+
+  static final String LABEL_MANAGED = "mcnet.managed";
+  static final String CONTAINER_PREFIX = "mcnet-";
+
+  final String name;
+  final ServerType type;
+  volatile String version;
+  final String ram;
+  final String owner;
+  final long createdAt;
+
+  /** Optionen beim Erstellen (mode, seed, map, …) – für Klonen, Zurücksetzen und Vorlagen. */
+  volatile Map<String, String> options = new LinkedHashMap<>();
+  /** Nur bei Modpacks: Quelle (pack=…) und Loader. */
+  volatile String pack;
+  volatile String loader;
+  /** RCON-Passwort (für automatisches OP); null bei Servern aus älteren Versionen. */
+  volatile String rconPassword;
+  volatile boolean running;
+  /** Knoten ("local" oder z. B. "homelab") und – bei entfernten Knoten – veröffentlichte Ports. */
+  volatile String node = Nodes.LOCAL;
+  /** Zuletzt gemessene TPS (nur Paper/Purpur/(Neo)Forge) oder null. */
+  volatile Double tps;
+  volatile int port;
+  volatile int rconPort;
+  /** Zuletzt gemessene Auslastung (nur wenn running). */
+  volatile DockerClient.Usage usage;
+  volatile RegisteredServer registered;
+
+  ManagedServer(String name, ServerType type, String version, String ram, String owner,
+      long createdAt) {
+    this.name = name;
+    this.type = type;
+    this.version = version;
+    this.ram = ram;
+    this.owner = owner;
+    this.createdAt = createdAt;
+  }
+
+  boolean remote() {
+    return !Nodes.LOCAL.equals(node);
+  }
+
+  String container() {
+    return CONTAINER_PREFIX + name;
+  }
+
+  Map<String, Object> labels() {
+    Map<String, Object> l = new LinkedHashMap<>();
+    l.put(LABEL_MANAGED, "true");
+    l.put("mcnet.name", name);
+    l.put("mcnet.type", type.id());
+    l.put("mcnet.version", version);
+    l.put("mcnet.ram", ram);
+    l.put("mcnet.owner", owner);
+    l.put("mcnet.created", Long.toString(createdAt));
+    if (rconPassword != null) {
+      l.put("mcnet.rcon", rconPassword);
+    }
+    if (pack != null) {
+      l.put("mcnet.pack", pack);
+    }
+    if (loader != null) {
+      l.put("mcnet.loader", loader);
+    }
+    if (!options.isEmpty()) {
+      l.put("mcnet.options", Json.write(options));
+    }
+    if (!Nodes.LOCAL.equals(node)) {
+      l.put("mcnet.node", node);
+      l.put("mcnet.port", Integer.toString(port));
+      l.put("mcnet.rconport", Integer.toString(rconPort));
+    }
+    return l;
+  }
+
+  /** Aus einem Eintrag von GET /containers/json; null bei kaputten Labels. */
+  static ManagedServer fromContainer(Map<String, Object> c) {
+    Map<String, Object> l = Json.obj(c.get("Labels"));
+    String name = Json.str(l, "mcnet.name");
+    String type = Json.str(l, "mcnet.type");
+    if (name == null || type == null) {
+      return null;
+    }
+    long created;
+    try {
+      created = Long.parseLong(String.valueOf(l.getOrDefault("mcnet.created", "0")));
+    } catch (NumberFormatException e) {
+      created = 0;
+    }
+    ManagedServer s = new ManagedServer(name, ServerType.parse(type),
+        String.valueOf(l.getOrDefault("mcnet.version", "LATEST")),
+        String.valueOf(l.getOrDefault("mcnet.ram", "2G")),
+        String.valueOf(l.getOrDefault("mcnet.owner", "?")),
+        created);
+    s.rconPassword = Json.str(l, "mcnet.rcon");
+    s.pack = Json.str(l, "mcnet.pack");
+    s.loader = Json.str(l, "mcnet.loader");
+    String opts = Json.str(l, "mcnet.options");
+    if (opts != null) {
+      try {
+        for (Map.Entry<String, Object> e : Json.obj(Json.parse(opts)).entrySet()) {
+          s.options.put(e.getKey(), String.valueOf(e.getValue()));
+        }
+      } catch (RuntimeException ignored) {
+        // kaputtes Label → ohne Optionen
+      }
+    }
+    s.running = "running".equals(Json.str(c, "State"));
+    String node = Json.str(l, "mcnet.node");
+    if (node != null) {
+      s.node = node;
+      try {
+        s.port = Integer.parseInt(String.valueOf(l.get("mcnet.port")));
+        s.rconPort = Integer.parseInt(String.valueOf(l.get("mcnet.rconport")));
+      } catch (NumberFormatException e) {
+        return null;
+      }
+    }
+    return s;
+  }
+}

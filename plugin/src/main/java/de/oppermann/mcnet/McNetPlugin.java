@@ -1,0 +1,410 @@
+package de.oppermann.mcnet;
+
+import com.google.inject.Inject;
+import com.velocitypowered.api.command.CommandManager;
+import com.velocitypowered.api.event.ResultedEvent;
+import com.velocitypowered.api.event.Subscribe;
+import com.velocitypowered.api.event.connection.LoginEvent;
+import com.velocitypowered.api.event.connection.PluginMessageEvent;
+import com.velocitypowered.api.event.proxy.ProxyPingEvent;
+import com.velocitypowered.api.plugin.annotation.DataDirectory;
+import java.nio.file.Path;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import com.velocitypowered.api.event.connection.PostLoginEvent;
+import com.velocitypowered.api.event.player.PlayerChatEvent;
+import com.velocitypowered.api.event.player.PlayerChooseInitialServerEvent;
+import com.velocitypowered.api.event.player.ServerPreConnectEvent;
+import com.velocitypowered.api.event.proxy.ProxyInitializeEvent;
+import com.velocitypowered.api.event.proxy.ProxyShutdownEvent;
+import com.velocitypowered.api.event.connection.DisconnectEvent;
+import com.velocitypowered.api.event.player.ServerConnectedEvent;
+import com.velocitypowered.api.plugin.Plugin;
+import com.velocitypowered.api.proxy.Player;
+import com.velocitypowered.api.proxy.ProxyServer;
+import com.velocitypowered.api.proxy.server.ServerPing;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+
+@Plugin(id = "mcnet", name = "mcnet", version = "0.14.0",
+    description = "Minecraft-Server on the go: dynamische Server per Docker",
+    authors = {"Florian Oppermann"})
+public final class McNetPlugin {
+
+  private final ProxyServer proxy;
+  private final Logger log;
+  private final Path dataDir;
+  private volatile ServerManager manager;
+  private volatile McCommand mc;
+  private volatile NetworkState state;
+  private volatile LobbyBridge bridge;
+  private volatile NetworkChat chat;
+  private volatile Discord discord;
+
+  @Inject
+  public McNetPlugin(ProxyServer proxy, Logger log, @DataDirectory Path dataDir) {
+    this.proxy = proxy;
+    this.log = log;
+    this.dataDir = dataDir;
+  }
+
+  @Subscribe
+  public void onInit(ProxyInitializeEvent e) {
+    Settings cfg;
+    try {
+      cfg = Settings.fromEnv();
+    } catch (RuntimeException ex) {
+      log.error("mcnet ist NICHT aktiv – Konfiguration fehlerhaft: " + ex.getMessage());
+      return;
+    }
+    NetworkState st = NetworkState.load(dataDir.resolve("state.json"), log);
+    state = st;
+    ServerManager mgr = new ServerManager(proxy, this, log, st.applyTo(cfg));
+    log.info("Knoten: " + mgr.loadNodes(dataDir.resolve("nodes.properties")));
+    try {
+      mgr.init();
+    } catch (RuntimeException ex) {
+      // Docker evtl. noch nicht bereit – der Idle-Tick gleicht später erneut ab
+      log.warn("Erster Abgleich mit Docker fehlgeschlagen: " + ex.getMessage());
+    }
+    mgr.setAddressSupplier(st::address);
+    mgr.setNetworkState(st);
+    mgr.setTemplates(new Templates(dataDir));
+    manager = mgr;
+
+    McCommand mc = new McCommand(proxy, mgr, st, cfg);
+    this.mc = mc;
+    mgr.setAccessCheck(mc::canAccess);
+    mgr.setCurseForgeKey(System.getenv("MCNET_CF_API_KEY"));
+    Stats stats = new Stats(dataDir.resolve("stats.json"), log, cfg.timezone());
+    this.stats = stats;
+    mc.setStats(stats);
+    Party party = new Party(proxy, mgr);
+    this.party = party;
+    bridge = new LobbyBridge(mgr, mc, st, log);
+    bridge.setStats(stats);
+    AuditLog audit = new AuditLog(dataDir.resolve("audit.log"), log, 90);
+    ModTools tools = new ModTools(proxy, mgr, st, mc, new Moderation(dataDir.resolve("moderation.json"), log), audit);
+    this.tools = tools;
+    mc.setTools(tools);
+    bridge.setTools(tools);
+    tools.setLobbyRefresh(bridge::pushRefresh);
+    mgr.setJoinGate(tools::serverDenial);
+    party.setMuteCheck(tools::muteText);
+    proxy.getChannelRegistrar().register(LobbyBridge.CHANNEL);
+    CommandManager cm = proxy.getCommandManager();
+    cm.register(cm.metaBuilder("mc").aliases("mcnet").plugin(this).build(), mc);
+    cm.register(cm.metaBuilder("lobby").aliases("hub").plugin(this).build(),
+        new McCommand.LobbyCommand(mc));
+    NetworkChat nc = new NetworkChat(proxy, st);
+    chat = nc;
+    cm.register(cm.metaBuilder("msg").aliases("tell", "w", "whisper").plugin(this).build(),
+        nc.msgCommand());
+    cm.register(cm.metaBuilder("r").aliases("reply").plugin(this).build(), nc.replyCommand());
+    cm.register(cm.metaBuilder("chat").plugin(this).build(), nc.chatCommand());
+    cm.register(cm.metaBuilder("find").plugin(this).build(), nc.findCommand());
+    cm.register(cm.metaBuilder("party").aliases("p").plugin(this).build(), Party.partyCommand(party));
+    cm.register(cm.metaBuilder("pc").plugin(this).build(), Party.partyChat(party));
+    cm.register(cm.metaBuilder("invite").plugin(this).build(), Party.inviteCommand(party, mc, st));
+    for (String sub : java.util.List.of("ban", "unban", "mute", "unmute", "kick", "warn", "history", "reports")) {
+      cm.register(cm.metaBuilder(sub).plugin(this).build(), mc.shortcut(sub, true));
+    }
+    cm.register(cm.metaBuilder("report").aliases("melden").plugin(this).build(), mc.shortcut("report", false));
+    startMap(mgr, mc, st);
+    cm.register(cm.metaBuilder("map").aliases("karte").plugin(this).build(), mc.mapCommand());
+    nc.setMuteCheck(tools::muteText);
+    nc.setLobby(() -> mgr.settings().lobbyServer());
+    Discord dc = new Discord(proxy, mgr, st, log, dataDir);
+    discord = dc;
+    dc.setNetworkChat(nc);
+    nc.setDiscord(dc);
+    mc.setDiscord(dc);
+    mgr.setEvents(dc::event);
+    Monitor monitor = new Monitor(mgr, dataDir.resolve("perf"), log);
+    this.monitor = monitor;
+    monitor.setDiscord(dc::event);
+    mgr.setMonitor(monitor);
+    dc.setAdminCheck(mc::isAdminName);
+    dc.setAudit(audit);
+    tools.setDiscord(dc);
+    log.info(dc.reload());
+
+    startWeb(mgr, mc, bridge);
+
+    proxy.getScheduler().buildTask(this, () -> java.util.concurrent.CompletableFuture.runAsync(monitor::tick))
+        .delay(75, TimeUnit.SECONDS).repeat(60, TimeUnit.SECONDS).schedule();
+    proxy.getScheduler().buildTask(this, mgr::idleTick)
+        .delay(30, TimeUnit.SECONDS).repeat(30, TimeUnit.SECONDS).schedule();
+    proxy.getScheduler().buildTask(this, tools::tick)
+        .delay(15, TimeUnit.SECONDS).repeat(30, TimeUnit.SECONDS).schedule();
+    proxy.getScheduler().buildTask(this, () -> {
+      stats.tick(proxy.getAllPlayers().stream().map(Player::getUsername).toList(), System.currentTimeMillis());
+      stats.save();
+    }).delay(60, TimeUnit.SECONDS).repeat(60, TimeUnit.SECONDS).schedule();
+    // erste Update-Prüfung kurz nach dem Start
+    proxy.getScheduler().buildTask(this, () -> java.util.concurrent.CompletableFuture.runAsync(mgr::checkUpdates))
+        .delay(2, TimeUnit.MINUTES).schedule();
+  }
+
+  private volatile Web web;
+  private volatile Monitor monitor;
+  private volatile Web mapWeb;
+  private volatile LiveMap liveMap;
+
+  /**
+   * Live-Karte: öffentlicher Server auf MCNET_MAP_PORT (Standard 8100, 0 = aus) und unter /map im Dashboard.
+   * MCNET_MAP_URL überschreibt die Adresse für /map, MCNET_MAP_PUBLIC_PORT ist der Port von außen.
+   */
+  private void startMap(ServerManager mgr, McCommand mc, NetworkState st) {
+    int port = intEnv("MCNET_MAP_PORT", 8100);
+    if (port <= 0) {
+      log.info("Live-Karte ist aus (MCNET_MAP_PORT=0)");
+      return;
+    }
+    LiveMap m = new LiveMap(mgr, st, dataDir.resolve("map-cache"), log);
+    m.setOnline(() -> java.util.List.copyOf(proxy.getAllPlayers()));
+    m.setPublicUrl(System.getenv().getOrDefault("MCNET_MAP_URL", ""), intEnv("MCNET_MAP_PUBLIC_PORT", port));
+    liveMap = m;
+    mc.setMap(m);
+    bridge.setMap(m);
+    try {
+      Web w = Web.publicMap(port, m, log);
+      w.start();
+      mapWeb = w;
+      log.info("Live-Karte läuft auf Port " + port + (m.url() == null ? "" : " – " + m.url()));
+    } catch (java.io.IOException | RuntimeException ex) {
+      log.error("Live-Karte konnte nicht starten: " + ex.getMessage());
+    }
+    proxy.getScheduler().buildTask(this, m::pollPlayers).delay(10, TimeUnit.SECONDS).repeat(3, TimeUnit.SECONDS).schedule();
+    proxy.getScheduler().buildTask(this, m::cleanup).delay(5, TimeUnit.MINUTES).repeat(30, TimeUnit.MINUTES).schedule();
+    proxy.getScheduler().buildTask(this, m::rebuildIfNeeded).delay(45, TimeUnit.SECONDS).schedule();
+  }
+
+  private int intEnv(String name, int def) {
+    String v = System.getenv().getOrDefault(name, "").trim();
+    if (v.isEmpty()) {
+      return def;
+    }
+    try {
+      return Integer.parseInt(v);
+    } catch (NumberFormatException e) {
+      log.warn(name + " ungültig: " + v);
+      return def;
+    }
+  }
+
+  /** Dashboard auf MCNET_WEB_PORT (Standard 8080, 0 = aus) – erreichbar über tailscale serve. */
+  private void startWeb(ServerManager mgr, McCommand mc, LobbyBridge bridge) {
+    String portText = System.getenv().getOrDefault("MCNET_WEB_PORT", "8080").trim();
+    int port;
+    try {
+      port = Integer.parseInt(portText);
+    } catch (NumberFormatException ex) {
+      log.warn("MCNET_WEB_PORT ungültig: " + portText);
+      return;
+    }
+    if (port <= 0) {
+      log.info("Dashboard ist aus (MCNET_WEB_PORT=0)");
+      return;
+    }
+    try {
+      WebAccounts acc = new WebAccounts(dataDir.resolve("web-accounts.json"));
+      Web w = new Web(port, acc, mgr, mc, bridge, log);
+      w.setTools(tools);
+      w.setMap(liveMap);
+      w.setMonitor(monitor);
+      w.start();
+      web = w;
+      String url = System.getenv().getOrDefault("MCNET_WEB_URL", "").trim();
+      mc.setWeb(acc, url);
+      log.info("Dashboard läuft auf Port " + port + (url.isEmpty() ? "" : " – " + url));
+    } catch (java.io.IOException | RuntimeException ex) {
+      log.error("Dashboard konnte nicht starten: " + ex.getMessage());
+    }
+  }
+
+  @Subscribe
+  public void onLogin(LoginEvent e) {
+    NetworkState st = state;
+    McCommand cmd = mc;
+    ModTools t = tools;
+    if (st == null || cmd == null) {
+      return;
+    }
+    Player p = e.getPlayer();
+    // Bann und Wartung zuerst – gelten auch für Spieler auf der Whitelist
+    String deny = t == null ? null : t.loginDenial(p);
+    if (deny != null) {
+      log.info(p.getUsername() + " abgewiesen (Bann/Wartung)");
+      e.setResult(ResultedEvent.ComponentResult.denied(ModTools.mm(deny)));
+      return;
+    }
+    if (!st.whitelistOn()) {
+      return;
+    }
+    // Eingeladene von Spieler-Servern dürfen auch ohne Whitelist ins Netzwerk
+    if (cmd.isAdmin(p) || st.isWhitelisted(p.getUsername(), p.getUniqueId()) || st.invitedAnywhere(p.getUsername())) {
+      return;
+    }
+    log.info(p.getUsername() + " abgewiesen (nicht auf der Whitelist)");
+    e.setResult(ResultedEvent.ComponentResult.denied(
+        Component.text("Du stehst nicht auf der Whitelist dieses Netzwerks.")));
+  }
+
+  /** Direktverbindung (name.adresse): schlafenden Server wecken und Login mit Hinweis beenden. */
+  @Subscribe(priority = -100)
+  public void onLoginDirect(LoginEvent e) {
+    ServerManager mgr = manager;
+    if (mgr == null || !e.getResult().isAllowed()) {
+      return;
+    }
+    String reason = mgr.checkDirectLogin(e.getPlayer());
+    if (reason != null) {
+      e.setResult(ResultedEvent.ComponentResult.denied(Component.text(reason)));
+    }
+  }
+
+  @Subscribe
+  public void onChooseServer(PlayerChooseInitialServerEvent e) {
+    ServerManager mgr = manager;
+    ManagedServer target = mgr == null ? null : mgr.routeTarget(e.getPlayer());
+    if (target != null && target.running && target.registered != null
+        && mgr.joinDenial(e.getPlayer(), target.name) == null) {
+      e.setInitialServer(target.registered);
+    }
+  }
+
+  @Subscribe
+  public void onChat(PlayerChatEvent e) {
+    NetworkChat nc = chat;
+    if (nc != null) {
+      nc.onChat(e);
+    }
+  }
+
+  @Subscribe
+  public void onPluginMessage(PluginMessageEvent e) {
+    LobbyBridge b = bridge;
+    if (b != null) {
+      b.onMessage(e);
+    }
+  }
+
+  @Subscribe
+  public void onPing(ProxyPingEvent e) {
+    NetworkState st = state;
+    ModTools t = tools;
+    String maint = t == null ? null : t.maintenanceMotd();
+    if (maint != null) {
+      try {
+        // fremde Protokollnummer: der Client zeigt "Wartung" rot statt der Spielerzahl
+        e.setPing(e.getPing().asBuilder()
+            .description(ModTools.mm(maint))
+            .version(new ServerPing.Version(1, "Wartung"))
+            .build());
+      } catch (RuntimeException ex) {
+        log.warn("Wartungs-MOTD: " + ex.getMessage());
+      }
+      return;
+    }
+    String motd = st == null ? null : st.motd();
+    if (motd == null || motd.isBlank()) {
+      return;
+    }
+    try {
+      e.setPing(e.getPing().asBuilder()
+          .description(MiniMessage.miniMessage().deserialize(motd, new TagResolver[0]))
+          .build());
+    } catch (RuntimeException ex) {
+      log.warn("MOTD ungültig: " + ex.getMessage());
+    }
+  }
+
+  @Subscribe
+  public void onPreConnect(ServerPreConnectEvent e) {
+    ServerManager mgr = manager;
+    if (mgr != null) {
+      mgr.handlePreConnect(e);
+    }
+  }
+
+  @Subscribe
+  public void onPostLogin(PostLoginEvent e) {
+    Player p = e.getPlayer();
+    proxy.getScheduler().buildTask(this, () -> {
+      ModTools t = tools;
+      if (p.isActive() && t != null) {
+        t.onJoin(p);
+      }
+      if (p.isActive() && manager != null) {
+        p.sendRichMessage(Msg.PREFIX + "<gray>Willkommen! </gray>"
+            + "<click:run_command:'/mc list'><aqua>/mc list</aqua></click><gray> zeigt alle Server, "
+            + "</gray><click:run_command:'/mc help'><aqua>/mc help</aqua></click><gray> alle "
+            + "Befehle.</gray>");
+      }
+    }).delay(2, TimeUnit.SECONDS).schedule();
+  }
+
+  private volatile Stats stats;
+  private volatile Party party;
+  private volatile ModTools tools;
+
+  @Subscribe
+  public void onServerConnected(ServerConnectedEvent e) {
+    String server = e.getServer().getServerInfo().getName();
+    Stats s = stats;
+    if (s != null) {
+      s.connected(e.getPlayer().getUniqueId(), e.getPlayer().getUsername(), server, System.currentTimeMillis());
+    }
+    Party pt = party;
+    if (pt != null) {
+      pt.onServerConnected(e.getPlayer(), server);
+    }
+  }
+
+  @Subscribe
+  public void onDisconnect(DisconnectEvent e) {
+    Stats s = stats;
+    if (s != null) {
+      s.disconnected(e.getPlayer().getUniqueId(), System.currentTimeMillis());
+    }
+    Party pt = party;
+    if (pt != null) {
+      pt.leave(e.getPlayer().getUniqueId(), false);
+    }
+  }
+
+  @Subscribe
+  public void onShutdown(ProxyShutdownEvent e) {
+    Stats st0 = stats;
+    if (st0 != null) {
+      st0.disconnectAll(System.currentTimeMillis());
+      st0.save();
+    }
+    Monitor mon = monitor;
+    if (mon != null) {
+      mon.stop();
+    }
+    ServerManager mgr = manager;
+    if (mgr != null) {
+      mgr.shutdown();
+    }
+    Web mw = mapWeb;
+    if (mw != null) {
+      mw.stop();
+    }
+    LiveMap lm = liveMap;
+    if (lm != null) {
+      lm.stop();
+    }
+    Discord dc = discord;
+    if (dc != null) {
+      dc.shutdown();
+    }
+    Web w = web;
+    if (w != null) {
+      w.stop();
+    }
+  }
+}

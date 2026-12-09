@@ -1,0 +1,149 @@
+package de.oppermann.mcnet;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/** Plugins (Paper/Purpur) bzw. Mods (Fabric/NeoForge/Forge) von Modrinth suchen und installieren. */
+final class PluginBrowser {
+
+  record Hit(String slug, String title, String description, long downloads) {
+  }
+
+  private static final Pattern MC_IN_LOG =
+      Pattern.compile("Starting minecraft server version ([0-9][0-9A-Za-z.\\-]*)");
+  private static final Pattern MC_IN_HISTORY = Pattern.compile("\\(MC: ([0-9][0-9.]*)\\)");
+
+  private PluginBrowser() {
+  }
+
+  static boolean usesPlugins(ManagedServer s) {
+    return s.type.isPaperLike();
+  }
+
+  static String folder(ManagedServer s) {
+    return usesPlugins(s) ? "plugins" : "mods";
+  }
+
+  /** Modrinth-Loader-Namen für diesen Server. */
+  static List<String> loaders(ManagedServer s) {
+    if (s.type.isPaperLike()) {
+      return s.type == ServerType.PURPUR ? List.of("purpur", "paper", "spigot", "bukkit")
+          : List.of("paper", "spigot", "bukkit");
+    }
+    if (s.type == ServerType.FABRIC) {
+      return List.of("fabric");
+    }
+    return List.of(s.loader == null ? "neoforge" : s.loader);
+  }
+
+  /** Echte Minecraft-Version (bei "LATEST" aus version_history.json von Paper). */
+  static String gameVersion(ManagedServer s, ServerFiles fs) throws IOException {
+    if (!"LATEST".equals(s.version)) {
+      return s.version;
+    }
+    byte[] h = fs.read(s.name + "/version_history.json", 65536);
+    if (h != null) {
+      Matcher m = MC_IN_HISTORY.matcher(new String(h, StandardCharsets.UTF_8));
+      String last = null;
+      while (m.find()) {
+        last = m.group(1);
+      }
+      if (last != null) {
+        return last;
+      }
+    }
+    // Fabric/Forge schreiben keine version_history.json → Startzeile im Log
+    byte[] log = fs.read(s.name + "/logs/latest.log", 262144);
+    if (log != null) {
+      Matcher m = MC_IN_LOG.matcher(new String(log, StandardCharsets.ISO_8859_1));
+      if (m.find()) {
+        return m.group(1);
+      }
+    }
+    // LATEST = aktuelles Release laut Mojang (itzg löst LATEST bei jedem Start so auf)
+    try {
+      HttpRequest req = HttpRequest.newBuilder(URI.create(
+          "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"))
+          .header("User-Agent", Modpack.UA).timeout(Duration.ofSeconds(15)).build();
+      HttpResponse<String> res = Modpack.HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+      if (res.statusCode() == 200) {
+        String rel = Json.str(Json.obj(Json.obj(Json.parse(res.body())).get("latest")), "release");
+        if (rel != null && !rel.isBlank()) {
+          return rel;
+        }
+      }
+    } catch (IOException e) {
+      // unten
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    throw new UserException("Die genaue Version von " + s.name + " ist noch unbekannt – "
+        + "den Server einmal starten, dann klappt es.");
+  }
+
+  static List<Hit> search(String query, ManagedServer s, String gameVersion)
+      throws IOException, InterruptedException {
+    List<String> loaderFacets = new ArrayList<>();
+    for (String l : loaders(s)) {
+      loaderFacets.add("categories:" + l);
+    }
+    List<Object> facets = List.of(
+        List.of("project_type:" + (usesPlugins(s) ? "plugin" : "mod")),
+        loaderFacets,
+        List.of("versions:" + gameVersion));
+    String url = "https://api.modrinth.com/v2/search?limit=12&index=relevance&query="
+        + Modpack.enc(query) + "&facets=" + Modpack.enc(Json.write(facets));
+    HttpRequest req = HttpRequest.newBuilder(URI.create(url)).header("User-Agent", Modpack.UA)
+        .timeout(Duration.ofSeconds(20)).build();
+    HttpResponse<String> res = Modpack.HTTP.send(req, HttpResponse.BodyHandlers.ofString());
+    if (res.statusCode() != 200) {
+      throw new IOException("Modrinth-Suche: HTTP " + res.statusCode());
+    }
+    return parseHits(res.body());
+  }
+
+  static List<Hit> parseHits(String body) {
+    List<Hit> out = new ArrayList<>();
+    for (Object o : Json.arr(Json.obj(Json.parse(body)).get("hits"))) {
+      Map<String, Object> h = Json.obj(o);
+      Object d = h.get("downloads");
+      String desc = String.valueOf(h.getOrDefault("description", ""));
+      if (desc.length() > 120) {
+        desc = desc.substring(0, 117) + "…";
+      }
+      out.add(new Hit(Json.str(h, "slug"), Json.str(h, "title"), desc,
+          d instanceof Number n ? n.longValue() : 0));
+    }
+    return out;
+  }
+
+  static List<String> installed(ServerFiles fs, ManagedServer s) throws IOException {
+    return fs.list(s.name + "/" + folder(s)).stream().filter(f -> !f.dir()).map(ServerFiles.FileInfo::name)
+        .filter(n -> n.toLowerCase(Locale.ROOT).endsWith(".jar")).sorted().toList();
+  }
+
+  static boolean remove(ServerFiles fs, ManagedServer s, String file) throws IOException {
+    if (!file.matches("[A-Za-z0-9_.+\\-\\[\\]() ]{1,200}\\.jar")) {
+      throw new UserException("Ungültiger Dateiname.");
+    }
+    String rel = s.name + "/" + folder(s) + "/" + file;
+    if (!fs.exists(rel)) {
+      return false;
+    }
+    fs.delete(rel);
+    return true;
+  }
+}
