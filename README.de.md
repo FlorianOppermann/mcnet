@@ -51,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/FlorianOppermann/mcnet/main/get.sh 
   | sudo bash -s -- --admin DeinName --port 25565 --max-ram 4G --yes
 ```
 
-Weitere Optionen: `--role main|node`, `--dir`, `--version v0.14.0`, `--zip mcnet.zip` (offline), `--tailscale no`,
+Weitere Optionen: `--role main|node`, `--dir`, `--version v0.14.1`, `--zip mcnet.zip` (offline), `--tailscale no`,
 `--ufw no`, `--lang de|en`. Ein Zip-Release lässt sich auch von Hand entpacken und mit
 `./install.sh` einrichten.
 
