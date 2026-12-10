@@ -3,7 +3,7 @@
 # Bedrock-Spieler (Handy, Konsole, Windows-Bedrock) brauchen kein Java-Konto; ihr Name
 # bekommt einen Punkt davor (z. B. .Steve) – so auch in Whitelist und Befehlen.
 #
-#   bash bedrock.sh          einrichten bzw. auf die neueste Version bringen
+#   sudo mcnet bedrock       (oder: bash bedrock.sh) einrichten bzw. auf die neueste Version bringen
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -12,7 +12,8 @@ warn() { echo -e "\033[1;33m!!\033[0m $*"; }
 die()  { echo -e "\033[1;31mFehler:\033[0m $*" >&2; exit 1; }
 
 [[ -f docker-compose.yml && -d velocity/plugins ]] || die "Bitte im mcnet-Ordner ausführen (z. B. /opt/mcnet)."
-grep -q '19132:19132/udp' docker-compose.yml || die "docker-compose.yml ist zu alt (UDP-Port 19132 fehlt) – neue Version einspielen."
+# Port-Zeile ist z. B. "${BEDROCK_PORT:-19132}:19132/udp" – nur der Teil im Container zählt
+grep -q ':19132/udp' docker-compose.yml || die "docker-compose.yml ist zu alt (UDP-Port 19132 fehlt) – sudo mcnet update --force"
 
 API="https://download.geysermc.org/v2/projects"
 for p in geyser floodgate; do
@@ -49,8 +50,11 @@ else
 fi
 
 PORT="$(grep -E '^BEDROCK_PORT=' .env 2>/dev/null | cut -d= -f2 || true)"
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+  ufw allow "${PORT:-19132}/udp" >/dev/null && info "ufw: UDP ${PORT:-19132} geöffnet"
+fi
 echo
 info "Fertig. Bedrock-Spieler verbinden sich mit deiner Adresse, Port ${PORT:-19132}."
 warn "Falls du eine Hetzner-Firewall nutzt: UDP ${PORT:-19132} eingehend freigeben."
 echo "    Whitelist: Bedrock-Namen mit Punkt eintragen, z. B. /mc whitelist add .Steve"
-echo "    Update später: einfach bash bedrock.sh erneut ausführen"
+echo "    Update später: sudo mcnet bedrock"
