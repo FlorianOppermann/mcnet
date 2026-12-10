@@ -68,6 +68,7 @@ Weitere Optionen: `--role main|node`, `--dir`, `--version v0.15.1`, `--zip mcnet
 | `sudo mcnet dashboard` | Tailscale + Web-Dashboard einrichten |
 | `sudo mcnet bedrock` | Bedrock-Crossplay einrichten/aktualisieren |
 | `sudo mcnet config` | `.env` bearbeiten und übernehmen |
+| `sudo mcnet velocity [stable\|experimental]` | Velocity-Version wählen – `experimental` für ganz neue Minecraft-Versionen |
 | `sudo mcnet node add <code>` · `mcnet node list` · `sudo mcnet node remove <name>` | Knoten verwalten |
 | `sudo mcnet uninstall` | mcnet entfernen (siehe unten) |
 
@@ -262,6 +263,14 @@ Neue Minecraft-Version, bevor Paper sie als stabil freigibt? Paper mit Experimen
 ```
 
 Im Dashboard ist das der Haken „Experimental-Builds“ beim Typ Paper.
+
+Velocity muss die neue Version auch kennen – sonst meldet es „Incompatible client! Please use
+1.7.2-26.3“. Unterstützt die stabile Velocity-Version sie noch nicht:
+
+```
+sudo mcnet velocity experimental   # neuester Velocity-Build, auch vor der stabilen Freigabe
+sudo mcnet velocity stable         # später zurück zur stabilen Version
+```
 
 Jede andere Server-Jar geht mit dem Typ `custom` – im Dashboard unter *Neuer Server → Eigene
 Server-Jar* hochladen (bis 512 MB) oder per Link:
@@ -685,6 +694,7 @@ Aktualisieren: `bash bedrock.sh` erneut ausführen.
 | `MCNET_STOP_ON_SHUTDOWN` | true | laufende Server mitstoppen, wenn Velocity stoppt |
 | `MCNET_CONNECT_DELAY` | 5 | Sekunden Wartezeit nach dem Start, bevor Spieler verbunden werden (für ViaVersion) |
 | `MCNET_AUTO_OP` | true | Admins aus `MCNET_ADMINS` bekommen auf jedem Server automatisch OP |
+| `VELOCITY_VERSION` / `VELOCITY_BUILD_ID` | latest | Velocity-Version; `sudo mcnet velocity experimental` trägt den neuesten (auch experimentellen) Build ein |
 | `MCNET_DIRECT_PORTS` | 25600-25619 | Ports für eigene Jars ohne Proxy-Unterstützung (Vanilla, Spigot, Forge …) |
 
 **Versionen:** Seit 2026 zählt Minecraft nach Jahr: `26.1`, `26.2`, `26.3` … (ohne `1.` davor).

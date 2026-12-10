@@ -57,6 +57,8 @@ mcnet $(version) – $MCNET_DIR
   mcnet dashboard              $(t "Tailscale + Web-Dashboard einrichten" "set up Tailscale + the web dashboard")
   mcnet bedrock                $(t "Bedrock-Crossplay (Geyser/Floodgate) einrichten oder aktualisieren" "set up or update Bedrock crossplay (Geyser/Floodgate)")
   mcnet config                 $(t ".env bearbeiten und übernehmen" "edit .env and apply it")
+  mcnet velocity [stable|experimental|<version> [build]]
+                               $(t "Velocity-Version wählen (experimental = neueste Minecraft-Versionen)" "choose the Velocity version (experimental = newest Minecraft versions)")
   mcnet node add <code>        $(t "Knoten mit seinem Kopplungscode hinzufügen" "add a node using its pairing code")
   mcnet node list | remove <name>
   mcnet uninstall              $(t "mcnet von diesem Rechner entfernen (Sicherung wird angeboten)" "remove mcnet from this machine (offers a backup)")
@@ -65,6 +67,76 @@ EOF
 }
 
 # ---------------------------------------------------------------- main server
+
+# Neuester Velocity-Build aller Kanäle (auch experimentell) von fill.papermc.io: "<version> <build>"
+velocity_newest() {
+  command -v python3 >/dev/null || die "$(t "python3 fehlt (apt-get install python3)." "python3 is missing (apt-get install python3).")"
+  local api=https://fill.papermc.io/v3/projects/velocity versions ver builds
+  versions="$(curl -fsSL -A "mcnet" "$api")" || die "$(t "fill.papermc.io nicht erreichbar." "fill.papermc.io unreachable.")"
+  ver="$(printf '%s' "$versions" | python3 -c '
+import json, re, sys
+d = json.load(sys.stdin)
+v = d.get("versions", {})
+allv = [x for g in (v.values() if isinstance(v, dict) else [v]) for x in g]
+def key(s):
+    nums = [int(n) for n in re.findall(r"\d+", s.split("-")[0])]
+    return (nums, 0 if "SNAPSHOT" in s.upper() else 1)
+print(max(allv, key=key))')" || die "$(t "Antwort von fill.papermc.io unverständlich." "Could not parse the fill.papermc.io response.")"
+  builds="$(curl -fsSL -A "mcnet" "$api/versions/$ver/builds")" || die "$(t "Keine Builds für" "No builds for") $ver"
+  printf '%s %s\n' "$ver" "$(printf '%s' "$builds" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+b = d.get("builds", d) if isinstance(d, dict) else d
+print(max(int(x["id"] if isinstance(x, dict) else x) for x in b))')"
+}
+
+cmd_velocity() {
+  need_root; in_dir
+  local running
+  running="$(docker logs mcnet-velocity 2>&1 | grep -o 'Booting up Velocity [^ ]* ([^)]*)' | tail -1 | sed 's/Booting up //')"
+  case "${1:-}" in
+    "")
+      echo "$(t "Läuft:" "Running:")     ${running:-?}"
+      local cv; cv="$(env_get VELOCITY_VERSION) $(env_get VELOCITY_BUILD_ID)"
+      [[ "$cv" == " " ]] && cv="$(t "stabil (neueste)" "stable (latest)")"
+      echo "$(t "Eingestellt:" "Configured:") $cv"
+      echo
+      echo "  sudo mcnet velocity experimental   $(t "neuester Build, auch vor der stabilen Freigabe (neue Minecraft-Versionen)" "newest build, even before the stable release (new Minecraft versions)")"
+      echo "  sudo mcnet velocity stable         $(t "zurück zur neuesten stabilen Version" "back to the latest stable version")"
+      return ;;
+    stable|stabil|latest)
+      sed -i '/^VELOCITY_VERSION=/d;/^VELOCITY_BUILD_ID=/d' .env
+      info "$(t "Velocity: neueste stabile Version" "Velocity: latest stable version")" ;;
+    experimental|exp|snapshot)
+      local nb; nb="$(velocity_newest)"
+      env_set VELOCITY_VERSION "${nb% *}"
+      env_set VELOCITY_BUILD_ID "${nb#* }"
+      info "Velocity ${nb% *} Build ${nb#* } ($(t "experimentell" "experimental"))" ;;
+    *)
+      [[ "$1" =~ ^[0-9][0-9A-Za-z.+-]*$ ]] || die "$(t "Unbekannte Version:" "Unknown version:") $1"
+      env_set VELOCITY_VERSION "$1"
+      if [[ -n "${2:-}" ]]; then
+        [[ "$2" =~ ^[0-9]+$ ]] || die "$(t "Build muss eine Zahl sein." "Build must be a number.")"
+        env_set VELOCITY_BUILD_ID "$2"
+      else
+        sed -i '/^VELOCITY_BUILD_ID=/d' .env
+      fi
+      info "Velocity $1 ${2:-}" ;;
+  esac
+  info "$(t "Velocity wird neu gestartet – Spieler werden kurz getrennt …" "Restarting Velocity – players get disconnected briefly …")"
+  docker compose up -d velocity
+  local _
+  for _ in $(seq 1 60); do
+    sleep 2
+    running="$(docker logs --since 3m mcnet-velocity 2>&1 | grep -o 'Booting up Velocity [^ ]* ([^)]*)' | tail -1 | sed 's/Booting up //')"
+    [[ -n "$running" ]] && break
+  done
+  if [[ -n "$running" ]]; then
+    info "$(t "Läuft:" "Running:") $running"
+  else
+    warn "$(t "Velocity meldet sich noch nicht – sudo mcnet logs velocity" "Velocity has not come up yet – sudo mcnet logs velocity")"
+  fi
+}
 
 cmd_status() {
   in_dir
@@ -436,6 +508,7 @@ case "${1:-help}" in
   dashboard) cmd_dashboard ;;
   bedrock) need_root; in_dir; bash bedrock.sh ;;
   config) cmd_config ;;
+  velocity|proxy) shift; cmd_velocity "$@" ;;
   node) shift; cmd_node "$@" ;;
   uninstall) cmd_uninstall ;;
   version|--version|-v) version ;;

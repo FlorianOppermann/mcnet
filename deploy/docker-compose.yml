@@ -17,6 +17,9 @@ services:
       - "${MAP_PORT:-8100}:8100"
     environment:
       TYPE: VELOCITY
+      # leer = neueste stabile Version; "sudo mcnet velocity experimental" setzt beides in der .env
+      VELOCITY_VERSION: ${VELOCITY_VERSION:-latest}
+      VELOCITY_BUILD_ID: ${VELOCITY_BUILD_ID:-latest}
       MEMORY: 768m                         # etwas Luft für das Malen der Live-Karte
       TZ: ${TZ:-Europe/Berlin}
       # ViaVersion/ViaBackwards liegen als Jar in velocity/plugins (lädt install.sh von GitHub).
