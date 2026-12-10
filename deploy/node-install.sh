@@ -32,8 +32,9 @@ die()  { printf '\033[1;31m%s\033[0m %s\n' "$(t FEHLER: ERROR:)" "$*" >&2; exit 
 
 NAME="" MAXRAM="" PORTS="" PROXMOX="" YES=0 UPDATE=0
 PVE_NODE="" PVE_IP="" PVE_TYPE="" PVE_VMID="" PVE_TOKEN="" PVE_FP=""
+HAD_CONF=0
 # shellcheck disable=SC1090
-[[ -f "$CONF" ]] && source "$CONF"
+[[ -f "$CONF" ]] && { source "$CONF"; HAD_CONF=1; }
 POS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -197,7 +198,7 @@ docker pull -q itzg/minecraft-server:java21 >/dev/null || true
 if [[ -z "$PVE_TOKEN" && "$PROXMOX" != no ]] && [[ $MAYBE_PVE -eq 1 || "$PROXMOX" == yes ]]; then
   PVE_DEFAULT=n
   [[ "$VIRT" == lxc ]] && PVE_DEFAULT=y
-  if [[ "$PROXMOX" == yes ]] || { [[ $UPDATE -eq 0 ]] && yesno "$(t "Läuft dieser Rechner in Proxmox? Dann kann mcnet ihn bei Bedarf hoch- und herunterfahren. Einrichten?" "Is this machine running in Proxmox? Then mcnet can power it on and off on demand. Set it up?")" "$PVE_DEFAULT"; }; then
+  if [[ "$PROXMOX" == yes ]] || { [[ $UPDATE -eq 0 || $HAD_CONF -eq 0 ]] && yesno "$(t "Läuft dieser Rechner in Proxmox? Dann kann mcnet ihn bei Bedarf hoch- und herunterfahren. Einrichten?" "Is this machine running in Proxmox? Then mcnet can power it on and off on demand. Set it up?")" "$PVE_DEFAULT"; }; then
     if [[ "$VIRT" == kvm ]]; then LIST="qm list | awk -v h=\"\$H\" 'NR>1 && \$2==h {print \$1}'"; TYPE=qemu
     else LIST="pct list | awk -v h=\"\$H\" 'NR>1 && \$NF==h {print \$1}'"; TYPE=lxc; fi
     echo
@@ -249,7 +250,7 @@ fi
 
 echo
 info "$(t "Knoten ${NAME} ist bereit." "Node ${NAME} is ready.")"
-if [[ $UPDATE -eq 0 ]]; then
+if [[ $UPDATE -eq 0 || $HAD_CONF -eq 0 ]]; then
   echo
   echo "$(t "Auf dem HAUPTSERVER ausführen (Tailscale muss dort laufen – macht der Befehl sonst selbst):" "Run on the MAIN SERVER (it needs Tailscale – the command sets it up otherwise):")"
   echo
