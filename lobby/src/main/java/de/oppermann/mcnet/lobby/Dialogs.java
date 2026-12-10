@@ -119,6 +119,10 @@ final class Dialogs {
         text("map", "Map-Link <gray>(optional: https://…zip)", "", 200),
         text("pack", "Nur bei Modpack: <gray>curseforge:slug, modrinth:slug oder Link", "", 200),
         select("loader", "Nur bei Modpack: Loader", List.of("neoforge", "forge", "fabric"), "neoforge")));
+    if (types.contains("custom")) {
+      inputs.add(select("channel", "Nur bei Paper: Builds", List.of("stabil", "experimental"), "stabil"));
+      inputs.add(text("jar", "Nur bei custom: <gray>Link zur Server-Jar (https://…jar)", "", 300));
+    }
     if (nodes.size() > 1) {
       inputs.add(2, select("node", "Wo? <gray>(local = Hetzner)", nodes, "local"));
     }
@@ -141,6 +145,17 @@ final class Dialogs {
       }
       if (!val(v, "map").isEmpty()) {
         args.add("map=" + val(v, "map"));
+      }
+      if (val(v, "type").equals("paper") && val(v, "channel").equals("experimental")) {
+        args.add("channel=experimental");
+      }
+      if (val(v, "type").equals("custom")) {
+        if (val(v, "jar").isEmpty()) {
+          p.sendRichMessage(Text.PREFIX + "<red>Bei custom bitte den Link zur Jar angeben "
+              + "(oder im Dashboard hochladen).");
+          return;
+        }
+        args.add("jar=" + val(v, "jar"));
       }
       if (val(v, "type").equals("modpack")) {
         if (val(v, "pack").isEmpty()) {

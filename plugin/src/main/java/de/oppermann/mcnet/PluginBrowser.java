@@ -30,7 +30,7 @@ final class PluginBrowser {
   }
 
   static boolean usesPlugins(ManagedServer s) {
-    return s.type.isPaperLike();
+    return s.paperLike() || "Spigot/Bukkit".equals(s.options.get("jarsoftware"));
   }
 
   static String folder(ManagedServer s) {
@@ -39,6 +39,13 @@ final class PluginBrowser {
 
   /** Modrinth-Loader-Namen für diesen Server. */
   static List<String> loaders(ManagedServer s) {
+    if (s.type == ServerType.CUSTOM && s.jarKind() != JarInstaller.Kind.FABRIC) {
+      return usesPlugins(s) ? List.of("paper", "spigot", "bukkit")
+          : List.of(s.options.getOrDefault("jarsoftware", "").toLowerCase(java.util.Locale.ROOT));
+    }
+    if (s.jarKind() == JarInstaller.Kind.FABRIC) {
+      return List.of("fabric");
+    }
     if (s.type.isPaperLike()) {
       return s.type == ServerType.PURPUR ? List.of("purpur", "paper", "spigot", "bukkit")
           : List.of("paper", "spigot", "bukkit");

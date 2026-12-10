@@ -44,6 +44,10 @@ public class DashDemo {
     ManagedServer s3 = new ManagedServer("atm10", ServerType.MODPACK, "1.21.1", "8G", "PixHD", 1); s3.node = "homelab"; s3.port = 25600; s3.rconPort = 25601; s3.pack = "curseforge:all-the-mods-10"; s3.loader = "neoforge";
     ManagedServer s4 = new ManagedServer("vanilla", ServerType.FABRIC, "LATEST", "2G", "Tom", 1);
     m.put("survival", s1); m.put("delight", s2); m.put("atm10", s3); m.put("vanilla", s4);
+    ManagedServer s5 = new ManagedServer("snapshot", ServerType.CUSTOM, "26.4", "3G", "PixHD", 1); s5.running = true;
+    s5.options.put("jar", "upload"); s5.options.put("jarkind", "direct"); s5.options.put("jarsoftware", "Vanilla"); s5.options.put("publicport", "25600");
+    ManagedServer s6 = new ManagedServer("neu", ServerType.PAPER, "26.4", "3G", "PixHD", 1); s6.options.put("channel", "experimental");
+    m.put("snapshot", s5); m.put("neu", s6);
     NetworkState st = NetworkState.load(root.resolve("state.json"), new SelfTest3.NullLogger());
     st.setAlwaysOn("survival", true); st.whitelistAdd("Freund1"); st.setAddress("flo.duckdns.org:25566");
     McCommand mc = new McCommand(px, mgr, st, cfg);

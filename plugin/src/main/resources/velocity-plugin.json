@@ -1,1 +1,1 @@
-{"id":"mcnet","name":"mcnet","version": "0.15.1","description":"Minecraft-Server on the go: dynamische Server per Docker","authors":["Florian Oppermann"],"dependencies":[],"main":"de.oppermann.mcnet.McNetPlugin"}
+{"id":"mcnet","name":"mcnet","version": "0.16.0","description":"Minecraft-Server on the go: dynamische Server per Docker","authors":["Florian Oppermann"],"dependencies":[],"main":"de.oppermann.mcnet.McNetPlugin"}

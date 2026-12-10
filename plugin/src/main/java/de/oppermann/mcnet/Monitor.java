@@ -685,7 +685,7 @@ final class Monitor {
     if (tps != null) {
       cmds.add(tps);
     }
-    if (s.type.isPaperLike()) {
+    if (s.paperLike()) {
       cmds.add("mspt");
       cmds.add("paper chunkinfo *");
     }
@@ -739,7 +739,12 @@ final class Monitor {
           continue;
         }
         switch (c) {
-          case "list" -> row[7] = players(o);
+          case "list" -> {
+            row[7] = players(o);
+            if (s.direct() && !Double.isNaN(row[7])) {
+              s.directPlayers = (int) row[7];
+            }
+          }
           case "tick query" -> tq = tickQuery(o);
           case "mspt" -> mspt = paperMspt(o);
           case "paper chunkinfo *" -> row[8] = chunks(o);

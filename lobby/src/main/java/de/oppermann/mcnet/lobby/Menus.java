@@ -68,6 +68,12 @@ final class Menus {
 
   /** "paper 1.21.4" bzw. "Modpack craftoria (neoforge 1.21.1)". */
   private static String typeLine(Map<String, Object> srv) {
+    if (srv.containsKey("software")) {
+      return "<yellow>Eigene Jar <gray>(" + Text.esc(s(srv, "software")) + " " + ver(srv) + ")";
+    }
+    if (srv.containsKey("experimental")) {
+      return s(srv, "type") + " " + ver(srv) + " <gold>experimental";
+    }
     if (srv.containsKey("modded") && !srv.containsKey("pack")) {
       return "<yellow>Mod-Server <gray>(" + s(srv, "loader") + " " + ver(srv) + ")";
     }
@@ -106,6 +112,7 @@ final class Menus {
             statusText(status),
             "<gray>Spieler: <white>" + s(srv, "players"),
             srv.containsKey("direct") ? "<yellow>Direkt: <white>" + Text.esc(s(srv, "direct")) : "",
+            srv.containsKey("directOnly") ? "<gray>Nur per Direktverbindung (Mehrspieler-Menü)" : "",
             Boolean.TRUE.equals(srv.get("playerServer")) ? "<light_purple>Spieler-Server von " + Text.esc(s(srv, "owner"))
                 + ("private".equals(s(srv, "access")) ? " · privat" : "") : "",
             maintLine(srv),

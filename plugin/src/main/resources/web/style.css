@@ -236,3 +236,5 @@ table.perf .badge { margin-left: 6px; }
 .check.ok { color: var(--accent); }
 .card.highlight .grow { flex: 1; min-width: 220px; }
 .card.highlight .bar { margin-top: 8px; }
+.checkline { display: flex; gap: 8px; align-items: center; font-weight: normal; }
+.checkline input { width: auto; margin: 0; }

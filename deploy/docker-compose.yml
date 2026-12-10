@@ -34,6 +34,8 @@ services:
       MCNET_IDLE_MINUTES: ${MCNET_IDLE_MINUTES:-10}
       MCNET_START_TIMEOUT: ${MCNET_START_TIMEOUT:-600}
       MCNET_STOP_ON_SHUTDOWN: ${MCNET_STOP_ON_SHUTDOWN:-true}
+      # Ports für eigene Server-Jars ohne Proxy-Unterstützung (Vanilla, Spigot, Forge …)
+      MCNET_DIRECT_PORTS: ${MCNET_DIRECT_PORTS:-25600-25619}
       MCNET_WEB_PORT: 8080
       MCNET_WEB_URL: ${MCNET_WEB_URL:-}
       # optional: eigener CurseForge-API-Key → Update-Hinweise auch für CurseForge-Modpacks

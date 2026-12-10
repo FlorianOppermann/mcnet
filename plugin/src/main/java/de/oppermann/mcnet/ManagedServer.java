@@ -37,6 +37,33 @@ final class ManagedServer {
   /** Tatsächliche Minecraft-Version laut Server-List-Ping (wichtig bei "LATEST"), sonst null. */
   volatile String mcVersion;
 
+  /** Bei eigenen Jars: wie der Server eingebunden ist (paper, fabric, direct), sonst null. */
+  JarInstaller.Kind jarKind() {
+    return type == ServerType.CUSTOM ? JarInstaller.Kind.of(options.getOrDefault("jarkind", "direct")) : null;
+  }
+
+  /** Paper oder Paper-basierte eigene Jar (Befehle wie /tps, paper-global.yml). */
+  boolean paperLike() {
+    return type.isPaperLike() || jarKind() == JarInstaller.Kind.PAPER;
+  }
+
+  /** Eigene Jar ohne Proxy-Unterstützung: eigener öffentlicher Port, Spieler verbinden sich direkt. */
+  boolean direct() {
+    return jarKind() == JarInstaller.Kind.DIRECT;
+  }
+
+  /** Öffentlicher Port eines Direkt-Servers (0 = keiner). */
+  int publicPort() {
+    try {
+      return Integer.parseInt(options.getOrDefault("publicport", "0"));
+    } catch (NumberFormatException e) {
+      return 0;
+    }
+  }
+
+  /** Spieler auf einem Direkt-Server (zählt Velocity nicht mit) – von der Leistungsmessung per RCON. */
+  volatile int directPlayers;
+
   /** Version zum Anzeigen: "1.21.4", bei LATEST "latest (1.21.4)" sobald bekannt. */
   String versionLabel() {
     String v = version == null ? "" : version.trim();

@@ -237,6 +237,41 @@ Befehl, z. B. `/mc create craftoria neoforge 1.21.1 loaderversion=21.1.249 ram=4
 Configs bleiben erhalten; mcnet ergänzt nur die Proxy-Mod. Typen dafür: `neoforge`, `forge` (mit
 `loaderversion=`), `fabric`.
 
+### Eigene Server-Jars & Paper-Experimental
+
+Neue Minecraft-Version, bevor Paper sie als stabil freigibt? Paper mit Experimental-Builds:
+
+```
+/mc create neu paper 26.4 channel=experimental
+```
+
+Im Dashboard ist das der Haken „Experimental-Builds“ beim Typ Paper.
+
+Jede andere Server-Jar geht mit dem Typ `custom` – im Dashboard unter *Neuer Server → Eigene
+Server-Jar* hochladen (bis 512 MB) oder per Link:
+
+```
+/mc create test custom jar=https://example.com/server.jar
+/mc create test custom 26.4 jar=https://… jarkind=paper   # Erkennung überschreiben
+```
+
+mcnet schaut in die Jar und entscheidet, wie sie eingebunden wird:
+
+| Jar | Erkannt an | Verbindung |
+|---|---|---|
+| Paper, Purpur, Folia (Paperclip) | `io/papermc/paperclip` | ganz normal über Lobby und `/mc join` |
+| Fabric-Server-Launcher | `net/fabricmc`, `install.properties` | über das Netzwerk, `fabric-api` + FabricProxy-Lite werden ergänzt |
+| Vanilla, Spigot, Forge, Unbekanntes | alles andere | **Direktverbindung**: eigener Port (25600–25619), Online-Modus an |
+
+Die Minecraft-Version wird aus der Jar gelesen (sonst die eingegebene). Server mit Direktverbindung
+können nicht hinter dem Proxy laufen: Spieler fügen `<server-ip>:<port>` im Mehrspieler-Menü hinzu
+(steht in `/mc info`, im Dashboard und im Kompass; `/mc join` zeigt die Adresse an). Dafür den Port
+in der **Hetzner-Firewall** freigeben – Docker-Ports umgehen `ufw`. Direkt-Server laufen nur auf dem
+Hauptserver und schlafen wie alle anderen ein, wenn (per RCON gezählt) niemand online ist. Ist die
+Netzwerk-Whitelist an, wird sie beim Start samt Admins übernommen; Netzwerk-Chat, Bans und
+Wartungsmodus greifen dort nicht. Eigene Jars dürfen nur Admins verwenden. Port-Bereich:
+`MCNET_DIRECT_PORTS` in der `.env`.
+
 ### Maps per Link
 
 ```
@@ -634,6 +669,7 @@ Aktualisieren: `bash bedrock.sh` erneut ausführen.
 | `MCNET_STOP_ON_SHUTDOWN` | true | laufende Server mitstoppen, wenn Velocity stoppt |
 | `MCNET_CONNECT_DELAY` | 5 | Sekunden Wartezeit nach dem Start, bevor Spieler verbunden werden (für ViaVersion) |
 | `MCNET_AUTO_OP` | true | Admins aus `MCNET_ADMINS` bekommen auf jedem Server automatisch OP |
+| `MCNET_DIRECT_PORTS` | 25600-25619 | Ports für eigene Jars ohne Proxy-Unterstützung (Vanilla, Spigot, Forge …) |
 
 **Versionen:** Seit 2026 zählt Minecraft nach Jahr: `26.1`, `26.2`, `26.3` … (ohne `1.` davor).
 Ältere Versionen behalten das alte Schema (`1.21.4`).

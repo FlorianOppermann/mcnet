@@ -743,6 +743,10 @@ final class McCommand implements SimpleCommand {
     l.add(" <aqua>loader=neoforge|forge|fabric</aqua> <gray>– Loader und Version stehen auf der Modpack-Seite</gray>");
     l.add(" <aqua>java=17</aqua> <gray>Java-Version erzwingen (sonst automatisch)</gray>");
     l.add(" <aqua>map=https://…zip</aqua> <gray>Welt aus einer Map-Zip</gray>");
+    l.add(" <aqua>channel=experimental</aqua> <gray>Paper: Experimental-Builds (neue MC-Versionen vor dem Release)</gray>");
+    l.add("<gold>Eigene Jar</gold> <gray>/mc create \\<name> custom [version] jar=https://…/server.jar</gray>");
+    l.add(" <gray>oder im Dashboard hochladen. Paper/Purpur/Fabric laufen übers Netzwerk, Vanilla/Spigot/Forge "
+        + "per Direktverbindung (eigener Port). Erkennung überschreiben: </gray><aqua>jarkind=paper|fabric|direct</aqua>");
     l.add(" <aqua>template=name</aqua> <gray>aus einer Vorlage (Typ/Version dann optional)</gray>");
     send(src, l);
   }
@@ -790,14 +794,19 @@ final class McCommand implements SimpleCommand {
     int players = s.registered == null ? 0 : s.registered.getPlayersConnected().size();
     String created = s.createdAt > 0
         ? new SimpleDateFormat("dd.MM.yyyy HH:mm").format(new Date(s.createdAt)) : "?";
-    send(src, List.of(
+    send(src, java.util.Arrays.asList(
         "<gold>" + s.name + "</gold>",
         " <gray>Status:</gray> <white>" + status + "</white>",
         " <gray>Typ:</gray> <white>" + s.type.id() + " " + s.versionLabel() + "</white>",
         " <gray>Knoten:</gray> <white>" + (s.remote() ? s.node : "Hetzner (local)") + "</white>",
         " <gray>RAM:</gray> <white>" + s.ram + "</white>"
             + (ServerManager.usageText(s).isEmpty() ? "" : " <gray>(" + ServerManager.usageText(s) + ")</gray>"),
-        " <gray>Direkt verbinden:</gray> <white>" + Msg.esc(mgr.directAddress(s.name)) + "</white>",
+        s.type == ServerType.CUSTOM ? " <gray>Server-Jar:</gray> <white>"
+            + Msg.esc(s.options.getOrDefault("jarsoftware", "?")) + "</white> <gray>("
+            + (s.direct() ? "nur Direktverbindung" : "über das Netzwerk") + ")</gray>" : null,
+        "experimental".equals(s.options.get("channel")) ? " <gray>Kanal:</gray> <yellow>experimental</yellow>" : null,
+        " <gray>" + (s.direct() ? "Adresse (Mehrspieler-Menü)" : "Direkt verbinden") + ":</gray> <white>"
+            + Msg.esc(mgr.connectAddress(s)) + "</white>",
         " <gray>Spieler:</gray> <white>" + players + "</white>",
         " <gray>Erstellt von:</gray> <white>" + Msg.esc(s.owner) + "</white> <gray>am " + created
             + "</gray>"));
@@ -883,6 +892,9 @@ final class McCommand implements SimpleCommand {
       src.sendRichMessage(Msg.info("vanilla → Fabric ohne Gameplay-Mods (nötig für den Proxy)."));
     }
     boolean playerServer = !isAdmin(src);
+    if (playerServer && type == ServerType.CUSTOM) {
+      throw new UserException("Eigene Server-Jars dürfen nur Admins verwenden.");
+    }
     if (playerServer) {
       if (!opts.containsKey("ram") && Versions.parseRamMb(ram) > state.playerRamMb()) {
         ram = Settings.formatRam(state.playerRamMb());
@@ -1539,6 +1551,9 @@ final class McCommand implements SimpleCommand {
 
   private static void send(CommandSource src, List<String> lines) {
     for (String line : lines) {
+      if (line == null) {
+        continue;
+      }
       src.sendRichMessage(line);
     }
   }

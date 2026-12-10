@@ -27,7 +27,7 @@ import com.velocitypowered.api.proxy.server.ServerPing;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 
-@Plugin(id = "mcnet", name = "mcnet", version = "0.15.1",
+@Plugin(id = "mcnet", name = "mcnet", version = "0.16.0",
     description = "Minecraft-Server on the go: dynamische Server per Docker",
     authors = {"Florian Oppermann"})
 public final class McNetPlugin {
@@ -71,6 +71,7 @@ public final class McNetPlugin {
     mgr.setAddressSupplier(st::address);
     mgr.setNetworkState(st);
     mgr.setTemplates(new Templates(dataDir));
+    mgr.setJarStage(dataDir.resolve("jar-uploads"));
     manager = mgr;
 
     McCommand mc = new McCommand(proxy, mgr, st, cfg);

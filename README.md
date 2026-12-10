@@ -29,6 +29,9 @@ Players ──► Velocity (25565) ──► Lobby (Paper)
   servers, scheduled daily restarts, limits for RAM and running servers.
 - **Modpacks & mods** – CurseForge/Modrinth packs, taking over existing servers, plugin/mod search
   and install from Modrinth, templates, cloning, world reset, maps from a zip link, update checks.
+- **Your own server jar** – upload any jar in the dashboard or pass a link (`/mc create x custom
+  jar=https://…`). Paper/Purpur/Fabric jars run behind the proxy as usual; vanilla, Spigot or Forge
+  jars get their own port for direct connections. Paper experimental builds via `channel=experimental`.
 - **Lobby plugin** – server selector, admin menus, NPCs and portals with live holograms, warps,
   parkour courses with timing and leaderboards, protection, sidebar and tab list.
 - **Web dashboard** (reachable only via Tailscale) – servers, console, file manager, plugins,

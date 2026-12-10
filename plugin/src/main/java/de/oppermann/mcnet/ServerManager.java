@@ -58,7 +58,11 @@ final class ServerManager {
 
   /** Optionen, die nicht direkt eine Umgebungsvariable sind. */
   static final Set<String> SPECIAL_OPTIONS = Set.of("ram", "java", "modrinth", "pack", "loader",
-      "loaderversion", "template", "map", "node", "packversion", "packlabel");
+      "loaderversion", "template", "map", "node", "packversion", "packlabel", "channel", "jar", "jarkind",
+      "jarsoftware", "publicport");
+
+  /** Nur intern gesetzt (eigene Jars) – nicht per /mc create. */
+  static final Set<String> INTERNAL_OPTIONS = Set.of("publicport");
 
   record CreateRequest(String name, ServerType type, String version, String ram, String owner,
                        Map<String, String> options) {
@@ -468,12 +472,42 @@ final class ServerManager {
     } else if (r.options().containsKey("loaderversion")) {
       throw new UserException("loaderversion= gibt es nur bei neoforge und forge.");
     }
+    String channel = r.options().get("channel");
+    if (channel != null) {
+      if (r.type() != ServerType.PAPER) {
+        throw new UserException("channel= gibt es nur beim Typ paper.");
+      }
+      if (!channel.equals("default") && !channel.equals("experimental")) {
+        throw new UserException("channel= muss default oder experimental sein.");
+      }
+    }
+    if (r.type() == ServerType.CUSTOM) {
+      String jar = r.options().get("jar");
+      if (!"keep".equals(jar)) {
+        JarInstaller.check(jar);
+      }
+      String kind = r.options().get("jarkind");
+      if (kind != null && JarInstaller.Kind.of(kind) == null) {
+        throw new UserException("jarkind= muss paper, fabric oder direct sein.");
+      }
+      if (r.options().containsKey("modrinth") && !"fabric".equals(kind)) {
+        // Art steht erst nach dem Download fest – Modrinth geht nur bei Fabric zuverlässig
+        throw new UserException("modrinth= geht bei eigenen Jars nur zusammen mit jarkind=fabric.");
+      }
+    } else if (r.options().containsKey("jar") || r.options().containsKey("jarkind")) {
+      throw new UserException("jar= und jarkind= gibt es nur beim Typ custom.");
+    }
+    for (String k : INTERNAL_OPTIONS) {
+      if (r.options().containsKey(k)) {
+        throw new UserException("Die Option " + k + "= wird automatisch gesetzt.");
+      }
+    }
     for (Map.Entry<String, String> e : r.options().entrySet()) {
       if (!OPTION_ENV.containsKey(e.getKey()) && !SPECIAL_OPTIONS.contains(e.getKey())) {
         throw new UserException("Unbekannte Option '" + e.getKey() + "'. Möglich: ram, java, "
             + "modrinth, pack, loader, " + String.join(", ", OPTION_ENV.keySet()));
       }
-      if (e.getKey().equals("pack") || e.getKey().equals("map")) {
+      if (e.getKey().equals("pack") || e.getKey().equals("map") || e.getKey().equals("jar")) {
         continue; // eigenes Format, eigene Prüfung
       }
       if (!OPTION_VALUE.matcher(e.getValue()).matches()) {
@@ -540,11 +574,13 @@ final class ServerManager {
     }
     // lokal wird direkt im Server-Ordner gearbeitet, für entfernte Knoten in einem Zwischenordner
     Path dir = node.local() ? cfg.serversDir().resolve(s.name) : Files.createTempDirectory("mcnet-stage-");
-    String java = r.options().get("java");
-    String image = cfg.image() + ":" + (java != null ? "java" + java
-        : s.type.isModded() ? Modpack.javaTag(s.loader, s.version) : Versions.javaTag(s.version));
+    String image;
     try {
       Files.createDirectories(dir.resolve("config"));
+      if (s.type == ServerType.CUSTOM) {
+        installJar(s, node, dir, freshDir, progress);
+      }
+      image = imageFor(s);
       String tpl = r.options().get("template");
       if (tpl != null && freshDir && templates != null) {
         progress.accept("Übernehme Dateien aus Vorlage " + tpl + " …");
@@ -601,6 +637,11 @@ final class ServerManager {
     emit("🆕 **" + s.name + "** wurde von " + Discord.md(r.owner()) + " erstellt ("
         + (s.pack != null ? "Modpack " + Discord.md(s.pack) : s.type.id() + " " + s.version)
         + (s.remote() ? ", " + s.node : "") + ")", null);
+    if (s.direct()) {
+      progress.accept("Hinweis: " + s.options.getOrDefault("jarsoftware", "Diese Jar")
+          + " kann nicht über das Netzwerk laufen – verbinde dich direkt mit " + connectAddress(s)
+          + " (Port " + s.publicPort() + "/tcp muss in der Firewall offen sein).");
+    }
     progress.accept(s.type.isModded()
         ? "Mod-Server wird installiert – beim ersten Start kann das 5–20 Minuten dauern …"
         : "Server-Software wird geladen und gestartet – beim ersten Start dauert das "
@@ -626,6 +667,77 @@ final class ServerManager {
     }
     throw new UserException("Keine freien Ports mehr auf " + node.name + " (" + node.portFrom + "–"
         + node.portTo + ").");
+  }
+
+  private volatile Path jarStage = Path.of(System.getProperty("java.io.tmpdir"), "mcnet-jars");
+
+  /** Ordner für hochgeladene Jars (Dashboard), bis der Server erstellt wird. */
+  Path jarStage() {
+    return jarStage;
+  }
+
+  void setJarStage(Path p) {
+    this.jarStage = p;
+  }
+
+  /** Typ custom: Jar holen, erkennen und als server-custom.jar in den Server-Ordner legen. */
+  private void installJar(ManagedServer s, Nodes.Node node, Path dir, boolean freshDir,
+      Consumer<String> progress) throws IOException {
+    String jar = s.options.get("jar");
+    JarInstaller.Kind forced = JarInstaller.Kind.of(s.options.getOrDefault("jarkind", ""));
+    JarInstaller.Info info;
+    if ("keep".equals(jar)) {
+      Path existing = node.local() ? dir.resolve(JarInstaller.FILE_NAME) : null;
+      if (existing != null && Files.exists(existing)) {
+        info = JarInstaller.inspect(existing);
+      } else if (forced != null) {
+        info = new JarInstaller.Info(forced, null, s.options.getOrDefault("jarsoftware", "eigene Jar"));
+      } else {
+        throw new UserException("Im Ordner liegt keine " + JarInstaller.FILE_NAME + " – jar=https://… angeben.");
+      }
+    } else {
+      Path src = JarInstaller.fetch(jar, jarStage, progress);
+      try {
+        info = JarInstaller.inspect(src);
+        Files.copy(src, dir.resolve(JarInstaller.FILE_NAME), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+      } finally {
+        Files.deleteIfExists(src); // Upload ist verbraucht, Download war temporär
+      }
+      s.options.put("jar", jar.startsWith("upload:") ? "upload" : jar);
+    }
+    JarInstaller.Kind kind = forced != null ? forced : info.kind();
+    s.options.put("jarkind", kind.id);
+    s.options.put("jarsoftware", info.software());
+    if (info.version() != null) {
+      s.version = info.version();
+    }
+    if (kind == JarInstaller.Kind.DIRECT) {
+      if (!node.local()) {
+        throw new UserException(info.software() + "-Jars ohne Proxy-Unterstützung laufen nur auf dem "
+            + "Hauptserver (eigener Port fürs Internet).");
+      }
+      s.options.put("publicport", Integer.toString(allocatePublicPort(s.name)));
+    }
+    progress.accept("Erkannt: " + info.software() + (info.version() != null ? " " + info.version() : "")
+        + " – " + kind.label + ".");
+  }
+
+  /** Freier öffentlicher Port für Direkt-Server (MCNET_DIRECT_PORTS). */
+  private int allocatePublicPort(String self) {
+    Set<Integer> used = new HashSet<>();
+    for (ManagedServer o : servers.values()) {
+      if (!o.name.equals(self)) {
+        used.add(o.publicPort());
+      }
+    }
+    int[] r = cfg.directPortRange();
+    for (int p = r[0]; p <= r[1]; p++) {
+      if (!used.contains(p)) {
+        return p;
+      }
+    }
+    throw new UserException("Keine freien Ports für Direktverbindungen mehr (" + r[0] + "–" + r[1]
+        + ", MCNET_DIRECT_PORTS).");
   }
 
   /** Entfernt aus dem Zwischenordner alle Dateien, die es auf dem Knoten schon gibt. */
@@ -655,6 +767,12 @@ final class ServerManager {
     } else {
       env.add("TYPE=" + s.type.itzgType);
     }
+    if (s.type == ServerType.CUSTOM) {
+      env.add("CUSTOM_SERVER=/data/" + JarInstaller.FILE_NAME);
+    }
+    if (s.type == ServerType.PAPER && "experimental".equals(options.get("channel"))) {
+      env.add("PAPER_CHANNEL=experimental");
+    }
     if (s.type.isModded()) {
       env.add("ALLOW_FLIGHT=TRUE");      // Jetpacks & Co. sonst Kick wegen "Fliegen"
       env.add("MAX_TICK_TIME=-1");       // kein Watchdog-Absturz bei schwerer Weltgenerierung
@@ -667,10 +785,11 @@ final class ServerManager {
     }
     env.add("VERSION=" + s.version);
     env.add("MEMORY=" + s.ram);
-    env.add("ONLINE_MODE=FALSE"); // Velocity übernimmt die Authentifizierung
+    // Velocity übernimmt die Authentifizierung – außer bei Direktverbindung
+    env.add("ONLINE_MODE=" + (s.direct() ? "TRUE" : "FALSE"));
     env.add("TZ=" + cfg.timezone());
     env.add("MOTD=" + s.name + " (" + s.type.id() + " " + s.version + ")");
-    if (s.type.isPaperLike()) {
+    if (s.paperLike()) {
       env.add("USE_AIKAR_FLAGS=TRUE");
     }
     if (s.rconPassword != null) {
@@ -678,7 +797,7 @@ final class ServerManager {
       env.add("RCON_PASSWORD=" + s.rconPassword);
     }
     Set<String> modrinth = new LinkedHashSet<>();
-    if (s.type == ServerType.FABRIC) {
+    if (s.type == ServerType.FABRIC || s.jarKind() == JarInstaller.Kind.FABRIC) {
       modrinth.add("fabric-api");
       modrinth.add("fabricproxy-lite");
     }
@@ -700,6 +819,9 @@ final class ServerManager {
     if (!modrinth.isEmpty()) {
       env.add("MODRINTH_PROJECTS=" + String.join(",", modrinth));
       env.add("MODRINTH_DOWNLOAD_DEPENDENCIES=required");
+      if (s.type == ServerType.CUSTOM) {
+        env.add("MODRINTH_LOADER=fabric");
+      }
     }
 
     Map<String, Object> host = new LinkedHashMap<>();
@@ -708,6 +830,11 @@ final class ServerManager {
     host.put("Memory", Versions.containerLimitBytes(Versions.parseRamMb(s.ram)));
     if (node.local()) {
       host.put("NetworkMode", cfg.network());
+      if (s.direct() && s.publicPort() > 0) {
+        // eigene Jar ohne Proxy-Unterstützung: Spieler kommen direkt über diesen Port
+        host.put("PortBindings", Map.of("25565/tcp",
+            List.of(Map.of("HostPort", Integer.toString(s.publicPort())))));
+      }
     } else {
       // nur auf der Tailscale-IP des Knotens veröffentlichen – nie im Heimnetz/Internet
       host.put("NetworkMode", "bridge");
@@ -726,6 +853,8 @@ final class ServerManager {
     spec.put("StopTimeout", 60);
     if (!node.local()) {
       spec.put("ExposedPorts", Map.of("25565/tcp", Map.of(), "25575/tcp", Map.of()));
+    } else if (s.direct() && s.publicPort() > 0) {
+      spec.put("ExposedPorts", Map.of("25565/tcp", Map.of()));
     }
     spec.put("HostConfig", host);
     return spec;
@@ -737,8 +866,11 @@ final class ServerManager {
       Modpack.writeProxyConfig(dir, s.loader, cfg.secret());
       return;
     }
+    if (s.direct()) {
+      return; // läuft ohne Velocity
+    }
     String secret = cfg.secret().replace("'", "''");
-    if (s.type.isPaperLike()) {
+    if (s.paperLike()) {
       if (Versions.atLeast(s.version, 1, 19)) {
         writeIfAbsent(dir.resolve("config/paper-global.yml"), """
             proxies:
@@ -756,7 +888,7 @@ final class ServerManager {
                 secret: '%s'
             """.formatted(secret));
       }
-    } else if (s.type == ServerType.FABRIC) {
+    } else if (s.type == ServerType.FABRIC || s.jarKind() == JarInstaller.Kind.FABRIC) {
       writeIfAbsent(dir.resolve("config/FabricProxy-Lite.toml"), """
           hackOnlineMode = true
           hackEarlySend = false
@@ -855,6 +987,7 @@ final class ServerManager {
     emptySince.put(s.name, System.currentTimeMillis());
     if (!running) {
       applyOps(s);
+      applyDirectWhitelist(s);
       emit("🟢 **" + s.name + "** ist online", null);
     }
     return s.registered;
@@ -885,6 +1018,44 @@ final class ServerManager {
           log.warn("OP auf " + s.name + " fehlgeschlagen: " + e.getMessage());
         } else {
           sleep(2000); // RCON startet manchmal kurz nach dem Server-Ping
+        }
+      }
+    }
+  }
+
+  /**
+   * Direkt-Server sind nicht durch die Netzwerk-Whitelist geschützt (kein Velocity davor) – ist sie an,
+   * wird sie beim Start per RCON übernommen (Whitelist-Namen + Admins).
+   */
+  private void applyDirectWhitelist(ManagedServer s) {
+    NetworkState st = netState;
+    if (!s.direct() || st == null || !st.whitelistOn()) {
+      return;
+    }
+    Set<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    names.addAll(st.whitelistNames());
+    cfg.admins().stream().filter(a -> !a.equals("*")).forEach(names::add);
+    List<String> cmds = new ArrayList<>();
+    for (String n : names) {
+      if (n.matches("[A-Za-z0-9_.]{1,16}")) {
+        cmds.add("whitelist add " + n);
+      }
+    }
+    cmds.add("whitelist on");
+    String password = s.rconPassword != null ? s.rconPassword : readRconPasswordFile(s);
+    if (password == null) {
+      return;
+    }
+    for (int attempt = 1; attempt <= 5; attempt++) {
+      try {
+        Rcon.run(rconHost(s), rconPort(s), password, cmds);
+        log.info("Whitelist auf " + s.name + " übernommen (" + names.size() + " Namen)");
+        return;
+      } catch (IOException e) {
+        if (attempt == 5) {
+          log.warn("Whitelist auf " + s.name + " fehlgeschlagen: " + e.getMessage());
+        } else {
+          sleep(2000);
         }
       }
     }
@@ -1119,6 +1290,16 @@ final class ServerManager {
       e.getPlayer().sendRichMessage(Msg.error("<white>" + name + "</white> ist privat – frag den Besitzer nach einer Einladung."));
       return;
     }
+    if (s != null && s.direct()) {
+      // Velocity kann diese Jar nicht weiterleiten – Spieler verbinden sich selbst
+      e.setResult(ServerPreConnectEvent.ServerResult.denied());
+      if (s.running && !isPending(name)) {
+        sendDirectHint(e.getPlayer(), s, false);
+      } else {
+        connectWhenReady(e.getPlayer(), name, ensureRunning(name));
+      }
+      return;
+    }
     if (s == null || (s.running && !isPending(name))) {
       return;
     }
@@ -1147,6 +1328,11 @@ final class ServerManager {
       }
       if (err != null) {
         p.sendRichMessage(Msg.error(Msg.describe(err)));
+        return;
+      }
+      ManagedServer ms = get(name);
+      if (ms != null && ms.direct()) {
+        sendDirectHint(p, ms, true);
         return;
       }
       p.sendRichMessage(Msg.ok("<aqua>" + name + "</aqua> ist bereit – verbinde …"));
@@ -1226,6 +1412,26 @@ final class ServerManager {
   String directAddress(String name) {
     String a = addressSupplier.get();
     return name + "." + (a == null ? "<deine-ip>.nip.io" : a);
+  }
+
+  /** Adresse für Spieler: bei Direkt-Servern IP:Port, bei Mod-Servern die Subdomain. */
+  String connectAddress(ManagedServer s) {
+    if (s.direct()) {
+      String a = addressSupplier.get();
+      String host = a == null ? "<server-ip>" : a.replaceFirst(":\\d+$", "");
+      return host + ":" + s.publicPort();
+    }
+    return directAddress(s.name);
+  }
+
+  /** Direkt-Server: Adresse zum Hinzufügen im Mehrspieler-Menü. */
+  void sendDirectHint(Player p, ManagedServer s, boolean ready) {
+    String addr = Msg.esc(connectAddress(s));
+    p.sendRichMessage(Msg.info((ready ? "<aqua>" + s.name + "</aqua> ist bereit. " : "")
+        + "<yellow>" + Msg.esc(s.options.getOrDefault("jarsoftware", "Diese Server-Jar"))
+        + "</yellow> läuft ohne Netzwerk-Anbindung – füge im Mehrspieler-Menü "
+        + "<click:copy_to_clipboard:'" + addr + "'><white><u>" + addr + "</u></white></click> hinzu "
+        + "<gray>(Klick kopiert)</gray>."));
   }
 
   /** Hinweis, dass Modpack-Server das Pack im Launcher und die Direktadresse brauchen. */
@@ -1308,7 +1514,7 @@ final class ServerManager {
       if (isPending(s.name) || busy.contains(s.name) || s.registered == null) {
         continue;
       }
-      if (!s.registered.getPlayersConnected().isEmpty()) {
+      if (!s.registered.getPlayersConnected().isEmpty() || (s.direct() && directPlayers(s) != 0)) {
         emptySince.remove(s.name);
         continue;
       }
@@ -1501,6 +1707,11 @@ final class ServerManager {
     }
     if (src.remote()) {
       opts.put("node", src.node);
+    }
+    if (src.type == ServerType.CUSTOM) {
+      opts.put("jar", "keep"); // Jar kommt mit dem Ordner
+      opts.put("jarkind", src.jarKind().id);
+      opts.remove("publicport");
     }
     CreateRequest req = new CreateRequest(target, src.type, src.version, src.ram, owner, opts);
     validate(req);
@@ -1839,6 +2050,9 @@ final class ServerManager {
     if (to.name.equals(from.name)) {
       throw new UserException("'" + s.name + "' liegt schon auf " + to.name + ".");
     }
+    if (s.direct() && !to.local()) {
+      throw new UserException("Server mit Direktverbindung laufen nur auf dem Hauptserver.");
+    }
     if (!to.local()) {
       int need = (int) (Versions.containerLimitBytes(Versions.parseRamMb(s.ram)) / 1048576);
       if (need > to.maxRamMb) {
@@ -1914,6 +2128,19 @@ final class ServerManager {
   }
 
   /** Passendes Image für den aktuellen Stand des Servers (Java-Version). */
+  /** Spieler auf einem Direkt-Server (per RCON "list"); -1 = unbekannt, dann nicht schlafen legen. */
+  int directPlayers(ManagedServer s) {
+    try {
+      List<String> out = rcon(s, List.of("list"));
+      java.util.regex.Matcher m = Pattern.compile("(\\d+)").matcher(out.isEmpty() ? "" : out.get(0));
+      int n = m.find() ? Integer.parseInt(m.group(1)) : -1;
+      s.directPlayers = Math.max(0, n);
+      return n;
+    } catch (IOException | RuntimeException e) {
+      return -1;
+    }
+  }
+
   String imageFor(ManagedServer s) {
     String java = s.options.get("java");
     return cfg.image() + ":" + (java != null ? "java" + java

@@ -475,6 +475,7 @@ final class Web {
       case "/api/files" -> files(req);
       case "/api/file" -> file(req);
       case "/api/world" -> world(req);
+      case "/api/jar" -> jarUpload(req);
       case "/api/nodes" -> nodes();
       case "/api/perf" -> Response.json(monitor().overview());
       case "/api/perf/series" -> Response.json(monitor().seriesJson(req.q("kind"), req.q("name"), req.q("range")));
@@ -714,6 +715,36 @@ final class Web {
     } finally {
       Files.deleteIfExists(zip);
     }
+  }
+
+  /** Eigene Server-Jar hochladen: liegt dann 24 h bereit für /mc create … custom jar=upload:&lt;id&gt;. */
+  private Response jarUpload(Request req) throws IOException {
+    if (!req.method.equals("PUT")) {
+      return Response.error(400, "PUT erwartet.");
+    }
+    if (req.length > JarInstaller.MAX_BYTES) {
+      return Response.error(413, "Jar zu groß (max. 512 MB).");
+    }
+    String id = JarInstaller.stage(mgr.jarStage(), req.body, JarInstaller.MAX_BYTES);
+    Path f = mgr.jarStage().resolve(id + ".jar");
+    JarInstaller.Info info;
+    try {
+      info = JarInstaller.inspect(f);
+    } catch (IOException | RuntimeException e) {
+      Files.deleteIfExists(f);
+      throw e;
+    }
+    long size = Files.size(f);
+    log.info("Dashboard: " + req.user + " hat eine Server-Jar hochgeladen (" + info.software() + ", " + size + " Bytes)");
+    rec(req.user, "jar upload", null, info.software() + (info.version() != null ? " " + info.version() : ""));
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("jar", "upload:" + id);
+    out.put("kind", info.kind().id);
+    out.put("kindLabel", info.kind().label);
+    out.put("software", info.software());
+    out.put("version", info.version());
+    out.put("size", size);
+    return Response.json(out);
   }
 
   private Response nodes() {

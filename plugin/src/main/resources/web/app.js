@@ -363,14 +363,15 @@ function serverCard(s) {
         s.update ? h('span', { class: 'badge warn', title: s.updateFrom + ' → ' + s.update }, 'Update') : null,
         s.playerServer ? h('span', { class: 'badge', title: 'Spieler-Server von ' + s.owner }, s.access === 'private' ? 'privat' : 'Spieler') : null,
         s.node && s.node !== 'local' ? h('span', { class: 'badge node' }, s.node) : null,
-        s.alwaysOn ? h('span', { class: 'badge on' }, 'immer an') : null)),
+        s.alwaysOn ? h('span', { class: 'badge on' }, 'immer an') : null,
+        s.directOnly ? h('span', { class: 'badge warn', title: 'Läuft ohne Proxy – Spieler verbinden sich direkt über ' + s.direct }, 'direkt') : null)),
     h('div', { class: 'meta' },
-      (s.pack ? 'Modpack ' + s.pack : s.type + ' ' + (s.versionLabel || s.version)) + ' · ' + s.ram + ' · ' + statusOf(s)
+      typeText(s) + ' · ' + s.ram + ' · ' + statusOf(s)
         + (running ? ' · ' + s.players + ' Spieler' : ''),
       running && s.limitMb ? h('div', { class: 'small' }, 'RAM ' + fmtMb(s.memMb) + ' / ' + fmtMb(s.limitMb) + ' · CPU ' + s.cpu + ' %',
         s.tps != null ? h('span', { class: s.tps < 15 ? 'tps bad' : s.tps < 18 ? 'tps warn' : 'tps' }, ' · TPS ' + String(s.tps).replace('.', ',')) : null) : null,
       running && s.limitMb ? bar : null,
-      s.modded ? h('div', { class: 'small mono' }, s.direct) : null),
+      s.modded || s.directOnly ? h('div', { class: 'small mono' }, s.direct) : null),
     h('div', { class: 'actions' },
       running ? h('button', { class: 'btn small', onclick: () => cmd('stop', s.name) }, 'Stoppen')
         : h('button', { class: 'btn small primary', disabled: s.status !== 'sleeping', onclick: () => cmd('start', s.name) }, 'Starten'),
@@ -378,6 +379,14 @@ function serverCard(s) {
       h('a', { class: 'btn small', href: '#/server/' + s.name + '/console' }, 'Konsole'),
       h('a', { class: 'btn small', href: '#/server/' + s.name + '/files' }, 'Dateien'),
       h('a', { class: 'btn small', href: '#/server/' + s.name }, 'Mehr …')));
+}
+
+/** "paper 1.21.4", "Modpack …", "Eigene Jar (Vanilla) 26.4" */
+function typeText(s) {
+  const v = s.versionLabel || s.version;
+  if (s.pack) return 'Modpack ' + s.pack;
+  if (s.software) return 'Eigene Jar (' + s.software + ') ' + v;
+  return s.type + ' ' + v + (s.experimental ? ' (experimental)' : '');
 }
 
 // ---------- Server-Detail
@@ -395,7 +404,7 @@ function pageServer(name, tab) {
       h('div', { class: 'row spread' },
         h('div', {}, h('div', { class: 'row' }, h('span', { class: 'dot ' + s.status }), h('h1', {}, s.name),
           s.node && s.node !== 'local' ? h('span', { class: 'badge node' }, s.node) : null),
-          h('div', { class: 'sub' }, (s.pack ? 'Modpack ' + s.pack : s.type + ' ' + (s.versionLabel || s.version)) + ' · ' + s.ram + ' · ' + statusOf(s)
+          h('div', { class: 'sub' }, typeText(s) + ' · ' + s.ram + ' · ' + statusOf(s)
             + (running ? ' · ' + s.players + ' Spieler' : ''))),
         h('div', { class: 'row' },
           running ? h('button', { class: 'btn', onclick: () => cmd('stop', name) }, 'Stoppen')
@@ -427,7 +436,8 @@ function tabOverview(name) {
           if (await confirmBox(msg, 'Aktualisieren')) { cmd('update', name, 'confirm'); openFeed(); }
         } }, 'Jetzt aktualisieren')) : null,
       h('div', { class: 'card' }, h('h3', {}, 'Verbinden'),
-        h('p', { class: 'muted' }, s.modded ? 'Mod-Server: direkt verbinden mit' : 'In der Lobby über den Kompass oder direkt:'),
+        h('p', { class: 'muted' }, s.directOnly ? s.software + ' läuft ohne Proxy – im Mehrspieler-Menü diese Adresse hinzufügen (Port in der Hetzner-Firewall freigeben):'
+          : s.modded ? 'Mod-Server: direkt verbinden mit' : 'In der Lobby über den Kompass oder direkt:'),
         h('div', { class: 'mono' }, s.direct || ('/mc join ' + s.name))),
       h('div', { class: 'card' }, h('h3', {}, 'Immer an'),
         h('p', { class: 'muted' }, 'Kein Schlafmodus, startet nach Absturz neu.'),
@@ -564,7 +574,7 @@ function upload(url, blob) {
     x.onload = () => {
       t.remove();
       if (x.status === 401) { showLogin(); reject(new Error('Bitte anmelden.')); return; }
-      if (x.status >= 200 && x.status < 300) resolve();
+      if (x.status >= 200 && x.status < 300) { let d = null; try { d = JSON.parse(x.responseText); } catch (e) { } resolve(d); }
       else { let m = 'HTTP ' + x.status; try { m = JSON.parse(x.responseText).error || m; } catch (e) { } toast(m, 'err'); reject(new Error(m)); }
     };
     x.onerror = () => { t.remove(); toast('Upload fehlgeschlagen', 'err'); reject(new Error('Upload fehlgeschlagen')); };
@@ -667,7 +677,7 @@ function pageCreate() {
     return s;
   };
   const types = [['paper', 'Paper (Plugins)'], ['purpur', 'Purpur'], ['vanilla', 'Vanilla (Fabric ohne Mods)'], ['fabric', 'Fabric'],
-    ['modpack', 'Modpack (CurseForge/Modrinth)'], ['neoforge', 'NeoForge'], ['forge', 'Forge']];
+    ['modpack', 'Modpack (CurseForge/Modrinth)'], ['neoforge', 'NeoForge'], ['forge', 'Forge'], ['custom', 'Eigene Server-Jar']];
   const versions = h('datalist', { id: 'versions' }, (m.versions || []).map(v => h('option', { value: v })));
   const err = h('div', { class: 'err' });
   const packBox = h('div', { class: 'form wide' });
@@ -688,6 +698,13 @@ function pageCreate() {
     if (f.node.value && f.node.value !== 'local') opt('node', f.node.value);
     if (f.type.value === 'modpack') { opt('pack', f.pack.value); opt('loader', f.loader.value); }
     if (f.type.value === 'neoforge' || f.type.value === 'forge') opt('loaderversion', f.loaderversion.value);
+    if (f.type.value === 'paper' && f.experimental.checked) opt('channel', 'experimental');
+    if (f.type.value === 'custom') {
+      const jar = f.jarUrl.value.trim() || f.jarUpload;
+      if (!jar) { err.textContent = 'Bitte eine .jar hochladen oder einen Download-Link angeben.'; return; }
+      opt('jar', jar);
+      if (f.jarkind.value) opt('jarkind', f.jarkind.value);
+    }
     opt('modrinth', f.modrinth.value);
     for (const x of f.extra.value.trim().split(/\s+/)) if (x.includes('=')) args.push(x);
     await cmd(...args);
@@ -713,9 +730,34 @@ function pageCreate() {
   f.pack = h('input', { placeholder: 'curseforge:<slug>, modrinth:<slug> oder Link' });
   f.loader = sel(['neoforge', 'forge', 'fabric']);
   f.loaderversion = h('input', { placeholder: 'optional, z. B. 21.1.249' });
+  f.experimental = h('input', { type: 'checkbox' });
+  f.jarUrl = h('input', { placeholder: 'https://…/server.jar' });
+  f.jarUpload = null;
+  f.jarkind = sel([['', 'automatisch erkennen'], ['paper', 'Paper-basiert (über das Netzwerk)'],
+    ['fabric', 'Fabric (über das Netzwerk)'], ['direct', 'Direktverbindung (eigener Port)']]);
+  const jarInfo = h('div', { class: 'muted small' }, 'Paper/Purpur/Folia und Fabric laufen ganz normal über die Lobby. '
+    + 'Vanilla, Spigot, Forge & Co. können nicht hinter dem Proxy laufen – sie bekommen einen eigenen Port und man verbindet sich direkt.');
+  const jarFile = h('input', { type: 'file', accept: '.jar', onchange: async () => {
+    const file = jarFile.files[0];
+    if (!file) return;
+    f.jarUpload = null; f.jarUrl.value = '';
+    jarInfo.textContent = 'Lade ' + file.name + ' hoch …';
+    try {
+      const d = await upload('/api/jar', file);
+      f.jarUpload = d.jar;
+      jarInfo.textContent = 'Erkannt: ' + d.software + (d.version ? ' ' + d.version : '') + ' – ' + d.kindLabel + '.';
+      if (d.version && !f.version.value.trim()) f.version.value = d.version;
+    } catch (e) { jarInfo.textContent = e.message; jarFile.value = ''; }
+  } });
   const updatePack = () => {
     const t = f.type.value;
     packBox.replaceChildren(...[
+      t === 'paper' ? h('div', { class: 'wide' }, h('label', { class: 'checkline' }, f.experimental,
+        ' Experimental-Builds (neue Minecraft-Versionen, bevor Paper sie als stabil freigibt)')) : null,
+      t === 'custom' ? h('div', {}, h('label', {}, 'Jar hochladen'), jarFile) : null,
+      t === 'custom' ? h('div', {}, h('label', {}, '… oder Download-Link'), f.jarUrl) : null,
+      t === 'custom' ? h('div', {}, h('label', {}, 'Art'), f.jarkind) : null,
+      t === 'custom' ? h('div', { class: 'wide' }, jarInfo) : null,
       t === 'modpack' ? h('div', { class: 'wide' }, h('label', {}, 'Modpack'), f.pack) : null,
       t === 'modpack' ? h('div', {}, h('label', {}, 'Loader'), f.loader) : null,
       t === 'neoforge' || t === 'forge' ? h('div', {}, h('label', {}, 'Loader-Version'), f.loaderversion) : null].filter(Boolean));

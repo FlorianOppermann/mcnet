@@ -142,7 +142,13 @@ final class LobbyBridge {
           m.put("playerRam", Settings.formatRam(state.playerRamMb()));
         }
         m.put("nodes", mgr.nodes().all().stream().map(n -> n.name).toList());
-        m.put("types", Wizard.TYPES);
+        if (admin) {
+          List<String> types = new ArrayList<>(Wizard.TYPES);
+          types.add("custom"); // eigene Jar nur für Admins
+          m.put("types", types);
+        } else {
+          m.put("types", Wizard.TYPES);
+        }
         m.put("versions", McCommand.VERSION_HINTS);
         m.put("defaultRam", c.defaultRam());
         m.put("maxRam", Settings.formatRam(c.maxRamMb()));
@@ -191,6 +197,16 @@ final class LobbyBridge {
             m.put("loader", s.loader);
             m.put("direct", mgr.directAddress(s.name));
           }
+          if (s.type == ServerType.CUSTOM) {
+            m.put("software", s.options.getOrDefault("jarsoftware", "eigene Jar"));
+            if (s.direct()) {
+              m.put("directOnly", true);
+              m.put("direct", mgr.connectAddress(s));
+            }
+          }
+          if ("experimental".equals(s.options.get("channel"))) {
+            m.put("experimental", true);
+          }
           m.put("alwaysOn", state.isAlwaysOn(s.name));
           m.put("node", s.node);
           m.put("hasMap", s.options.containsKey("map"));
@@ -230,7 +246,8 @@ final class LobbyBridge {
           if (mt != null) {
             m.put("maintenance", maintJson(mt));
           }
-          m.put("players", s.registered == null ? 0 : s.registered.getPlayersConnected().size());
+          m.put("players", s.direct() ? s.directPlayers
+              : s.registered == null ? 0 : s.registered.getPlayersConnected().size());
           if (s.running) {
             running++;
           }

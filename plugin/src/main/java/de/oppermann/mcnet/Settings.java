@@ -27,7 +27,8 @@ record Settings(
     String timezone,
     int connectDelaySeconds,
     boolean autoOp,
-    int ramReserveMb
+    int ramReserveMb,
+    String directPorts
 ) {
 
   static Settings fromEnv() {
@@ -74,7 +75,20 @@ record Settings(
         get(env, "TZ", "Europe/Berlin"),
         Integer.parseInt(get(env, "MCNET_CONNECT_DELAY", "5")),
         Boolean.parseBoolean(get(env, "MCNET_AUTO_OP", "true")),
-        Versions.parseRamMb(get(env, "MCNET_RAM_RESERVE", "512M")));
+        Versions.parseRamMb(get(env, "MCNET_RAM_RESERVE", "512M")),
+        get(env, "MCNET_DIRECT_PORTS", "25600-25619"));
+  }
+
+  /** Port-Bereich für Server mit Direktverbindung (eigene Jars ohne Proxy-Unterstützung) – {von, bis}. */
+  int[] directPortRange() {
+    String[] p = directPorts.split("-");
+    try {
+      int a = Integer.parseInt(p[0].trim());
+      int b = p.length > 1 ? Integer.parseInt(p[1].trim()) : a;
+      return new int[] {Math.min(a, b), Math.max(a, b)};
+    } catch (NumberFormatException e) {
+      return new int[] {25600, 25619};
+    }
   }
 
   /** Kopie mit den im Spiel geänderten Werten (null = Wert aus .env behalten). */
@@ -87,7 +101,7 @@ record Settings(
         maxRamMb != null ? maxRamMb : this.maxRamMb,
         idleMinutes != null ? idleMinutes : this.idleMinutes,
         startTimeoutSeconds, stopOnShutdown, image, lobbyServer, timezone, connectDelaySeconds,
-        autoOp, ramReserveMb != null ? ramReserveMb : this.ramReserveMb);
+        autoOp, ramReserveMb != null ? ramReserveMb : this.ramReserveMb, directPorts);
   }
 
   static String formatRam(int mb) {

@@ -217,7 +217,10 @@ final class WorldObjects {
       Map<String, Object> m = Json.obj(s.get("maintenance"));
       b.append("\n<red>⚠ Wartung ").append(Text.esc(String.valueOf(m.get("untilText")))).append("</red>");
     }
-    if (s.containsKey("modded")) {
+    if (s.containsKey("directOnly")) {
+      b.append("\n<yellow>").append(Text.esc(String.valueOf(s.get("software"))))
+          .append("</yellow> <gray>– direkt: ").append(Text.esc(String.valueOf(s.get("direct")))).append("</gray>");
+    } else if (s.containsKey("modded")) {
       b.append("\n<yellow>").append(s.containsKey("pack") ? "Modpack" : "Mod-Server")
           .append("</yellow> <gray>(").append(s.get("loader")).append(' ')
           .append(s.get("version")).append(") – eigener Client nötig</gray>");

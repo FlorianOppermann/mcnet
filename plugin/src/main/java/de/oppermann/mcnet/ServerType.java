@@ -9,7 +9,8 @@ enum ServerType {
   FABRIC("FABRIC", "Fabric – Mods (fabric-api + FabricProxy-Lite automatisch)", 1, 16),
   MODPACK("", "Modpack von CurseForge/Modrinth – pack=…, loader=…, Version nötig", 1, 13),
   NEOFORGE("NEOFORGE", "NeoForge mit eigenen Mods / übernommener Server (Version nötig)", 1, 20),
-  FORGE("FORGE", "Forge mit eigenen Mods / übernommener Server (Version nötig)", 1, 13);
+  FORGE("FORGE", "Forge mit eigenen Mods / übernommener Server (Version nötig)", 1, 13),
+  CUSTOM("CUSTOM", "Eigene Server-Jar – im Dashboard hochladen oder jar=https://…", 1, 8);
 
   final String itzgType;
   final String description;
@@ -47,6 +48,6 @@ enum ServerType {
         return t;
       }
     }
-    throw new UserException("Unbekannter Typ '" + s + "'. Möglich: paper, purpur, fabric, vanilla, modpack, neoforge, forge");
+    throw new UserException("Unbekannter Typ '" + s + "'. Möglich: paper, purpur, fabric, vanilla, modpack, neoforge, forge, custom");
   }
 }

@@ -198,7 +198,7 @@ final class Updates {
 
   /** Befehl, der die TPS liefert, oder null (z. B. reines Fabric). */
   static String tpsCommand(ManagedServer s) {
-    if (s.type.isPaperLike()) {
+    if (s.paperLike()) {
       return "tps";
     }
     String loader = s.type == ServerType.MODPACK ? s.loader : s.type.isModded() ? s.type.id() : null;
