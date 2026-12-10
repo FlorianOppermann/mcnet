@@ -9,8 +9,8 @@ public class SelfTest6 {
   static void check(boolean c, String m) { System.out.println((c ? "ok   " : "FAIL ") + m); if (!c) fails++; }
   public static void main(String[] a) throws Exception {
     check(Discord.md("a*b_c [x](y) #h").equals("a\\*b\\_c \\[x\\]\\(y\\) \\#h"), "markdown escape " + Discord.md("a*b_c [x](y) #h"));
-    List<String> calls = Collections.synchronizedList(new ArrayList<>());
-    List<String> bodies = Collections.synchronizedList(new ArrayList<>());
+    List<String> calls = new java.util.concurrent.CopyOnWriteArrayList<>();
+    List<String> bodies = new java.util.concurrent.CopyOnWriteArrayList<>();
     java.util.concurrent.atomic.AtomicReference<String> extra = new java.util.concurrent.atomic.AtomicReference<>("");
     HttpServer hs = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     hs.createContext("/", ex -> {

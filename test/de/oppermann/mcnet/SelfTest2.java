@@ -18,7 +18,7 @@ public class SelfTest2 {
 
     // fake RCON server
     ServerSocket ss = new ServerSocket(0);
-    List<String> received = Collections.synchronizedList(new ArrayList<>());
+    List<String> received = new java.util.concurrent.CopyOnWriteArrayList<>();
     Thread t = new Thread(() -> {
       try (Socket s = ss.accept()) {
         InputStream in = s.getInputStream(); OutputStream out = s.getOutputStream();

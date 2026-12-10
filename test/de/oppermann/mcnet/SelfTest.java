@@ -56,7 +56,7 @@ public class SelfTest {
     // fake Docker API
     HttpServer hs = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     AtomicInteger creates = new AtomicInteger();
-    List<String> calls = Collections.synchronizedList(new ArrayList<>());
+    List<String> calls = new java.util.concurrent.CopyOnWriteArrayList<>();
     hs.createContext("/", ex -> {
       String q = ex.getRequestMethod() + " " + ex.getRequestURI();
       calls.add(q);

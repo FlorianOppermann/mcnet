@@ -23,8 +23,8 @@ public class SelfTest11 {
   static final Map<UUID, String> current = new ConcurrentHashMap<>();
   static final Map<String, List<String>> msgs = new ConcurrentHashMap<>();
   static final Map<String, String> kicked = new ConcurrentHashMap<>();
-  static final List<String> pluginMsgs = Collections.synchronizedList(new ArrayList<>());
-  static final List<String> connects = Collections.synchronizedList(new ArrayList<>());
+  static final List<String> pluginMsgs = new java.util.concurrent.CopyOnWriteArrayList<>();
+  static final List<String> connects = new java.util.concurrent.CopyOnWriteArrayList<>();
 
   static RegisteredServer rs(ServerInfo info) {
     return (RegisteredServer) Proxy.newProxyInstance(SelfTest11.class.getClassLoader(), new Class<?>[]{RegisteredServer.class},
@@ -39,7 +39,7 @@ public class SelfTest11 {
   static Player player(String name, String server) {
     UUID id = UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
     if (server != null) current.put(id, server);
-    List<String> box = msgs.computeIfAbsent(name, k -> Collections.synchronizedList(new ArrayList<>()));
+    List<String> box = msgs.computeIfAbsent(name, k -> new java.util.concurrent.CopyOnWriteArrayList<>());
     Player p = (Player) Proxy.newProxyInstance(SelfTest11.class.getClassLoader(), new Class<?>[]{Player.class},
         (o, m, a) -> switch (m.getName()) {
           case "getUsername" -> name;

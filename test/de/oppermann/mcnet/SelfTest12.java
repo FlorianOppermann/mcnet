@@ -332,7 +332,7 @@ public class SelfTest12 {
 
   static Player player(String name, String server) {
     UUID id = UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
-    List<String> box = msgs.computeIfAbsent(name, k -> Collections.synchronizedList(new ArrayList<>()));
+    List<String> box = msgs.computeIfAbsent(name, k -> new java.util.concurrent.CopyOnWriteArrayList<>());
     Player p = (Player) Proxy.newProxyInstance(SelfTest12.class.getClassLoader(), new Class<?>[]{Player.class},
         (o, m, a) -> switch (m.getName()) {
           case "getUsername" -> name;

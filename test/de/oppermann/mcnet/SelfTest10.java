@@ -30,7 +30,7 @@ public class SelfTest10 {
   static final Map<String, RegisteredServer> registered = new ConcurrentHashMap<>();
   static final Map<UUID, String> current = new ConcurrentHashMap<>();
   static final Map<String, List<String>> msgs = new ConcurrentHashMap<>();
-  static final List<String> connects = Collections.synchronizedList(new ArrayList<>());
+  static final List<String> connects = new java.util.concurrent.CopyOnWriteArrayList<>();
 
   static RegisteredServer rs(ServerInfo info) {
     return (RegisteredServer) Proxy.newProxyInstance(SelfTest10.class.getClassLoader(), new Class<?>[]{RegisteredServer.class},
@@ -43,7 +43,7 @@ public class SelfTest10 {
   }
 
   static Player player(String name, UUID id) {
-    List<String> box = msgs.computeIfAbsent(name, k -> Collections.synchronizedList(new ArrayList<>()));
+    List<String> box = msgs.computeIfAbsent(name, k -> new java.util.concurrent.CopyOnWriteArrayList<>());
     Player p = (Player) Proxy.newProxyInstance(SelfTest10.class.getClassLoader(), new Class<?>[]{Player.class},
         (o, m, a) -> switch (m.getName()) {
           case "getUsername" -> name;
@@ -89,7 +89,7 @@ public class SelfTest10 {
 
   // ------------------------------------------------------------ Proxmox-Attrappe (HTTPS, selbstsigniert)
   static volatile String pveStatus = "running";
-  static final List<String> pveCalls = Collections.synchronizedList(new ArrayList<>());
+  static final List<String> pveCalls = new java.util.concurrent.CopyOnWriteArrayList<>();
   static FakeDocker homelabDocker;
 
   public static void main(String[] args) {
@@ -178,7 +178,7 @@ public class SelfTest10 {
     ServerManager mgr = new ServerManager(px2, null, new SelfTest3.NullLogger(), cfg);
     NetworkState st = NetworkState.load(data.resolve("state.json"), new SelfTest3.NullLogger());
     mgr.setNetworkState(st);
-    List<String> events = Collections.synchronizedList(new ArrayList<>());
+    List<String> events = new java.util.concurrent.CopyOnWriteArrayList<>();
     mgr.setEvents((t, l) -> events.add(t));
     Files.writeString(data.resolve("nodes.properties"), String.join("\n",
         "homelab.docker=" + homelabDocker.url(), "homelab.address=100.64.1.2", "homelab.dir=/opt/mcnet-node/servers",

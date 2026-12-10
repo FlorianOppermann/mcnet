@@ -22,7 +22,7 @@ public class SelfTest9 {
   static final Map<String, Map<String, Object>> containers = new ConcurrentHashMap<>();
   static final Map<String, String> jobOut = new ConcurrentHashMap<>();
   static final Map<String, Integer> jobCode = new ConcurrentHashMap<>();
-  static final List<String> calls = Collections.synchronizedList(new ArrayList<>());
+  static final List<String> calls = new java.util.concurrent.CopyOnWriteArrayList<>();
 
   static void reply(HttpExchange ex, int code, byte[] body) throws IOException {
     if (ex.getRequestMethod().equals("HEAD")) { ex.sendResponseHeaders(code, -1); ex.close(); return; }
