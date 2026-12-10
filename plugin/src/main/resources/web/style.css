@@ -222,3 +222,17 @@ table.perf .badge { margin-left: 6px; }
 .rules input.numin { width: 72px; padding: 4px 6px; display: inline-block; }
 @media (max-width: 760px) { .charts { grid-template-columns: 1fr; } }
 .card.settings { margin-top: 14px; }
+/* Einrichtung */
+.setupstep { margin-top: 14px; }
+.setupstep.done { opacity: .72; }
+.setupstep h3 { display: flex; align-items: center; gap: 10px; }
+.stepnum { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--panel2); border: 1px solid var(--line); font-size: 13px; }
+.setupstep.done .stepnum { background: var(--accent); color: #0b0f0c; border-color: var(--accent); }
+.extrarow { display: flex; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.extrarow:last-child { border-bottom: 0; }
+.extrarow .grow { flex: 1; }
+.check { width: 22px; text-align: center; color: var(--muted); font-weight: 700; }
+.check.ok { color: var(--accent); }
+.card.highlight .grow { flex: 1; min-width: 220px; }
+.card.highlight .bar { margin-top: 8px; }

@@ -27,7 +27,7 @@ import com.velocitypowered.api.proxy.server.ServerPing;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 
-@Plugin(id = "mcnet", name = "mcnet", version = "0.14.2",
+@Plugin(id = "mcnet", name = "mcnet", version = "0.15.0",
     description = "Minecraft-Server on the go: dynamische Server per Docker",
     authors = {"Florian Oppermann"})
 public final class McNetPlugin {
@@ -131,6 +131,9 @@ public final class McNetPlugin {
     log.info(dc.reload());
 
     startWeb(mgr, mc, bridge);
+    Setup setup = new Setup(mgr, st, mc::webUrl, dc::isEnabled, dataDir.getParent());
+    mc.setSetup(setup, bridge);
+    bridge.setSetup(setup);
 
     proxy.getScheduler().buildTask(this, () -> java.util.concurrent.CompletableFuture.runAsync(monitor::tick))
         .delay(75, TimeUnit.SECONDS).repeat(60, TimeUnit.SECONDS).schedule();

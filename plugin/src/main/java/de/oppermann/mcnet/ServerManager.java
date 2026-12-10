@@ -4,6 +4,7 @@ import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import com.velocitypowered.api.proxy.server.ServerPing;
 import com.velocitypowered.api.proxy.server.ServerInfo;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import java.io.IOException;
@@ -323,6 +324,10 @@ final class ServerManager {
       }
       ManagedServer known = servers.get(fresh.name);
       if (known == null) {
+        NetworkState ns = netState;
+        if (ns != null) {
+          fresh.mcVersion = ns.mcVersion(fresh.name);
+        }
         register(fresh);
         servers.put(fresh.name, fresh);
       } else if (!isPending(known.name) && !busy.contains(known.name)) {
@@ -939,13 +944,58 @@ final class ServerManager {
     return sb.toString();
   }
 
+  private static final java.util.regex.Pattern MC_VERSION = java.util.regex.Pattern.compile(
+      "(\\d{1,2}\\.\\d{1,2}(?:\\.\\d{1,2})?(?:-(?:pre|rc|snapshot)-?\\d+)?)", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+  /** "Paper 1.21.4" / "1.21.4" / "26.3" → Versionsnummer oder null. */
+  static String parseMcVersion(String pingName) {
+    if (pingName == null) {
+      return null;
+    }
+    java.util.regex.Matcher m = MC_VERSION.matcher(pingName);
+    return m.find() ? m.group(1) : null;
+  }
+
+  /** Merkt sich die echte Minecraft-Version aus einem Ping (für "LATEST"). */
+  void noteVersion(ManagedServer s, ServerPing ping) {
+    try {
+      String v = ping == null || ping.getVersion() == null ? null : parseMcVersion(ping.getVersion().getName());
+      if (v != null && !v.equals(s.mcVersion)) {
+        s.mcVersion = v;
+        NetworkState ns = netState;
+        if (ns != null) {
+          ns.setMcVersion(s.name, v);
+        }
+      }
+    } catch (RuntimeException e) {
+      // Ping ohne Versionsangabe – egal
+    }
+  }
+
+  /** Version per Ping nachholen (z. B. für Server, die schon liefen, als mcnet startete). */
+  boolean refreshVersion(ManagedServer s) {
+    RegisteredServer r = s.registered;
+    if (r == null || !s.running) {
+      return false;
+    }
+    try {
+      noteVersion(s, r.ping().get(3, TimeUnit.SECONDS));
+    } catch (ExecutionException | TimeoutException | RuntimeException e) {
+      return false;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
+    return s.mcVersion != null;
+  }
+
   private void waitUntilReady(ManagedServer s) {
     int timeout = s.type.isModded()
         ? Math.max(cfg.startTimeoutSeconds(), 1800) : cfg.startTimeoutSeconds();
     long deadline = System.currentTimeMillis() + timeout * 1000L;
     while (System.currentTimeMillis() < deadline) {
       try {
-        s.registered.ping().get(4, TimeUnit.SECONDS);
+        noteVersion(s, s.registered.ping().get(4, TimeUnit.SECONDS));
         return; // antwortet auf Server-List-Ping → bereit
       } catch (ExecutionException | TimeoutException e) {
         // noch nicht bereit

@@ -34,6 +34,20 @@ final class ManagedServer {
   /** Zuletzt gemessene Auslastung (nur wenn running). */
   volatile DockerClient.Usage usage;
   volatile RegisteredServer registered;
+  /** Tatsächliche Minecraft-Version laut Server-List-Ping (wichtig bei "LATEST"), sonst null. */
+  volatile String mcVersion;
+
+  /** Version zum Anzeigen: "1.21.4", bei LATEST "latest (1.21.4)" sobald bekannt. */
+  String versionLabel() {
+    String v = version == null ? "" : version.trim();
+    String mc = mcVersion;
+    String lower = v.toLowerCase(java.util.Locale.ROOT);
+    if (v.isEmpty() || lower.equals("latest") || lower.equals("snapshot")) {
+      String base = v.isEmpty() ? "latest" : lower;
+      return mc == null ? base : base + " (" + mc + ")";
+    }
+    return v;
+  }
 
   ManagedServer(String name, ServerType type, String version, String ram, String owner,
       long createdAt) {

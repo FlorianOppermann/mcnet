@@ -62,6 +62,8 @@ final class Bridge {
       // Velocity meldet sich von selbst, z. B. nach einem Mute: Infos neu holen
       if ("refresh".equals(res.get("event"))) {
         plugin.withMeta(p, m -> { });
+      } else if ("setup".equals(res.get("event"))) {
+        plugin.menus().openSetup(p);
       }
       return;
     }

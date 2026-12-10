@@ -240,7 +240,7 @@ function shell(content) {
       nav('#/', 'Server'), nav('#/create', 'Neuer Server'), nav('#/templates', 'Vorlagen'),
       nav('#/stats', 'Statistik'), nav('#/perf', 'Leistung'), nav('#/moderation', 'Moderation'), nav('#/audit', 'Protokoll'),
       h('a', { class: 'nav', href: '/map/', target: '_blank', rel: 'noopener' }, 'Karte ↗'),
-      nav('#/settings', 'Einstellungen'), nav('#/nodes', 'Knoten'),
+      nav('#/settings', 'Einstellungen'), nav('#/nodes', 'Knoten'), nav('#/setup', 'Einrichtung'),
       h('div', { class: 'grow' }),
       h('div', { class: 'me' }, 'Angemeldet als ', h('b', {}, S.me), h('br'),
         h('a', { href: '#', onclick: async e => { e.preventDefault(); await api('/api/logout', { method: 'POST' }); showLogin(); } }, 'Abmelden'))),
@@ -346,7 +346,7 @@ function pageServers() {
   every(5000, refreshServers);
   return [h('div', { class: 'row spread' }, h('div', {}, h('h1', {}, 'Server'), h('div', { class: 'sub' }, 'Alle Server im Netzwerk')),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { cmd('update'); openFeed(); } }, 'Updates prüfen'),
-      h('a', { class: 'btn primary', href: '#/create' }, '+ Neuer Server'))), banner, summary, h('h2', {}, ''), grid];
+      h('a', { class: 'btn primary', href: '#/create' }, '+ Neuer Server'))), setupBanner(), banner, summary, h('h2', {}, ''), grid];
 }
 
 function serverCard(s) {
@@ -365,7 +365,7 @@ function serverCard(s) {
         s.node && s.node !== 'local' ? h('span', { class: 'badge node' }, s.node) : null,
         s.alwaysOn ? h('span', { class: 'badge on' }, 'immer an') : null)),
     h('div', { class: 'meta' },
-      (s.pack ? 'Modpack ' + s.pack : s.type + ' ' + s.version) + ' · ' + s.ram + ' · ' + statusOf(s)
+      (s.pack ? 'Modpack ' + s.pack : s.type + ' ' + (s.versionLabel || s.version)) + ' · ' + s.ram + ' · ' + statusOf(s)
         + (running ? ' · ' + s.players + ' Spieler' : ''),
       running && s.limitMb ? h('div', { class: 'small' }, 'RAM ' + fmtMb(s.memMb) + ' / ' + fmtMb(s.limitMb) + ' · CPU ' + s.cpu + ' %',
         s.tps != null ? h('span', { class: s.tps < 15 ? 'tps bad' : s.tps < 18 ? 'tps warn' : 'tps' }, ' · TPS ' + String(s.tps).replace('.', ',')) : null) : null,
@@ -395,7 +395,7 @@ function pageServer(name, tab) {
       h('div', { class: 'row spread' },
         h('div', {}, h('div', { class: 'row' }, h('span', { class: 'dot ' + s.status }), h('h1', {}, s.name),
           s.node && s.node !== 'local' ? h('span', { class: 'badge node' }, s.node) : null),
-          h('div', { class: 'sub' }, (s.pack ? 'Modpack ' + s.pack : s.type + ' ' + s.version) + ' · ' + s.ram + ' · ' + statusOf(s)
+          h('div', { class: 'sub' }, (s.pack ? 'Modpack ' + s.pack : s.type + ' ' + (s.versionLabel || s.version)) + ' · ' + s.ram + ' · ' + statusOf(s)
             + (running ? ' · ' + s.players + ' Spieler' : ''))),
         h('div', { class: 'row' },
           running ? h('button', { class: 'btn', onclick: () => cmd('stop', name) }, 'Stoppen')
@@ -1346,6 +1346,115 @@ function pagePerf() {
   return [h('h1', {}, 'Leistung'), h('div', { class: 'sub' }, 'Jede Minute gemessen · 24 h minutengenau, 7 Tage als 10-Minuten-Mittel'), wrap];
 }
 
+// ---------- Einrichtung (gleicher Stand wie /mc setup in der Lobby)
+
+function setupBanner() {
+  const box = h('div');
+  action('setup').then(d => {
+    if (!d.show) return;
+    const b = h('div', { class: 'bar' }, h('div'));
+    b.firstChild.style.width = Math.round(d.done / d.total * 100) + '%';
+    box.replaceChildren(h('div', { class: 'card highlight row spread' },
+      h('div', { class: 'grow' }, h('b', {}, 'Einrichtung: ' + d.done + ' von ' + d.total + ' Schritten erledigt'), b),
+      h('a', { class: 'btn primary', href: '#/setup' }, 'Weiter einrichten →')));
+  }).catch(() => {});
+  return box;
+}
+
+function pageSetup() {
+  const wrap = h('div', {}, h('div', { class: 'muted' }, 'Lädt …'));
+  const op = async (o, step) => {
+    try { await action('setup', { op: o, step }); } catch (e) { toast(e.message, 'err'); }
+    load();
+  };
+  const stepCard = (d, id, num, body, actions) => {
+    const st = d.steps.find(s => s.id === id);
+    return h('div', { class: 'card setupstep' + (st.done ? ' done' : '') },
+      h('div', { class: 'row spread' },
+        h('h3', {}, h('span', { class: 'stepnum' }, st.done ? '✓' : num), st.label),
+        st.done ? h('button', { class: 'btn small', onclick: () => op('undo', id) }, 'Wieder öffnen') : null),
+      h('p', { class: 'muted' }, st.hint),
+      st.done && id !== 'server' ? null : body,
+      st.done ? null : h('div', { class: 'row' }, actions));
+  };
+  const load = () => action('setup').then(d => {
+    const bar = h('div', { class: 'bar' }, h('div'));
+    bar.firstChild.style.width = Math.round(d.done / d.total * 100) + '%';
+    const r = d.rules;
+
+    // 1. Server
+    const server = stepCard(d, 'server', 1,
+      d.servers.length ? h('div', { class: 'row' }, d.servers.map(n => h('a', { class: 'badge', href: '#/server/' + encodeURIComponent(n) }, n)))
+        : h('p', {}, 'Noch kein Server. Ein guter Start: Typ ', h('b', {}, 'paper'), ', Version ', h('b', {}, 'latest'), ', 2–4 GB RAM.'),
+      [h('a', { class: 'btn primary', href: '#/create' }, 'Server anlegen →')]);
+
+    // 2. Regeln & Grenzen
+    const f = {};
+    const field = (key, label, val, ph) => { f[key] = h('input', { value: val ?? '', placeholder: ph || '' }); return h('div', {}, h('label', {}, label), f[key]); };
+    f.whitelist = h('input', { type: 'checkbox', checked: r.whitelist });
+    const rules = stepCard(d, 'rules', 2,
+      h('div', {},
+        h('div', { class: 'form' },
+          field('maxrunning', 'Server gleichzeitig', r.maxrunning),
+          field('defaultram', 'Standard-RAM', r.defaultram, '2G'),
+          field('maxram', 'Max. RAM pro Server', r.maxram, '4G'),
+          field('idle', 'Schlafen nach (Minuten leer, 0 = nie)', r.idle)),
+        h('label', { class: 'switch' }, f.whitelist, 'Whitelist: nur eingetragene Spieler kommen rein'),
+        h('p', { class: 'muted small' }, 'Eigene Server für Spieler: ' + r.creators + ' freigeschaltet (je ' + r.playerServers + ' Server à ' + r.playerRam + '). ',
+          h('a', { href: '#/settings' }, 'Spieler, Admins & Whitelist verwalten →'))),
+      [h('button', { class: 'btn primary', onclick: async () => {
+        const map = { maxrunning: 'maxrunning', defaultram: 'defaultram', maxram: 'maxram', idle: 'idle' };
+        for (const k of Object.keys(map)) {
+          const v = f[k].value.trim();
+          if (v && v !== String(r[k] ?? '')) await cmd('set', map[k], v);
+        }
+        if (f.whitelist.checked !== r.whitelist) await cmd('whitelist', f.whitelist.checked ? 'on' : 'off');
+        await op('done', 'rules');
+      } }, 'Speichern & abhaken'), h('button', { class: 'btn', onclick: () => op('skip', 'rules') }, 'So lassen')]);
+
+    // 3. Lobby
+    const lobby = stepCard(d, 'lobby', 3,
+      h('div', {},
+        h('p', {}, 'Das geht nur im Spiel: in die Lobby, dann ', h('code', {}, '/mc setup'), ' → ', h('b', {}, 'Lobby gestalten'), '.'),
+        h('ul', { class: 'muted' },
+          h('li', {}, 'Spawn an deine Position setzen'),
+          h('li', {}, 'NPCs oder Portale aufstellen, die direkt zu deinen Servern bringen'),
+          h('li', {}, 'Baumodus zum Umbauen, Text in der Serverliste (MOTD)'))),
+      [h('button', { class: 'btn primary', onclick: () => op('done', 'lobby') }, 'Erledigt'),
+        h('button', { class: 'btn', onclick: () => op('skip', 'lobby') }, 'Überspringen')]);
+
+    // 4. Extras
+    const ex = d.extras;
+    const mapSel = h('select', {}, d.servers.filter(n => !ex.map.servers.includes(n)).map(n => h('option', { value: n }, n)));
+    const extraRow = (ok, title, text, act) => h('div', { class: 'extrarow' },
+      h('span', { class: 'check ' + (ok ? 'ok' : '') }, ok ? '✓' : '○'),
+      h('div', { class: 'grow' }, h('b', {}, title), h('div', { class: 'muted small' }, text)), act || null);
+    const extras = stepCard(d, 'extras', 4,
+      h('div', {},
+        extraRow(ex.dashboard.ok, 'Web-Dashboard', ex.dashboard.ok ? 'Läuft – du bist gerade hier.' : 'Auf dem Server: sudo mcnet dashboard'),
+        extraRow(ex.discord.ok, 'Discord', ex.discord.ok ? 'Bot ist verbunden.' : 'Chat-Brücke, Meldungen und Befehle über einen eigenen Bot.',
+          ex.discord.ok ? null : h('a', { class: 'btn small', target: '_blank', rel: 'noopener', href: 'https://github.com/FlorianOppermann/mcnet/blob/main/README.de.md#discord' }, 'Anleitung')),
+        extraRow(ex.bedrock.ok, 'Bedrock-Crossplay', ex.bedrock.ok ? 'Geyser ist installiert – Handy und Konsole können mitspielen.' : 'Auf dem Server: sudo mcnet bedrock'),
+        extraRow(ex.map.ok, 'Live-Karte', ex.map.ok ? 'An für: ' + ex.map.servers.join(', ') : 'Karte im Browser pro Server.',
+          mapSel.options.length ? h('div', { class: 'row' }, mapSel, h('button', { class: 'btn small', onclick: () => { cmd('livemap', mapSel.value, 'on'); setTimeout(load, 1500); } }, 'Einschalten')) : null)),
+      [h('button', { class: 'btn primary', onclick: () => op('done', 'extras') }, 'Erledigt'),
+        h('button', { class: 'btn', onclick: () => op('skip', 'extras') }, 'Später')]);
+
+    wrap.replaceChildren(
+      h('div', { class: 'card' },
+        h('div', { class: 'row spread' }, h('b', {}, d.done === d.total ? 'Alles eingerichtet 🎉' : d.done + ' von ' + d.total + ' Schritten erledigt'),
+          h('div', { class: 'row' },
+            d.dismissed ? h('button', { class: 'btn small', onclick: () => op('show') }, 'Wieder anzeigen')
+              : h('button', { class: 'btn small', onclick: () => op('dismiss') }, 'Hinweis ausblenden'),
+            h('button', { class: 'btn small', onclick: () => op('reset') }, 'Von vorn'))),
+        bar,
+        h('p', { class: 'muted small' }, 'Gleicher Stand wie im Spiel unter /mc setup (Lobby → Admin-Menü → Einrichtung).')),
+      server, rules, lobby, extras);
+  }).catch(e => wrap.replaceChildren(h('div', { class: 'err' }, e.message)));
+  load();
+  return [h('h1', {}, 'Einrichtung'), h('div', { class: 'sub' }, 'In vier Schritten zum fertigen Netzwerk'), wrap];
+}
+
 function route() {
   if (!S.me) return;
   clearTimers();
@@ -1360,6 +1469,7 @@ function route() {
   else if (parts[0] === 'settings') content = pageSettings();
   else if (parts[0] === 'nodes') content = pageNodes();
   else if (parts[0] === 'stats') content = pageStats();
+  else if (parts[0] === 'setup') content = pageSetup();
   else if (parts[0] === 'perf' && parts[1] === 'node' && parts[2]) content = pagePerfNode(decodeURIComponent(parts[2]));
   else if (parts[0] === 'perf') content = pagePerf();
   else if (parts[0] === 'moderation') content = pageModeration();

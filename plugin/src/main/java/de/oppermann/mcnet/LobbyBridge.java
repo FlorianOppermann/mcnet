@@ -158,6 +158,10 @@ final class LobbyBridge {
           m.put("defaultRam", Settings.formatRam(Math.min(Versions.parseRamMb(c.defaultRam()), state.playerRamMb())));
         }
         m.put("whitelist", state.whitelistOn());
+        Setup su = setup;
+        if (admin && su != null && su.show()) {
+          m.put("setup", su.doneCount() + "/" + Setup.STEPS.size());
+        }
         return m;
       }
       case "servers" -> {
@@ -173,6 +177,10 @@ final class LobbyBridge {
           m.put("name", s.name);
           m.put("type", s.type.id());
           m.put("version", s.version);
+          m.put("versionLabel", s.versionLabel());
+          if (s.mcVersion != null) {
+            m.put("mcVersion", s.mcVersion);
+          }
           m.put("ram", s.ram);
           m.put("owner", s.owner);
           if (s.pack != null) {
@@ -250,6 +258,15 @@ final class LobbyBridge {
           m.put("mapUrl", lm.url() == null ? "/map/" : lm.url());
         }
         return m;
+      }
+      case "setup" -> {
+        requireAdmin(admin);
+        Setup s = setup;
+        if (s == null) {
+          throw new UserException("Assistent nicht verfügbar.");
+        }
+        s.apply(Json.str(req, "op"), Json.str(req, "step"));
+        return s.status();
       }
       case "settings" -> {
         requireAdmin(admin);
@@ -580,6 +597,21 @@ final class LobbyBridge {
     }
     out.put("entries", entries);
     return out;
+  }
+
+  private volatile Setup setup;
+
+  void setSetup(Setup s) {
+    this.setup = s;
+  }
+
+  /** Ereignis an die Lobby dieses Spielers (z. B. "setup" → Assistent öffnen). */
+  void pushEvent(Player p, String event) {
+    p.getCurrentServer().ifPresent(conn -> {
+      if (conn.getServerInfo().getName().equals(mgr.settings().lobbyServer())) {
+        conn.sendPluginMessage(CHANNEL, Json.write(Map.of("event", event)).getBytes(StandardCharsets.UTF_8));
+      }
+    });
   }
 
   /** Lobby soll die Infos dieses Spielers neu holen (z. B. nach einem Mute). */

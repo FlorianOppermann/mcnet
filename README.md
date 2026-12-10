@@ -82,8 +82,16 @@ sudo mcnet update       # latest release – worlds, .env and settings stay
 mcnet logs [velocity|lobby|<server>]
 sudo mcnet dashboard    # Tailscale + web dashboard
 sudo mcnet node add <code>   # connect a node
+sudo mcnet uninstall    # remove mcnet (offers a backup)
 mcnet help
 ```
+
+After the install, a **setup wizard** guides you through four steps – first server, rules & limits,
+lobby design and extras (dashboard, Discord, Bedrock, live map). It opens when you join the lobby as
+admin (`/mc setup`) and shows the same progress in the dashboard under *Einrichtung*.
+
+`sudo mcnet uninstall` removes mcnet again – it asks first, offers a backup of all worlds and
+settings, and keeps Docker and Tailscale unless you say otherwise.
 
 The installer speaks German or English depending on the system locale (`--lang de|en`).
 All features are described in [README.de.md](README.de.md).

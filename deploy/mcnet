@@ -36,6 +36,7 @@ mcnet $(version) – $(t "Knoten" "node") $(node_name) – $MCNET_DIR
   mcnet update [--force]       $(t "neueste Version von GitHub einspielen" "install the latest release from GitHub")
   mcnet logs <server>          $(t "Log eines Spiel-Servers live verfolgen" "follow the log of a game server")
   mcnet node code              $(t "Kopplungscode für den Hauptserver anzeigen" "show the pairing code for the main server")
+  mcnet uninstall              $(t "Knoten von diesem Rechner entfernen (Sicherung wird angeboten)" "remove the node from this machine (offers a backup)")
   mcnet version
 EOF
 }
@@ -58,6 +59,7 @@ mcnet $(version) – $MCNET_DIR
   mcnet config                 $(t ".env bearbeiten und übernehmen" "edit .env and apply it")
   mcnet node add <code>        $(t "Knoten mit seinem Kopplungscode hinzufügen" "add a node using its pairing code")
   mcnet node list | remove <name>
+  mcnet uninstall              $(t "mcnet von diesem Rechner entfernen (Sicherung wird angeboten)" "remove mcnet from this machine (offers a backup)")
   mcnet version
 EOF
 }
@@ -274,6 +276,139 @@ cmd_node_status() {
   else echo "$(t "Noch keine Spiel-Server auf diesem Knoten." "No game servers on this node yet.")"; fi
 }
 
+# ---------------------------------------------------------------- uninstall
+
+TTY=""
+{ true </dev/tty; } 2>/dev/null && TTY=/dev/tty
+ask() {
+  local answer=""
+  if [[ -n "$TTY" ]]; then
+    printf '\033[1;35m?\033[0m  %s%s ' "$1" "${2:+ [$2]}" >"$TTY"
+    IFS= read -r answer <"$TTY" || true
+  fi
+  printf '%s' "${answer:-$2}"
+}
+yesno() {
+  local hint d="$2" a
+  if [[ "$d" == y ]]; then hint="$(t J/n Y/n)"; else hint="$(t j/N y/N)"; fi
+  [[ -z "$TTY" ]] && { [[ "$d" == y ]]; return; }
+  a="$(ask "$1" "$hint")"
+  [[ "$a" == "$hint" ]] && a="$d"
+  [[ "$a" =~ ^[jJyY] ]]
+}
+
+# Optional: Docker and Tailscale themselves (default: keep – other services may use them)
+remove_extras() {
+  if command -v docker >/dev/null 2>&1 && yesno "$(t "Docker selbst auch deinstallieren? (Nur wenn nichts anderes auf diesem Rechner Docker nutzt)" "Uninstall Docker itself as well? (Only if nothing else on this machine uses Docker)")" n; then
+    info "$(t "Entferne Docker …" "Removing Docker …")"
+    apt-get purge -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
+      docker-ce-rootless-extras docker.io docker-compose-v2 >/dev/null 2>&1 || true
+    echo "    $(t "Docker-Daten liegen noch in /var/lib/docker – bei Bedarf von Hand löschen." "Docker data is still in /var/lib/docker – delete it by hand if you like.")"
+  fi
+  if command -v tailscale >/dev/null 2>&1 && yesno "$(t "Tailscale auch deinstallieren? (Der Rechner verschwindet dann aus deinem Tailnet)" "Uninstall Tailscale as well? (The machine then leaves your tailnet)")" n; then
+    info "$(t "Entferne Tailscale …" "Removing Tailscale …")"
+    tailscale logout >/dev/null 2>&1 || true
+    apt-get purge -y -qq tailscale >/dev/null 2>&1 || true
+  fi
+}
+
+remove_images() {
+  local imgs
+  imgs="$(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -E '^(itzg/minecraft-server|itzg/mc-proxy|tecnativa/docker-socket-proxy):' || true)"
+  if [[ -n "$imgs" ]] && yesno "$(t "Docker-Images von mcnet löschen (spart einige GB)?" "Delete mcnet's Docker images (frees a few GB)?")" y; then
+    # shellcheck disable=SC2086
+    docker image rm $imgs >/dev/null 2>&1 || true
+  fi
+}
+
+# tar.gz of the given paths (relative to MCNET_DIR) into /root, prints the file name
+backup() {
+  local out paths=()
+  out="/root/mcnet-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+  for p in "$@"; do [[ -e "$MCNET_DIR/$p" ]] && paths+=("$p"); done
+  [[ ${#paths[@]} -gt 0 ]] || { warn "$(t "Nichts zu sichern." "Nothing to back up.")"; return 0; }
+  info "$(t "Sichere" "Backing up") ${paths[*]} ($(du -sh "${paths[@]/#/$MCNET_DIR/}" 2>/dev/null | awk '{s=s" "$1} END {print s}' | xargs)) …"
+  tar -czf "$out" -C "$MCNET_DIR" "${paths[@]}" || die "$(t "Sicherung fehlgeschlagen – es wurde nichts gelöscht." "Backup failed – nothing was deleted.")"
+  chmod 600 "$out"
+  info "$(t "Sicherung:" "Backup:") $out ($(du -h "$out" | cut -f1))"
+}
+
+confirm_uninstall() {
+  local word
+  word="$(t deinstallieren uninstall)"
+  [[ -n "$TTY" ]] || die "$(t "Deinstallieren geht nur in einem Terminal (Rückfragen)." "Uninstalling needs a terminal (it asks questions).")"
+  echo
+  warn "$1"
+  [[ "$(ask "$(t "Zum Bestätigen '${word}' eintippen:" "Type '${word}' to confirm:")" "")" == "$word" ]] || die "$(t "Abgebrochen – nichts geändert." "Cancelled – nothing changed.")"
+}
+
+cmd_uninstall() {
+  need_root
+  [[ -d "$MCNET_DIR" ]] || die "$(t "Keine Installation in" "No installation in") $MCNET_DIR"
+  local servers nodes
+  servers="$(docker ps -aq --filter label=mcnet.managed=true 2>/dev/null | wc -l | tr -d ' ')"
+  nodes="$(grep -cE '^[a-z][a-z0-9-]*\.docker=' "$(nodes_file)" 2>/dev/null || true)"
+  confirm_uninstall "$(t "Das entfernt mcnet von diesem Rechner: Proxy, Lobby und alle ${servers} Spiel-Server hier, samt ${MCNET_DIR}." "This removes mcnet from this machine: proxy, lobby and all ${servers} game servers here, including ${MCNET_DIR}.")"
+  [[ "${nodes:-0}" -gt 0 ]] && warn "$(t "Server auf Knoten (${nodes}) bleiben dort liegen – auf jedem Knoten: sudo mcnet uninstall" "Servers on nodes (${nodes}) stay there – on each node run: sudo mcnet uninstall")"
+  if yesno "$(t "Welten und Einstellungen vorher sichern (Archiv in /root)?" "Back up worlds and settings first (archive in /root)?")" y; then
+    backup data .env velocity/server velocity/config velocity/plugins
+  fi
+  cd "$MCNET_DIR"
+  info "$(t "Stoppe und entferne Container …" "Stopping and removing containers …")"
+  local ids
+  ids="$(docker ps -aq --filter label=mcnet.managed=true 2>/dev/null || true)"
+  # shellcheck disable=SC2086
+  [[ -n "$ids" ]] && docker rm -f $ids >/dev/null 2>&1 || true
+  ids="$(docker ps -aq --filter label=mcnet.job=true 2>/dev/null || true)"
+  # shellcheck disable=SC2086
+  [[ -n "$ids" ]] && docker rm -f $ids >/dev/null 2>&1 || true
+  docker compose down --remove-orphans >/dev/null 2>&1 || true
+  remove_images
+  if [[ -n "$(env_get MCNET_WEB_URL)" ]] && command -v tailscale >/dev/null 2>&1; then
+    tailscale serve --https=443 off >/dev/null 2>&1 || true
+  fi
+  if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+    local mcp mp
+    mcp="$(env_get MC_PORT)"; mp="$(env_get MAP_PORT)"
+    ufw delete allow "${mcp:-25565}/tcp" >/dev/null 2>&1 || true
+    ufw delete allow "${mp:-8100}/tcp" >/dev/null 2>&1 || true
+    if ls velocity/plugins/Geyser*.jar >/dev/null 2>&1; then ufw delete allow "19132/udp" >/dev/null 2>&1 || true; fi
+  fi
+  cd /
+  rm -rf "$MCNET_DIR"
+  rm -f /usr/local/bin/mcnet "$CONF"
+  remove_extras
+  echo
+  info "$(t "mcnet ist entfernt." "mcnet has been removed.")"
+}
+
+cmd_node_uninstall() {
+  need_root
+  [[ -d "$MCNET_DIR" ]] || die "$(t "Keine Installation in" "No installation in") $MCNET_DIR"
+  local servers name
+  servers="$(docker ps -aq --filter label=mcnet.managed=true 2>/dev/null | wc -l | tr -d ' ')"
+  name="$(node_name)"
+  confirm_uninstall "$(t "Das entfernt den Knoten ${name} mit allen ${servers} Spiel-Servern hier, samt ${MCNET_DIR}. Tipp: vorher auf dem Hauptserver die Server mit /mc move umziehen." "This removes node ${name} with all ${servers} game servers here, including ${MCNET_DIR}. Tip: move the servers first with /mc move on the main server.")"
+  if [[ "$servers" -gt 0 ]] && yesno "$(t "Welten der Server hier vorher sichern (Archiv in /root)?" "Back up the worlds of the servers here first (archive in /root)?")" y; then
+    backup servers
+  fi
+  info "$(t "Stoppe und entferne Container …" "Stopping and removing containers …")"
+  local ids
+  ids="$(docker ps -aq --filter label=mcnet.managed=true 2>/dev/null || true) $(docker ps -aq --filter label=mcnet.job=true 2>/dev/null || true)"
+  # shellcheck disable=SC2086
+  [[ -n "${ids// /}" ]] && docker rm -f $ids >/dev/null 2>&1 || true
+  docker compose -f "$MCNET_DIR/docker-compose.yml" down --remove-orphans >/dev/null 2>&1 || true
+  remove_images
+  rm -f /etc/systemd/system/docker.service.d/mcnet-tailscale.conf
+  systemctl daemon-reload >/dev/null 2>&1 || true
+  cd /
+  rm -rf "$MCNET_DIR"
+  rm -f /usr/local/bin/mcnet "$CONF"
+  remove_extras
+  echo
+  info "$(t "Knoten ${name} ist entfernt. Auf dem Hauptserver noch: sudo mcnet node remove ${name}" "Node ${name} has been removed. On the main server run: sudo mcnet node remove ${name}")"
+}
+
 # ---------------------------------------------------------------- dispatch
 
 if [[ "$ROLE" == node ]]; then
@@ -282,6 +417,7 @@ if [[ "$ROLE" == node ]]; then
     update|upgrade) shift; cmd_update "$@" ;;
     logs|log) [[ -n "${2:-}" ]] || die "mcnet logs <server>"; docker logs -f --tail 200 "mcnet-$2" ;;
     node) shift; cmd_node "$@" ;;
+    uninstall) cmd_node_uninstall ;;
     version|--version|-v) version ;;
     help|-h|--help) usage_node ;;
     *) usage_node; exit 1 ;;
@@ -301,6 +437,7 @@ case "${1:-help}" in
   bedrock) need_root; in_dir; bash bedrock.sh ;;
   config) cmd_config ;;
   node) shift; cmd_node "$@" ;;
+  uninstall) cmd_uninstall ;;
   version|--version|-v) version ;;
   help|-h|--help) usage ;;
   *) usage; exit 1 ;;

@@ -336,6 +336,63 @@ public class SelfTest13 {
     Nodes.Node pn = Nodes.parse("homelab", np);
     check(pn.maxRamMb == 6144 && pn.proxmox != null && pn.portFrom == 25600 && pn.powerIdleMinutes == 15, "Kopplungscode-Block wird als Knoten mit Proxmox erkannt");
 
+    // Echte Minecraft-Version bei LATEST
+    check("1.21.4".equals(ServerManager.parseMcVersion("Paper 1.21.4")) && "26.3".equals(ServerManager.parseMcVersion("26.3"))
+        && "1.21.1".equals(ServerManager.parseMcVersion("1.21.1")) && "26.4-snapshot-2".equals(ServerManager.parseMcVersion("26.4-snapshot-2"))
+        && ServerManager.parseMcVersion("Velocity") == null && ServerManager.parseMcVersion(null) == null, "Version aus dem Ping-Namen");
+    ManagedServer lv = new ManagedServer("lv", ServerType.PAPER, "LATEST", "2G", "o", 1);
+    check(lv.versionLabel().equals("latest"), "LATEST ohne Ping: " + lv.versionLabel());
+    lv.mcVersion = "26.3";
+    ManagedServer fixed = new ManagedServer("fx", ServerType.PAPER, "1.21.4", "2G", "o", 1);
+    fixed.mcVersion = "1.21.4";
+    check(lv.versionLabel().equals("latest (26.3)") && fixed.versionLabel().equals("1.21.4"), "Anzeige: " + lv.versionLabel());
+    st.setMcVersion("survival", "1.21.4");
+    check("1.21.4".equals(NetworkState.load(data.resolve("state.json"), new SelfTest3.NullLogger()).mcVersion("survival")), "Version wird gespeichert");
+    com.velocitypowered.api.command.CommandSource console = (com.velocitypowered.api.command.CommandSource) Proxy.newProxyInstance(
+        SelfTest13.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.command.CommandSource.class},
+        (o, m, xa) -> switch (m.getName()) { case "hasPermission" -> true; case "hashCode" -> 1; case "equals" -> o == xa[0]; default -> null; });
+    check(Json.write(new LobbyBridge(mgr, new McCommand(px, mgr, st, cfg), st, new SelfTest3.NullLogger())
+        .handle(console, "servers", Map.of())).contains("versionLabel"), "Server-Liste enthält versionLabel");
+
+    // Einrichtungs-Assistent
+    Path plugDir = Files.createTempDirectory("plugins");
+    Setup su = new Setup(mgr, st, () -> "", () -> false, plugDir);
+    check(su.done("server") && !su.done("rules") && su.doneCount() == 1 && su.show(), "Erster Server zählt automatisch: " + su.doneCount());
+    su.apply("done", "rules");
+    su.apply("skip", "lobby");
+    check(su.doneCount() == 3 && su.show(), "Schritte abhaken");
+    boolean bad = false;
+    try { su.apply("done", "quatsch"); } catch (UserException e) { bad = true; }
+    check(bad, "Unbekannter Schritt abgelehnt");
+    NetworkState st2 = NetworkState.load(data.resolve("state.json"), new SelfTest3.NullLogger());
+    check(st2.setupDone().containsAll(List.of("rules", "lobby")) && !st2.setupDismissed(), "Fortschritt wird gespeichert");
+    Map<String, Object> sst = su.status();
+    check(Json.arr(sst.get("steps")).size() == 4 && ((Number) sst.get("done")).intValue() == 3
+        && !(Boolean) Json.obj(Json.obj(sst.get("extras")).get("bedrock")).get("ok")
+        && Json.obj(sst.get("rules")).containsKey("maxram"), "Status für Lobby und Dashboard");
+    Files.writeString(plugDir.resolve("Geyser-Velocity.jar"), "x");
+    check(su.bedrock(), "Bedrock erkannt, wenn Geyser neben mcnet liegt");
+    su.apply("dismiss", null);
+    check(!su.show() && st.setupDismissed(), "Ausblenden");
+    su.apply("show", null);
+    su.apply("done", "extras");
+    check(!su.show() && su.doneCount() == 4, "Alles erledigt → kein Hinweis mehr");
+    su.apply("undo", "extras");
+    check(su.show(), "Wieder öffnen");
+    su.apply("reset", null);
+    check(st.setupDone().isEmpty() && su.doneCount() == 1, "Von vorn");
+    LobbyBridge sb = new LobbyBridge(mgr, new McCommand(px, mgr, st, cfg), st, new SelfTest3.NullLogger());
+    sb.setSetup(su);
+    com.velocitypowered.api.command.CommandSource adminSrc = (com.velocitypowered.api.command.CommandSource) Proxy.newProxyInstance(
+        SelfTest13.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.command.CommandSource.class},
+        (o, m, xa) -> switch (m.getName()) { case "hasPermission" -> true; case "hashCode" -> 2; case "equals" -> o == xa[0]; default -> null; });
+    Map<String, Object> viaBridge = Json.obj(sb.handle(adminSrc, "setup", Map.of("op", "done", "step", "lobby")));
+    check(((Number) viaBridge.get("done")).intValue() == 2 && st.setupDone().contains("lobby"), "Über die Bridge (Lobby/Dashboard) abhaken");
+    check("2/4".equals(Json.obj(sb.handle(adminSrc, "meta", Map.of())).get("setup")), "meta meldet offenen Assistenten an Admins");
+    check(McCommand.auditEntry("setup", new String[] {"setup", "reset"})[0].equals("setup reset")
+        && McCommand.auditEntry("setup", new String[] {"setup"}) == null, "Protokoll für /mc setup reset");
+    su.apply("reset", null);
+
     // nodes.properties von außen geändert (mcnet node add) → wird von selbst neu geladen
     check(!mgr.reloadNodesIfChanged(), "nodes.properties unverändert: nichts tun");
     Files.writeString(data.resolve("nodes.properties"), Files.readString(data.resolve("nodes.properties"))

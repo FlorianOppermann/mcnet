@@ -25,6 +25,7 @@ public class LobbyTest {
     check(bt.contains("1. Flo") && bt.contains("2 h") && bt.contains("2. T\\<o>m") && !bt.contains("noch keine"), "Bestenlisten-Text " + bt);
     check(WorldObjects.boardText(java.util.List.of()).contains("noch keine Daten"), "Leere Bestenliste");
 parkour();
+    setup();
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES"); System.exit(fails);
   }
 
@@ -75,6 +76,22 @@ parkour();
     org.bukkit.Location from = where[0];
     where[0] = to;
     pk.onMove(p, from, to);
+  }
+
+  /** Velocity schickt {"event":"setup"} → Lobby fragt den Assistenten-Stand ab (und öffnet dann das Menü). */
+  static void setup() throws Exception {
+    LobbyPlugin plugin = new LobbyPlugin();
+    Bridge br = new Bridge(plugin);
+    for (String f : new String[] {"bridge", "menus"}) {
+      java.lang.reflect.Field fld = LobbyPlugin.class.getDeclaredField(f);
+      fld.setAccessible(true);
+      fld.set(plugin, f.equals("bridge") ? br : new Menus(plugin));
+    }
+    org.bukkit.Location[] at = {loc(0, 64, 0)};
+    org.bukkit.entity.Player admin = player("Admin", at, new boolean[1]);
+    sent.clear();
+    br.receive(admin, "{\"event\":\"setup\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    check(sent.size() == 1 && sent.get(0).contains("\"action\":\"setup\""), "Assistent: Lobby fragt den Stand ab: " + sent);
   }
 
   static void parkour() throws Exception {

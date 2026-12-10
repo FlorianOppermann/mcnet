@@ -43,6 +43,11 @@ final class NetworkState {
   private final java.util.Set<String> liveMaps = new java.util.TreeSet<>();
   /** Spieler, die auf der Live-Karte versteckt sind (klein geschrieben). */
   private final java.util.Set<String> mapHidden = new java.util.TreeSet<>();
+  /** Einrichtungs-Assistent: erledigte Schritte und ob er ausgeblendet ist. */
+  private final java.util.Set<String> setupDone = new java.util.TreeSet<>();
+  private boolean setupDismissed;
+  /** Zuletzt gesehene echte Minecraft-Version pro Server (für "LATEST"). */
+  private final Map<String, String> mcVersions = new java.util.TreeMap<>();
   private String restartTime;
   /** Discord-User-ID → Minecraft-Name (per /mc link verknüpft). */
   private final Map<String, String> discordLinks = new LinkedHashMap<>();
@@ -128,6 +133,14 @@ final class NetworkState {
       s.discordStatusMessage = Json.str(root, "discordStatusMessage");
       for (Object o : Json.arr(root.get("liveMaps"))) {
         s.liveMaps.add(String.valueOf(o));
+      }
+      Map<String, Object> setup = Json.obj(root.get("setup"));
+      for (Object o : Json.arr(setup.get("done"))) {
+        s.setupDone.add(String.valueOf(o));
+      }
+      s.setupDismissed = Boolean.TRUE.equals(setup.get("dismissed"));
+      for (Map.Entry<String, Object> e : Json.obj(root.get("mcVersions")).entrySet()) {
+        s.mcVersions.put(e.getKey(), String.valueOf(e.getValue()));
       }
       for (Object o : Json.arr(root.get("mapHidden"))) {
         s.mapHidden.add(String.valueOf(o));
@@ -229,6 +242,11 @@ final class NetworkState {
     root.put("alwaysOn", new ArrayList<>(alwaysOn));
     root.put("liveMaps", new ArrayList<>(liveMaps));
     root.put("mapHidden", new ArrayList<>(mapHidden));
+    root.put("mcVersions", new LinkedHashMap<>(mcVersions));
+    Map<String, Object> setup = new LinkedHashMap<>();
+    setup.put("done", new ArrayList<>(setupDone));
+    setup.put("dismissed", setupDismissed);
+    root.put("setup", setup);
     if (restartTime != null) {
       root.put("restartTime", restartTime);
     }
@@ -493,6 +511,7 @@ final class NetworkState {
     changed |= updateNotified.remove(server) != null;
     changed |= alwaysOn.remove(server);
     changed |= liveMaps.remove(server);
+    changed |= mcVersions.remove(server) != null;
     changed |= serverMaint.remove(server) != null;
     if (changed) {
       save();
@@ -618,6 +637,48 @@ final class NetworkState {
       save();
     }
     return ended;
+  }
+
+  // ---------------------------------------------------------------- Einrichtung
+
+  synchronized java.util.Set<String> setupDone() {
+    return new java.util.TreeSet<>(setupDone);
+  }
+
+  synchronized void setSetupDone(String step, boolean done) {
+    if (done ? setupDone.add(step) : setupDone.remove(step)) {
+      save();
+    }
+  }
+
+  synchronized boolean setupDismissed() {
+    return setupDismissed;
+  }
+
+  synchronized void setSetupDismissed(boolean dismissed) {
+    if (setupDismissed != dismissed) {
+      setupDismissed = dismissed;
+      save();
+    }
+  }
+
+  synchronized void resetSetup() {
+    setupDone.clear();
+    setupDismissed = false;
+    save();
+  }
+
+  // ---------------------------------------------------------------- Minecraft-Version
+
+  synchronized String mcVersion(String server) {
+    return mcVersions.get(server);
+  }
+
+  synchronized void setMcVersion(String server, String version) {
+    if (version != null && !version.equals(mcVersions.get(server))) {
+      mcVersions.put(server, version);
+      save();
+    }
   }
 
   // ---------------------------------------------------------------- Live-Karte

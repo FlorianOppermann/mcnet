@@ -467,9 +467,30 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     // Velocity nach Rechten fragen (kurz warten, bis die Verbindung steht)
     later(() -> {
       if (p.isOnline()) {
-        withMeta(p, m -> giveItems(p));
+        withMeta(p, m -> {
+          giveItems(p);
+          if (m.get("setup") != null) {
+            welcomeSetup(p, String.valueOf(m.get("setup")));
+          }
+        });
       }
     }, 10L);
+  }
+
+  /** Admins sehen den Einrichtungs-Assistenten, bis er erledigt oder ausgeblendet ist (pro Neustart einmal offen). */
+  private final java.util.Set<UUID> setupShown = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+  private void welcomeSetup(Player p, String progress) {
+    p.sendRichMessage(Text.PREFIX + "<gold>Einrichtung " + Text.esc(progress) + "</gold> <gray>– "
+        + "<click:run_command:'/mc setup'><green><u>weiter einrichten</u></green></click> <dark_gray>·</dark_gray> "
+        + "<click:run_command:'/mc setup hide'><gray><u>ausblenden</u></gray></click>");
+    if (setupShown.add(p.getUniqueId())) {
+      later(() -> {
+        if (p.isOnline()) {
+          menus().openSetup(p);
+        }
+      }, 40L);
+    }
   }
 
   @EventHandler

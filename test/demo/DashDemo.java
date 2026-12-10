@@ -119,6 +119,9 @@ public class DashDemo {
     mon.event(Monitor.Kind.CRASH, "delight", "⚠️ **delight** hat sich unerwartet beendet (zu wenig RAM – vom System beendet)", null);
     mon.setDiscord((x, y) -> { });
     web.setMonitor(mon);
+    Setup su = new Setup(mgr, st, () -> "https://mcnet.tail1234.ts.net", () -> false, root.resolve("plugins"));
+    bridge.setSetup(su);
+    su.apply("done", "rules");
     web.start();
     System.out.println("CODE " + acc.createCode("PixHD"));
     System.out.flush();

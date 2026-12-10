@@ -51,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/FlorianOppermann/mcnet/main/get.sh 
   | sudo bash -s -- --admin DeinName --port 25565 --max-ram 4G --yes
 ```
 
-Weitere Optionen: `--role main|node`, `--dir`, `--version v0.14.2`, `--zip mcnet.zip` (offline), `--tailscale no`,
+Weitere Optionen: `--role main|node`, `--dir`, `--version v0.15.0`, `--zip mcnet.zip` (offline), `--tailscale no`,
 `--ufw no`, `--lang de|en`. Ein Zip-Release lässt sich auch von Hand entpacken und mit
 `./install.sh` einrichten.
 
@@ -69,11 +69,35 @@ Weitere Optionen: `--role main|node`, `--dir`, `--version v0.14.2`, `--zip mcnet
 | `sudo mcnet bedrock` | Bedrock-Crossplay einrichten/aktualisieren |
 | `sudo mcnet config` | `.env` bearbeiten und übernehmen |
 | `sudo mcnet node add <code>` · `mcnet node list` · `sudo mcnet node remove <name>` | Knoten verwalten |
+| `sudo mcnet uninstall` | mcnet entfernen (siehe unten) |
 
 Beim Update werden nur die mcnet-Dateien ersetzt. Eine selbst geänderte `docker-compose.yml`
 wird vorher gesichert (`docker-compose.yml.bak-…`), eine geänderte `velocity.toml` bleibt
 unangetastet. ViaVersion/ViaBackwards werden bei jedem Update neu geladen, damit neue
 Minecraft-Versionen sofort gehen.
+
+### Einrichtungs-Assistent
+
+Nach der Installation führt ein Assistent in vier Schritten zum fertigen Netzwerk:
+**ersten Server anlegen**, **Regeln & Grenzen** (Whitelist, Admins, wer eigene Server anlegen darf,
+RAM, Schlafmodus), **Lobby gestalten** (Spawn, NPCs/Portale zu den Servern, MOTD) und **Extras**
+(Dashboard, Discord, Bedrock, Live-Karte). Er erscheint, wenn du als Admin die Lobby betrittst, und
+ist jederzeit mit `/mc setup` oder im Admin-Menü unter *Einrichtung* erreichbar. Im Dashboard steht
+derselbe Stand unter *Einrichtung* – du kannst also im Spiel anfangen und im Browser weitermachen.
+`/mc setup hide` blendet ihn aus, `/mc setup show` holt ihn zurück, `/mc setup reset` fängt von vorn an.
+
+### Deinstallieren
+
+```bash
+sudo mcnet uninstall
+```
+
+Fragt zur Sicherheit nach (Wort eintippen) und bietet an, Welten und Einstellungen vorher als Archiv
+in `/root/mcnet-backup-….tar.gz` zu sichern. Dann entfernt er alle mcnet-Container, auf Wunsch die
+Docker-Images, die Dashboard-Freigabe in Tailscale, die ufw-Regeln, den Ordner und den
+`mcnet`-Befehl. Docker und Tailscale selbst bleiben, wenn du nichts anderes sagst – andere Dienste
+könnten sie nutzen. Auf einem Knoten entfernt `sudo mcnet uninstall` den Knoten samt seiner Server;
+auf dem Hauptserver danach `sudo mcnet node remove <name>`.
 
 > **Läuft auf dem Server schon ein anderer Minecraft-Server auf 25565** (z. B.
 > Craftoria per systemd)? Dann setzt du in `.env` `MC_PORT=25566` und rufst
@@ -412,7 +436,7 @@ mcnet prüft alle 6 Stunden, ob es neuere Versionen gibt, und meldet sie im Dash
 
 - **Paper, Purpur, Fabric mit fester Version** (z. B. `1.21.4`): Hinweis auf neue Minecraft-Versionen.
   Achtung: Eine Welt lässt sich nicht auf eine ältere Version zurückstellen.
-- **Version `latest`**: aktualisiert sich beim Neustart ohnehin selbst.
+- **Version `latest`**: aktualisiert sich beim Neustart ohnehin selbst. Welche Minecraft-Version gerade läuft, zeigen Dashboard, Lobby-Menü und `/mc list` als „latest (26.3)“ – mcnet fragt sie beim Start per Server-Ping ab.
 - **Modpacks**: neue Server merken sich die Pack-Version, damit sie nicht unbemerkt springen.
   Modrinth-Packs funktionieren sofort; für CurseForge-Packs braucht mcnet einen eigenen
   (kostenlosen) API-Key von console.curseforge.com in `.env` als `MCNET_CF_API_KEY=…`. Ohne Key

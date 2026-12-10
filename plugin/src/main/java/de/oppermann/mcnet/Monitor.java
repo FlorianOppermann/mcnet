@@ -707,6 +707,9 @@ final class Monitor {
       row[5] = u.memMb();
       row[6] = u.limitMb();
     }
+    if (s.mcVersion == null) {
+      mgr.refreshVersion(s); // echte Version für "LATEST"-Server nachholen
+    }
     List<String> cmds = plan(s, l.unsupported);
     List<String> out = null;
     try {

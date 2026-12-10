@@ -26,7 +26,7 @@ final class McCommand implements SimpleCommand {
   private static final List<String> ADMIN_SUBS = List.of("create", "wizard", "start", "stop",
       "delete", "logs", "whitelist", "admins", "settings", "set", "motd", "op", "chat", "discord",
       "template", "clone", "reset", "map", "plugins", "restart", "always", "web", "nodes", "access", "creators",
-      "move", "update", "maintenance", "team", "log", "livemap");
+      "move", "update", "maintenance", "team", "log", "livemap", "setup");
   private static final Set<String> NAME_SUBS = Set.of("join", "start", "stop", "delete", "logs", "info",
       "clone", "reset", "map", "plugins", "restart", "always", "access", "move", "update", "maintenance");
   static final List<String> VERSION_HINTS =
@@ -251,6 +251,11 @@ final class McCommand implements SimpleCommand {
         case "web", "dashboard" -> {
           if (requireAdmin(src)) {
             web(src, a);
+          }
+        }
+        case "setup", "einrichtung" -> {
+          if (requireAdmin(src)) {
+            setupCmd(src, a);
           }
         }
         case "nodes", "node", "knoten" -> {
@@ -533,6 +538,9 @@ final class McCommand implements SimpleCommand {
       case "chat" -> {
         return has(a, 1, "on", "off") ? new String[] {"chat " + a1, a.length > 2 ? a[2] : null, null} : null;
       }
+      case "setup", "einrichtung" -> {
+        return has(a, 1, "reset", "hide", "show") ? new String[] {"setup " + a1, null, null} : null;
+      }
       case "web", "dashboard" -> {
         if (a1 == null) {
           return new String[] {"web code", null, null};
@@ -671,6 +679,7 @@ final class McCommand implements SimpleCommand {
     }
     if (isAdmin(src)) {
       l.add("<gold>Admin</gold>");
+      l.add(cmd("/mc setup", "Einrichtungs-Assistent"));
       l.add(cmd("/mc maintenance [server] on|off [18:00|2h] [grund]", "Wartungsmodus"));
       l.add(cmd("/mc team [add|remove] <spieler>", "Moderatoren"));
       l.add(cmd("/mc log [suche]", "Protokoll: wer hat was gemacht"));
@@ -761,7 +770,7 @@ final class McCommand implements SimpleCommand {
         dot = "<dark_gray>○</dark_gray>";
       }
       int players = s.registered == null ? 0 : s.registered.getPlayersConnected().size();
-      l.add(" " + dot + " <white>" + s.name + "</white> <gray>" + s.type.id() + " " + s.version
+      l.add(" " + dot + " <white>" + s.name + "</white> <gray>" + s.type.id() + " " + s.versionLabel()
           + (s.running ? " · " + players + " Spieler" : " · schläft")
           + (ServerManager.usageText(s).isEmpty() ? "" : " · " + ServerManager.usageText(s)) + "</gray> "
           + "<click:run_command:'/mc join " + s.name + "'><hover:show_text:'<gray>Beitreten'>"
@@ -784,7 +793,7 @@ final class McCommand implements SimpleCommand {
     send(src, List.of(
         "<gold>" + s.name + "</gold>",
         " <gray>Status:</gray> <white>" + status + "</white>",
-        " <gray>Typ:</gray> <white>" + s.type.id() + " " + s.version + "</white>",
+        " <gray>Typ:</gray> <white>" + s.type.id() + " " + s.versionLabel() + "</white>",
         " <gray>Knoten:</gray> <white>" + (s.remote() ? s.node : "Hetzner (local)") + "</white>",
         " <gray>RAM:</gray> <white>" + s.ram + "</white>"
             + (ServerManager.usageText(s).isEmpty() ? "" : " <gray>(" + ServerManager.usageText(s) + ")</gray>"),
@@ -1332,6 +1341,48 @@ final class McCommand implements SimpleCommand {
   private volatile WebAccounts webAccounts;
   private volatile String webUrl;
 
+  String webUrl() {
+    return webUrl;
+  }
+
+  private volatile Setup setup;
+  private volatile LobbyBridge lobbyBridge;
+
+  void setSetup(Setup s, LobbyBridge bridge) {
+    this.setup = s;
+    this.lobbyBridge = bridge;
+  }
+
+  /** /mc setup – Einrichtungs-Assistent: in der Lobby als Menü, sonst Stand + Wege dorthin. */
+  private void setupCmd(CommandSource src, String[] a) {
+    Setup s = setup;
+    if (s == null) {
+      throw new UserException("Assistent nicht verfügbar.");
+    }
+    String op = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "";
+    if (op.equals("reset") || op.equals("hide") || op.equals("show")) {
+      s.apply(op.equals("hide") ? "dismiss" : op, null);
+      src.sendRichMessage(Msg.ok(op.equals("hide") ? "Einrichtung ausgeblendet – zurück mit /mc setup show."
+          : op.equals("show") ? "Einrichtung wird wieder angezeigt." : "Einrichtung zurückgesetzt."));
+      return;
+    }
+    if (src instanceof Player p && p.getCurrentServer().map(c -> c.getServerInfo().getName())
+        .filter(n -> n.equals(mgr.settings().lobbyServer())).isPresent() && lobbyBridge != null) {
+      lobbyBridge.pushEvent(p, "setup");
+      return;
+    }
+    List<String> l = new ArrayList<>();
+    l.add("<gold><b>Einrichtung</b></gold> <gray>" + s.doneCount() + " von " + Setup.STEPS.size() + " erledigt");
+    for (Setup.Step st : Setup.STEPS) {
+      l.add((s.done(st.id()) ? " <green>✔</green> " : " <gray>○</gray> ") + "<white>" + st.label() + "</white> <dark_gray>– "
+          + Msg.esc(st.hint()));
+    }
+    l.add("<gray>Weiter in der Lobby (<white>/lobby</white>, dann <white>/mc setup</white>)"
+        + (webUrl == null || webUrl.isBlank() ? "" : " oder im Dashboard: <aqua><click:open_url:'" + webUrl + "/#/setup'>"
+            + Msg.esc(webUrl) + "/#/setup</click></aqua>"));
+    send(src, l);
+  }
+
   void setWeb(WebAccounts accounts, String url) {
     this.webAccounts = accounts;
     this.webUrl = url;
@@ -1820,6 +1871,9 @@ final class McCommand implements SimpleCommand {
       }
       if (sub.equals("maintenance") && ((a.length == 3 && has(a, 1, "on")) || (a.length == 4 && has(a, 2, "on")))) {
         return filter(List.of("30m", "1h", "2h", "18:00"), last);
+      }
+      if (sub.equals("setup") && a.length == 2) {
+        return filter(List.of("show", "hide", "reset"), last);
       }
       if (sub.equals("livemap") && a.length == 2) {
         return filter(mgr.all().stream().map(s -> s.name).toList(), last);

@@ -1,5 +1,5 @@
 name: mcnet-lobby
-version: 0.13.1
+version: 0.15.0
 main: de.oppermann.mcnet.lobby.LobbyPlugin
 api-version: '1.21'
 description: Lobby für mcnet – Server-Kompass, Schutz, Doppelsprung, Admin-Menü
