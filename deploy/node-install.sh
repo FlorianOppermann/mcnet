@@ -13,6 +13,8 @@
 #     --yes                no questions, take the suggestions
 #     --update             used by get.sh on updates
 set -euo pipefail
+# no interactive "restart services?" dialogs from apt/needrestart (Ubuntu)
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 
 cd "$(dirname "$0")"
 DIR="$(pwd -P)"
@@ -102,6 +104,9 @@ if [[ -z "$MAXRAM" ]]; then
   MAXRAM="$(ask "$(t "Wie viel RAM darf mcnet hier für Server nutzen?" "How much RAM may mcnet use for servers here?")" "${S_RAM}G")"
 fi
 [[ "$MAXRAM" =~ ^[0-9]+[GgMm]$ ]] || die "$(t "RAM z. B. 8G" "RAM e.g. 8G")"
+if (( TOTAL_MB < 3500 )); then
+  warn "$(t "Nur ${TOTAL_MB} MB RAM: Hier passt höchstens ein kleiner Server (Minecraft braucht etwa 0,5 GB mehr als seinen Heap)." "Only ${TOTAL_MB} MB RAM: at most one small server fits here (Minecraft needs about 0.5 GB on top of its heap).")"
+fi
 PORTS="${PORTS:-25600-25699}"
 [[ "$PORTS" =~ ^[0-9]{4,5}-[0-9]{4,5}$ ]] || die "$(t "Ports z. B. 25600-25699" "Ports e.g. 25600-25699")"
 
@@ -113,6 +118,18 @@ if [[ ! -c /dev/net/tun ]]; then
   $(t "und unter Optionen → Features 'nesting' und 'keyctl' aktivieren. Dann den Container neu starten." "and enable 'nesting' and 'keyctl' under Options → Features. Then restart the container.")"
 fi
 
+# Docker is there but without "docker compose" (e.g. Ubuntu's docker.io package): add the plugin
+ensure_compose() {
+  docker compose version >/dev/null 2>&1 && return 0
+  info "$(t "'docker compose' fehlt – installiere das Compose-Plugin …" "'docker compose' is missing – installing the Compose plugin …")"
+  if command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq || true
+    apt-get install -y -qq docker-compose-plugin >/dev/null 2>&1 \
+      || apt-get install -y -qq docker-compose-v2 >/dev/null 2>&1 || true
+  fi
+  docker compose version >/dev/null 2>&1 || die "$(t "'docker compose' (v2) ließ sich nicht installieren. Bitte das Paket docker-compose-plugin oder docker-compose-v2 installieren und den Installer erneut starten." "'docker compose' (v2) could not be installed. Please install the docker-compose-plugin or docker-compose-v2 package and run the installer again.")"
+}
+
 # --- Docker -------------------------------------------------------------------------------
 if ! command -v docker >/dev/null 2>&1; then
   info "$(t "Installiere Docker …" "Installing Docker …")"
@@ -121,6 +138,7 @@ if ! command -v docker >/dev/null 2>&1; then
   fi
   curl -fsSL https://get.docker.com | sh
 fi
+ensure_compose
 docker info >/dev/null 2>&1 || die "$(t "Docker läuft nicht. Im LXC 'nesting' und 'keyctl' aktivieren und neu starten." "Docker is not running. Enable 'nesting' and 'keyctl' for the LXC and restart it.")"
 
 # --- Tailscale ------------------------------------------------------------------------------
@@ -238,6 +256,6 @@ if [[ $UPDATE -eq 0 ]]; then
   echo "  sudo mcnet node add $(/usr/local/bin/mcnet node code --raw)"
   echo
   echo "$(t "Code später erneut anzeigen: mcnet node code" "Show the code again later: mcnet node code")"
-  warn "$(t "Der Code enthält Zugangsdaten (Proxmox-Token) – nicht öffentlich teilen." "The code contains credentials (Proxmox token) – do not share it publicly.")"
+  [[ -n "$PVE_TOKEN" ]] && warn "$(t "Der Code enthält Zugangsdaten (Proxmox-Token) – nicht öffentlich teilen." "The code contains credentials (Proxmox token) – do not share it publicly.")"
   warn "$(t "Die Docker-API ist im ganzen Tailnet erreichbar. Teilen andere dein Tailnet: per ACL nur dem Hauptserver Zugriff auf ${TSIP}:2375 und ${PORTS} geben." "The Docker API is reachable from your whole tailnet. If others share it: allow only the main server to reach ${TSIP}:2375 and ${PORTS} via ACL.")"
 fi

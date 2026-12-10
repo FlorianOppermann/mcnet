@@ -19,6 +19,8 @@
 #   --yes               no questions, take the suggestions (needs --admin on first install)
 #   --update            used by get.sh: restart the containers so new plugin jars are loaded
 set -euo pipefail
+# no interactive "restart services?" dialogs from apt/needrestart (Ubuntu)
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 
 cd "$(dirname "$0")"
 MCNET_DIR="$(pwd -P)"
@@ -83,12 +85,24 @@ yesno() {
 [[ -f lobby/mcnet-lobby.jar ]] || die "lobby/mcnet-lobby.jar $(t fehlt. "is missing.")"
 VERSION="$(cat VERSION 2>/dev/null || echo "?")"
 
+# Docker is there but without "docker compose" (e.g. Ubuntu's docker.io package): add the plugin
+ensure_compose() {
+  docker compose version >/dev/null 2>&1 && return 0
+  info "$(t "'docker compose' fehlt – installiere das Compose-Plugin …" "'docker compose' is missing – installing the Compose plugin …")"
+  if command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq || true
+    apt-get install -y -qq docker-compose-plugin >/dev/null 2>&1 \
+      || apt-get install -y -qq docker-compose-v2 >/dev/null 2>&1 || true
+  fi
+  docker compose version >/dev/null 2>&1 || die "$(t "'docker compose' (v2) ließ sich nicht installieren. Bitte das Paket docker-compose-plugin oder docker-compose-v2 installieren und den Installer erneut starten." "'docker compose' (v2) could not be installed. Please install the docker-compose-plugin or docker-compose-v2 package and run the installer again.")"
+}
+
 # --- Docker -------------------------------------------------------------------------
 if ! command -v docker >/dev/null 2>&1; then
   info "$(t "Docker fehlt – installiere über get.docker.com …" "Docker is missing – installing via get.docker.com …")"
   curl -fsSL https://get.docker.com | sh
 fi
-docker compose version >/dev/null 2>&1 || die "$(t "'docker compose' (v2) fehlt. Paket docker-compose-plugin installieren." "'docker compose' (v2) is missing. Install the docker-compose-plugin package.")"
+ensure_compose
 systemctl enable --now docker >/dev/null 2>&1 || true
 
 port_busy() { command -v ss >/dev/null 2>&1 && ss -ltnH "sport = :$1" 2>/dev/null | grep -q .; }

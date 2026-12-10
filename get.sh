@@ -15,6 +15,8 @@
 #   --lang de|en        language (default: from the system locale)
 #   everything else is passed to install.sh, e.g. --admin Name --port 25565 --yes
 set -euo pipefail
+# no interactive "restart services?" dialogs from apt/needrestart (Ubuntu)
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 
 REPO="FlorianOppermann/mcnet"
 DIR=""
