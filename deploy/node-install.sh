@@ -74,6 +74,11 @@ yesno() {
 [[ $EUID -eq 0 ]] || die "$(t "Bitte als root ausführen." "Please run as root.")"
 VERSION="$(cat VERSION 2>/dev/null || echo "?")"
 VIRT="$(systemd-detect-virt 2>/dev/null || echo none)"
+# Proxmox runs guests as LXC or as QEMU VMs; cloud servers (Hetzner, …) are KVM too but no Proxmox
+VENDOR="$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || true)"
+MAYBE_PVE=0
+if [[ "$VIRT" == lxc ]]; then MAYBE_PVE=1
+elif [[ "$VIRT" == kvm && "$VENDOR" =~ ^(QEMU|Proxmox) ]]; then MAYBE_PVE=1; fi
 
 # --- Questions ------------------------------------------------------------------------
 echo
@@ -171,8 +176,10 @@ docker pull -q alpine:3 >/dev/null
 docker pull -q itzg/minecraft-server:java21 >/dev/null || true
 
 # --- Proxmox power control ---------------------------------------------------------------------
-if [[ -z "$PVE_TOKEN" && "$PROXMOX" != no ]] && [[ "$VIRT" == lxc || "$VIRT" == kvm || "$PROXMOX" == yes ]]; then
-  if [[ "$PROXMOX" == yes ]] || { [[ $UPDATE -eq 0 ]] && yesno "$(t "Läuft dieser Rechner in Proxmox? Dann kann mcnet ihn bei Bedarf hoch- und herunterfahren. Einrichten?" "Is this machine running in Proxmox? Then mcnet can power it on and off on demand. Set it up?")" y; }; then
+if [[ -z "$PVE_TOKEN" && "$PROXMOX" != no ]] && [[ $MAYBE_PVE -eq 1 || "$PROXMOX" == yes ]]; then
+  PVE_DEFAULT=n
+  [[ "$VIRT" == lxc ]] && PVE_DEFAULT=y
+  if [[ "$PROXMOX" == yes ]] || { [[ $UPDATE -eq 0 ]] && yesno "$(t "Läuft dieser Rechner in Proxmox? Dann kann mcnet ihn bei Bedarf hoch- und herunterfahren. Einrichten?" "Is this machine running in Proxmox? Then mcnet can power it on and off on demand. Set it up?")" "$PVE_DEFAULT"; }; then
     if [[ "$VIRT" == kvm ]]; then LIST="qm list | awk -v h=\"\$H\" 'NR>1 && \$2==h {print \$1}'"; TYPE=qemu
     else LIST="pct list | awk -v h=\"\$H\" 'NR>1 && \$NF==h {print \$1}'"; TYPE=lxc; fi
     echo
