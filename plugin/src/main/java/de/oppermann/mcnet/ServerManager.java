@@ -59,7 +59,7 @@ final class ServerManager {
   /** Optionen, die nicht direkt eine Umgebungsvariable sind. */
   static final Set<String> SPECIAL_OPTIONS = Set.of("ram", "java", "modrinth", "pack", "loader",
       "loaderversion", "template", "map", "node", "packversion", "packlabel", "channel", "jar", "jarkind",
-      "jarsoftware", "publicport");
+      "jarsoftware", "publicport", "pregen", "border");
 
   /** Nur intern gesetzt (eigene Jars) – nicht per /mc create. */
   static final Set<String> INTERNAL_OPTIONS = Set.of("publicport");
@@ -497,6 +497,30 @@ final class ServerManager {
     } else if (r.options().containsKey("jar") || r.options().containsKey("jarkind")) {
       throw new UserException("jar= und jarkind= gibt es nur beim Typ custom.");
     }
+    String pregen = r.options().get("pregen");
+    if (pregen != null) {
+      int radius;
+      try {
+        radius = Integer.parseInt(pregen);
+      } catch (NumberFormatException e) {
+        radius = -1;
+      }
+      if (radius < 100 || radius > 30000) {
+        throw new UserException("pregen= ist der Radius in Blöcken (100–30000), z. B. pregen=2000.");
+      }
+      if (r.type() == ServerType.CUSTOM && "direct".equals(r.options().get("jarkind"))) {
+        throw new UserException("Vorgenerieren geht nicht bei Direktverbindung (Chunky braucht Paper, Fabric oder Forge).");
+      }
+    }
+    String border = r.options().get("border");
+    if (border != null) {
+      if (!border.equals("true") && !border.equals("false")) {
+        throw new UserException("border= muss true oder false sein.");
+      }
+      if (pregen == null) {
+        throw new UserException("border= gibt es nur zusammen mit pregen=<radius>.");
+      }
+    }
     for (String k : INTERNAL_OPTIONS) {
       if (r.options().containsKey(k)) {
         throw new UserException("Die Option " + k + "= wird automatisch gesetzt.");
@@ -596,6 +620,9 @@ final class ServerManager {
         }
       }
       writeProxyConfig(s, dir);
+      if (s.options.containsKey("pregen")) {
+        installChunky(s, dir, progress);
+      }
       if (s.type.isModded() && !hasProxyMod(dir) && !hasProxyMod(fs, s.name)) {
         String slug = Modpack.proxyModSlug(s.loader);
         progress.accept("Lade " + slug + " für " + s.loader + " " + s.version + " …");
@@ -632,6 +659,14 @@ final class ServerManager {
     }
     servers.put(s.name, s);
     register(s);
+    String pregenOpt = s.options.get("pregen");
+    if (pregenOpt != null && netState != null) {
+      netState.setPregen(s.name, new NetworkState.Pregen(Integer.parseInt(pregenOpt),
+          "true".equals(s.options.get("border")), false, 0, null));
+      progress.accept("Nach dem Start wird die Welt im Radius von " + pregenOpt + " Blöcken vorgeneriert"
+          + ("true".equals(s.options.get("border")) ? " (mit Weltgrenze)" : "")
+          + " – bis dahin ist der Server gesperrt.");
+    }
     log.info(r.owner() + " hat " + s.name + " erstellt (" + s.type.id() + " " + s.version + ", "
         + s.ram + ", " + image + (s.remote() ? ", Knoten " + s.node : "") + ")");
     emit("🆕 **" + s.name + "** wurde von " + Discord.md(r.owner()) + " erstellt ("
@@ -807,6 +842,10 @@ final class ServerManager {
         String v = e.getKey().equals("level") ? e.getValue().toUpperCase(Locale.ROOT) : e.getValue();
         env.add(envName + "=" + v);
       }
+    }
+    if (options.containsKey("pregen") && (s.type == ServerType.PAPER || s.type == ServerType.PURPUR
+        || s.type == ServerType.FABRIC || s.jarKind() == JarInstaller.Kind.FABRIC)) {
+      modrinth.add("chunky"); // Chunk-Vorgenerierung
     }
     String extra = options.get("modrinth");
     if (extra != null) {
@@ -989,6 +1028,9 @@ final class ServerManager {
       applyOps(s);
       applyDirectWhitelist(s);
       emit("🟢 **" + s.name + "** ist online", null);
+    }
+    if (pregenActive(s.name)) {
+      startPregen(s); // auch nach einem Neustart mitten im Vorgenerieren
     }
     return s.registered;
   }
@@ -1290,6 +1332,15 @@ final class ServerManager {
       e.getPlayer().sendRichMessage(Msg.error("<white>" + name + "</white> ist privat – frag den Besitzer nach einer Einladung."));
       return;
     }
+    if (s != null && pregenActive(name)) {
+      e.setResult(ServerPreConnectEvent.ServerResult.denied());
+      if (!s.running && !isPending(name)) {
+        connectWhenReady(e.getPlayer(), name, ensureRunning(name)); // weckt ihn, Vorgenerierung läuft weiter
+      } else {
+        waitForPregen(e.getPlayer(), s);
+      }
+      return;
+    }
     if (s != null && s.direct()) {
       // Velocity kann diese Jar nicht weiterleiten – Spieler verbinden sich selbst
       e.setResult(ServerPreConnectEvent.ServerResult.denied());
@@ -1331,6 +1382,10 @@ final class ServerManager {
         return;
       }
       ManagedServer ms = get(name);
+      if (ms != null && pregenActive(name)) {
+        waitForPregen(p, ms);
+        return;
+      }
       if (ms != null && ms.direct()) {
         sendDirectHint(p, ms, true);
         return;
@@ -1501,6 +1556,7 @@ final class ServerManager {
     keepAlwaysOnRunning();
     checkNightlyRestart();
     monitorTick();
+    pregenTick();
     powerTick();
     if (cfg.idleMinutes() <= 0) {
       return;
@@ -1514,7 +1570,8 @@ final class ServerManager {
       if (isPending(s.name) || busy.contains(s.name) || s.registered == null) {
         continue;
       }
-      if (!s.registered.getPlayersConnected().isEmpty() || (s.direct() && directPlayers(s) != 0)) {
+      if (pregenActive(s.name) || !s.registered.getPlayersConnected().isEmpty()
+          || (s.direct() && directPlayers(s) != 0)) {
         emptySince.remove(s.name);
         continue;
       }
@@ -1699,6 +1756,8 @@ final class ServerManager {
     Map<String, String> opts = new LinkedHashMap<>(src.options);
     opts.remove("map");      // Welt kommt aus der Kopie
     opts.remove("template"); // Dateien ebenso
+    opts.remove("pregen");   // Welt ist schon generiert
+    opts.remove("border");
     if (src.pack != null) {
       opts.put("pack", src.pack);
     }
@@ -1952,7 +2011,18 @@ final class ServerManager {
   }
 
   /** Mehrere RCON-Befehle über eine Verbindung (z. B. Spielerpositionen für die Live-Karte). */
+  /** Für Tests: RCON ersetzen. */
+  interface RconFn {
+    List<String> run(ManagedServer s, List<String> commands) throws IOException;
+  }
+
+  volatile RconFn rconHook;
+
   List<String> rcon(ManagedServer s, List<String> commands) throws IOException {
+    RconFn hook = rconHook;
+    if (hook != null) {
+      return hook.run(s, commands);
+    }
     String password = s.rconPassword != null ? s.rconPassword : readRconPasswordFile(s);
     if (password == null) {
       throw new IOException("Kein RCON-Passwort für " + s.name);
@@ -2128,6 +2198,224 @@ final class ServerManager {
   }
 
   /** Passendes Image für den aktuellen Stand des Servers (Java-Version). */
+  // ---------------------------------------------------------------- Vorgenerierung (Chunky)
+
+  static final Pattern CHUNKY_PROGRESS = Pattern.compile(
+      "Task (running|finished) for \\S+? Processed: (\\d+) chunks \\(([\\d.,]+)%\\)(?:, ETA: ([\\d:]+))?");
+  private final Map<String, Set<java.util.UUID>> pregenWaiters = new ConcurrentHashMap<>();
+  private final Map<String, Integer> pregenRetries = new ConcurrentHashMap<>();
+
+  NetworkState.Pregen pregenOf(String name) {
+    NetworkState st = netState;
+    return st == null ? null : st.pregen(name);
+  }
+
+  /** Läuft für den Server eine Vorgenerierung (dann ist er gesperrt)? */
+  boolean pregenActive(String name) {
+    return pregenOf(name) != null;
+  }
+
+  /** "42,0 %, noch ca. 0:05:10" bzw. null. */
+  String pregenText(String name) {
+    NetworkState.Pregen p = pregenOf(name);
+    if (p == null) {
+      return null;
+    }
+    if (!p.started()) {
+      return "startet gleich (Radius " + p.radius() + ")";
+    }
+    return String.format(Locale.GERMANY, "%.1f %%", p.percent())
+        + (p.eta() != null ? ", noch ca. " + p.eta() : "") + " (Radius " + p.radius() + ")";
+  }
+
+  /** Chunky für Server, bei denen es nicht über MODRINTH_PROJECTS kommt (Mod-Server, eigene Jars). */
+  private void installChunky(ManagedServer s, Path dir, Consumer<String> progress) throws IOException {
+    if (s.type == ServerType.PAPER || s.type == ServerType.PURPUR || s.type == ServerType.FABRIC
+        || s.jarKind() == JarInstaller.Kind.FABRIC) {
+      return; // kommt per MODRINTH_PROJECTS
+    }
+    if (s.direct()) {
+      throw new UserException("Vorgenerieren geht nicht bei " + s.options.getOrDefault("jarsoftware", "dieser Jar")
+          + " (Direktverbindung) – Chunky braucht Paper, Fabric oder Forge.");
+    }
+    if (Versions.parse(s.version) == null || "LATEST".equalsIgnoreCase(s.version)) {
+      throw new UserException("Zum Vorgenerieren bitte die Minecraft-Version angeben (z. B. 1.21.4).");
+    }
+    boolean plugins = s.paperLike();
+    Path target = dir.resolve(plugins ? "plugins" : "mods");
+    try (Stream<Path> l = Files.isDirectory(target) ? Files.list(target) : Stream.empty()) {
+      if (l.anyMatch(f -> f.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("chunky"))) {
+        return; // schon da (z. B. im Modpack)
+      }
+    }
+    List<String> loaders = plugins ? List.of("paper", "spigot", "bukkit")
+        : List.of(s.loader != null ? s.loader : "neoforge");
+    progress.accept("Lade Chunky (Vorgenerierung) für " + String.join("/", loaders) + " " + s.version + " …");
+    try {
+      String file = Modpack.downloadMod("chunky", loaders, s.version, target);
+      log.info(s.name + ": " + file + " installiert");
+    } catch (InterruptedException ie) {
+      Thread.currentThread().interrupt();
+      throw new UserException("Abgebrochen");
+    }
+  }
+
+  /** Spieler wartet in der Lobby, bis die Vorgenerierung fertig ist. */
+  void waitForPregen(Player p, ManagedServer s) {
+    pregenWaiters.computeIfAbsent(s.name, k -> ConcurrentHashMap.newKeySet()).add(p.getUniqueId());
+    p.sendRichMessage(Msg.info("<aqua>" + s.name + "</aqua> generiert gerade die Welt vor – "
+        + Msg.esc(String.valueOf(pregenText(s.name))) + ". Du wirst automatisch verbunden, sobald es fertig ist."));
+  }
+
+  /** Chunky starten (beim ersten Start mit Weltgrenze; nach Neustarts geht es weiter). */
+  private void startPregen(ManagedServer s) {
+    NetworkState.Pregen p = pregenOf(s.name);
+    if (p == null) {
+      return;
+    }
+    List<String> cmds = new ArrayList<>();
+    if (p.border() && !p.started()) {
+      cmds.add("worldborder center 0 0");
+      cmds.add("worldborder set " + (2 * p.radius()));
+    }
+    // Chunky überspringt schon generierte Chunks – "start" + "confirm" setzt eine alte Aufgabe fort
+    cmds.addAll(List.of("chunky center 0 0", "chunky radius " + p.radius(), "chunky start", "chunky confirm"));
+    for (int attempt = 1; attempt <= 5; attempt++) {
+      try {
+        rcon(s, cmds);
+        boolean first = !p.started();
+        netState.setPregen(s.name, new NetworkState.Pregen(p.radius(), p.border(), true, p.percent(), p.eta()));
+        log.info(s.name + ": Vorgenerierung gestartet (Radius " + p.radius() + ")");
+        if (first) {
+          emit("⛏️ **" + s.name + "**: Welt wird vorgeneriert (Radius " + p.radius() + " Blöcke)", null);
+        }
+        return;
+      } catch (IOException e) {
+        if (attempt == 5) {
+          log.warn(s.name + ": Vorgenerierung ließ sich nicht starten: " + e.getMessage());
+        } else {
+          sleep(2000);
+        }
+      }
+    }
+  }
+
+  /** Alle 30 s: Fortschritt holen (RCON, sonst Konsolen-Log), fertig → Server freigeben. */
+  void pregenTick() {
+    NetworkState st = netState;
+    if (st == null) {
+      return;
+    }
+    for (ManagedServer s : List.copyOf(servers.values())) {
+      NetworkState.Pregen p = st.pregen(s.name);
+      if (p == null || !s.running || isPending(s.name) || busy.contains(s.name) || s.registered == null) {
+        continue;
+      }
+      if (!p.started()) {
+        startPregen(s);
+        continue;
+      }
+      String out;
+      try {
+        List<String> o = rcon(s, List.of("chunky progress"));
+        out = o.isEmpty() ? "" : o.get(0).replaceAll("§.", "");
+      } catch (IOException e) {
+        continue;
+      }
+      java.util.regex.Matcher m = CHUNKY_PROGRESS.matcher(out);
+      boolean fromRcon = m.find();
+      String[] last = fromRcon ? new String[] {m.group(1), m.group(3), m.group(4)} : null;
+      if (!fromRcon) {
+        try { // Chunky antwortet manchmal nur in die Konsole
+          java.util.regex.Matcher lm = CHUNKY_PROGRESS.matcher(dockerOf(s).logs(s.container(), 400).replaceAll("§.", ""));
+          while (lm.find()) {
+            last = new String[] {lm.group(1), lm.group(3), lm.group(4)};
+          }
+        } catch (RuntimeException e) {
+          // ohne Log bleibt der alte Stand
+        }
+      }
+      String lower = out.toLowerCase(Locale.ROOT);
+      // "unknown command": Chunky fehlt – nach ein paar Versuchen gibt mcnet den Server frei
+      boolean noTask = lower.contains("no tasks") || lower.contains("keine aufgabe")
+          || (last == null && lower.contains("unknown"));
+      double pct = p.percent();
+      String eta = p.eta();
+      boolean finished = false;
+      if (last != null) {
+        try {
+          pct = Double.parseDouble(last[1].replace(',', '.'));
+        } catch (NumberFormatException ignored) {
+          // alter Wert
+        }
+        eta = last[2];
+        finished = last[0].equals("finished") || pct >= 100;
+      }
+      if (finished) {
+        finishPregen(s, true);
+        continue;
+      }
+      if (noTask) {
+        // läuft nicht (mehr), ist aber nicht fertig – neu anstoßen, höchstens ein paar Mal
+        int tries = pregenRetries.merge(s.name, 1, Integer::sum);
+        if (tries > 4) {
+          log.warn(s.name + ": Chunky läuft nicht – Vorgenerierung abgebrochen");
+          finishPregen(s, false);
+        } else {
+          startPregen(s);
+        }
+        continue;
+      }
+      if (fromRcon) {
+        pregenRetries.remove(s.name);
+      }
+      st.setPregen(s.name, new NetworkState.Pregen(p.radius(), p.border(), true, pct, eta));
+    }
+  }
+
+  /** Vorgenerierung beenden: Server freigeben und wartende Spieler verbinden. */
+  void finishPregen(ManagedServer s, boolean done) {
+    NetworkState.Pregen p = pregenOf(s.name);
+    if (p == null) {
+      return;
+    }
+    netState.setPregen(s.name, null);
+    pregenRetries.remove(s.name);
+    emptySince.put(s.name, System.currentTimeMillis());
+    emit(done ? "✅ **" + s.name + "**: Welt vorgeneriert (Radius " + p.radius() + ") – der Server ist offen"
+        : "⚠️ **" + s.name + "**: Vorgenerierung abgebrochen – der Server ist offen", null);
+    Set<java.util.UUID> waiting = pregenWaiters.remove(s.name);
+    if (waiting == null || proxy == null) {
+      return;
+    }
+    for (java.util.UUID id : waiting) {
+      proxy.getPlayer(id).ifPresent(pl -> {
+        if (pl.isActive() && s.registered != null) {
+          pl.sendRichMessage(Msg.ok("<aqua>" + s.name + "</aqua> ist fertig vorgeneriert – verbinde …"));
+          pl.createConnectionRequest(s.registered).fireAndForget();
+        }
+      });
+    }
+  }
+
+  /** /mc pregen &lt;name&gt; stop: Chunky abbrechen und den Server freigeben. */
+  CompletableFuture<Void> cancelPregen(String name) {
+    ManagedServer s = require(name);
+    if (!pregenActive(s.name)) {
+      throw new UserException("Auf '" + s.name + "' läuft keine Vorgenerierung.");
+    }
+    return CompletableFuture.runAsync(() -> {
+      if (s.running) {
+        try {
+          rcon(s, List.of("chunky cancel", "chunky confirm"));
+        } catch (IOException e) {
+          log.warn(s.name + ": chunky cancel fehlgeschlagen: " + e.getMessage());
+        }
+      }
+      finishPregen(s, false);
+    }, executor);
+  }
+
   /** Spieler auf einem Direkt-Server (per RCON "list"); -1 = unbekannt, dann nicht schlafen legen. */
   int directPlayers(ManagedServer s) {
     try {

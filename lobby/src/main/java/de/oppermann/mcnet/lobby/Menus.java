@@ -113,6 +113,8 @@ final class Menus {
             "<gray>Spieler: <white>" + s(srv, "players"),
             srv.containsKey("direct") ? "<yellow>Direkt: <white>" + Text.esc(s(srv, "direct")) : "",
             srv.containsKey("directOnly") ? "<gray>Nur per Direktverbindung (Mehrspieler-Menü)" : "",
+            srv.get("pregen") instanceof Map<?, ?> pg ? "<gold>Welt wird vorgeneriert: <white>"
+                + Text.esc(String.valueOf(pg.get("text"))) : "",
             Boolean.TRUE.equals(srv.get("playerServer")) ? "<light_purple>Spieler-Server von " + Text.esc(s(srv, "owner"))
                 + ("private".equals(s(srv, "access")) ? " · privat" : "") : "",
             maintLine(srv),

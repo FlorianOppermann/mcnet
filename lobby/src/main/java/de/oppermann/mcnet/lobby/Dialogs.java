@@ -122,6 +122,8 @@ final class Dialogs {
     if (types.contains("custom")) {
       inputs.add(select("channel", "Nur bei Paper: Builds", List.of("stabil", "experimental"), "stabil"));
       inputs.add(text("jar", "Nur bei custom: <gray>Link zur Server-Jar (https://…jar)", "", 300));
+      inputs.add(text("pregen", "Vorgenerieren: <gray>Radius in Blöcken (leer = aus, z. B. 2000)", "", 6));
+      inputs.add(select("border", "Weltgrenze auf den Radius", List.of("nein", "ja"), "nein"));
     }
     if (nodes.size() > 1) {
       inputs.add(2, select("node", "Wo? <gray>(local = Hetzner)", nodes, "local"));
@@ -145,6 +147,12 @@ final class Dialogs {
       }
       if (!val(v, "map").isEmpty()) {
         args.add("map=" + val(v, "map"));
+      }
+      if (!val(v, "pregen").isEmpty()) {
+        args.add("pregen=" + val(v, "pregen"));
+        if (val(v, "border").equals("ja")) {
+          args.add("border=true");
+        }
       }
       if (val(v, "type").equals("paper") && val(v, "channel").equals("experimental")) {
         args.add("channel=experimental");

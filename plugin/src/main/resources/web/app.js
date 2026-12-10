@@ -364,6 +364,7 @@ function serverCard(s) {
         s.playerServer ? h('span', { class: 'badge', title: 'Spieler-Server von ' + s.owner }, s.access === 'private' ? 'privat' : 'Spieler') : null,
         s.node && s.node !== 'local' ? h('span', { class: 'badge node' }, s.node) : null,
         s.alwaysOn ? h('span', { class: 'badge on' }, 'immer an') : null,
+        s.pregen ? h('span', { class: 'badge warn', title: 'Gesperrt, bis die Welt vorgeneriert ist' }, 'generiert') : null,
         s.directOnly ? h('span', { class: 'badge warn', title: 'Läuft ohne Proxy – Spieler verbinden sich direkt über ' + s.direct }, 'direkt') : null)),
     h('div', { class: 'meta' },
       typeText(s) + ' · ' + s.ram + ' · ' + statusOf(s)
@@ -371,7 +372,8 @@ function serverCard(s) {
       running && s.limitMb ? h('div', { class: 'small' }, 'RAM ' + fmtMb(s.memMb) + ' / ' + fmtMb(s.limitMb) + ' · CPU ' + s.cpu + ' %',
         s.tps != null ? h('span', { class: s.tps < 15 ? 'tps bad' : s.tps < 18 ? 'tps warn' : 'tps' }, ' · TPS ' + String(s.tps).replace('.', ',')) : null) : null,
       running && s.limitMb ? bar : null,
-      s.modded || s.directOnly ? h('div', { class: 'small mono' }, s.direct) : null),
+      s.modded || s.directOnly ? h('div', { class: 'small mono' }, s.direct) : null,
+      s.pregen ? h('div', { class: 'small' }, 'Vorgenerierung: ' + s.pregen.text, pregenBar(s.pregen)) : null),
     h('div', { class: 'actions' },
       running ? h('button', { class: 'btn small', onclick: () => cmd('stop', s.name) }, 'Stoppen')
         : h('button', { class: 'btn small primary', disabled: s.status !== 'sleeping', onclick: () => cmd('start', s.name) }, 'Starten'),
@@ -379,6 +381,14 @@ function serverCard(s) {
       h('a', { class: 'btn small', href: '#/server/' + s.name + '/console' }, 'Konsole'),
       h('a', { class: 'btn small', href: '#/server/' + s.name + '/files' }, 'Dateien'),
       h('a', { class: 'btn small', href: '#/server/' + s.name }, 'Mehr …')));
+}
+
+/** Fortschrittsbalken der Vorgenerierung (Breite per JS – die CSP verbietet style-Attribute). */
+function pregenBar(pg) {
+  const bar = h('div', { class: 'bar' }, h('div'));
+  bar.firstChild.style.width = Math.min(100, pg.percent || 0) + '%';
+  bar.style.marginBottom = '10px';
+  return bar;
 }
 
 /** "paper 1.21.4", "Modpack …", "Eigene Jar (Vanilla) 26.4" */
@@ -435,6 +445,10 @@ function tabOverview(name) {
             : name + ' auf Minecraft ' + s.update + ' aktualisieren? Die Welt wird umgestellt, ein Zurück gibt es nicht.';
           if (await confirmBox(msg, 'Aktualisieren')) { cmd('update', name, 'confirm'); openFeed(); }
         } }, 'Jetzt aktualisieren')) : null,
+      s.pregen ? h('div', { class: 'card highlight' }, h('h3', {}, 'Welt wird vorgeneriert'),
+        h('p', { class: 'muted' }, s.pregen.text + ' · Der Server ist gesperrt, bis alles fertig ist; wer beitreten will, wird danach automatisch verbunden.'),
+        pregenBar(s.pregen),
+        h('button', { class: 'btn small', onclick: async () => { if (await confirmBox('Vorgenerierung von ' + name + ' abbrechen? Der Rest der Welt entsteht dann beim Erkunden.', 'Abbrechen')) cmd('pregen', name, 'stop'); } }, 'Abbrechen')) : null,
       h('div', { class: 'card' }, h('h3', {}, 'Verbinden'),
         h('p', { class: 'muted' }, s.directOnly ? s.software + ' läuft ohne Proxy – im Mehrspieler-Menü diese Adresse hinzufügen (Port in der Hetzner-Firewall freigeben):'
           : s.modded ? 'Mod-Server: direkt verbinden mit' : 'In der Lobby über den Kompass oder direkt:'),
@@ -681,6 +695,7 @@ function pageCreate() {
   const versions = h('datalist', { id: 'versions' }, (m.versions || []).map(v => h('option', { value: v })));
   const err = h('div', { class: 'err' });
   const packBox = h('div', { class: 'form wide' });
+  const pregenHint = h('span');
   const form = h('form', { class: 'form', onsubmit: async e => {
     e.preventDefault(); err.textContent = '';
     const name = f.name.value.trim().toLowerCase();
@@ -695,6 +710,7 @@ function pageCreate() {
     const opt = (k, v) => { if (v && String(v).trim()) args.push(k + '=' + String(v).trim()); };
     opt('ram', f.ram.value); opt('mode', f.mode.value); opt('difficulty', f.difficulty.value);
     opt('level', f.level.value); opt('seed', f.seed.value); opt('map', f.map.value);
+    if (f.pregen.value.trim()) { opt('pregen', f.pregen.value); if (f.border.checked) opt('border', 'true'); }
     if (f.node.value && f.node.value !== 'local') opt('node', f.node.value);
     if (f.type.value === 'modpack') { opt('pack', f.pack.value); opt('loader', f.loader.value); }
     if (f.type.value === 'neoforge' || f.type.value === 'forge') opt('loaderversion', f.loaderversion.value);
@@ -723,6 +739,10 @@ function pageCreate() {
     field('difficulty', 'Schwierigkeit', sel([['', 'Standard'], 'peaceful', 'easy', 'normal', 'hard'])),
     field('level', 'Welt', sel([['', 'Standard'], 'normal', 'flat', 'amplified', 'large_biomes'])),
     field('seed', 'Seed', h('input', { placeholder: 'leer = zufällig' })),
+    field('pregen', 'Vorgenerieren: Radius in Blöcken', h('input', { type: 'number', min: 100, max: 30000, step: 100, placeholder: 'leer = aus, z. B. 2000',
+      oninput: () => { const r = +f.pregen.value; pregenHint.textContent = r >= 100 ? '≈ ' + Math.round((2 * r / 16) ** 2).toLocaleString('de-DE') + ' Chunks – Server ist gesperrt, bis alles generiert ist' : ''; } })),
+    h('div', {}, h('label', {}, ' '), h('label', { class: 'checkline' }, f.border = h('input', { type: 'checkbox' }), ' Weltgrenze auf den Radius setzen')),
+    h('div', { class: 'wide muted small' }, pregenHint),
     field('map', 'Map-Link (optional)', h('input', { placeholder: 'https://…/map.zip' }), true),
     field('modrinth', 'Modrinth-Projekte (optional)', h('input', { placeholder: 'z. B. lithium,worldedit' }), true),
     field('extra', 'Weitere Optionen (optional)', h('input', { placeholder: 'z. B. pvp=false view=12 java=21' }), true),

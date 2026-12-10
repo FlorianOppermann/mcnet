@@ -49,6 +49,8 @@ public class DashDemo {
     ManagedServer s6 = new ManagedServer("neu", ServerType.PAPER, "26.4", "3G", "PixHD", 1); s6.options.put("channel", "experimental");
     m.put("snapshot", s5); m.put("neu", s6);
     NetworkState st = NetworkState.load(root.resolve("state.json"), new SelfTest3.NullLogger());
+    mgr.setNetworkState(st);
+    st.setPregen("neu", new NetworkState.Pregen(2000, true, true, 42.3, "0:07:15"));
     st.setAlwaysOn("survival", true); st.whitelistAdd("Freund1"); st.setAddress("flo.duckdns.org:25566");
     McCommand mc = new McCommand(px, mgr, st, cfg);
     mgr.setTemplates(new Templates(root));

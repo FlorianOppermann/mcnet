@@ -237,6 +237,22 @@ Befehl, z. B. `/mc create craftoria neoforge 1.21.1 loaderversion=21.1.249 ram=4
 Configs bleiben erhalten; mcnet ergänzt nur die Proxy-Mod. Typen dafür: `neoforge`, `forge` (mit
 `loaderversion=`), `fabric`.
 
+### Welt vorgenerieren
+
+```
+/mc create survival paper 1.21.4 pregen=3000 border=true
+```
+
+`pregen=` ist der Radius in Blöcken um 0/0 (100–30000). mcnet installiert
+[Chunky](https://modrinth.com/plugin/chunky) (Paper/Purpur/Fabric über Modrinth, bei NeoForge/Forge,
+Modpacks und eigenen Paper-/Fabric-Jars direkt in `mods/` bzw. `plugins/`) und startet es nach dem
+ersten Start. Bis alles generiert ist, ist der Server **gesperrt**: wer beitreten will, wartet in der
+Lobby und wird danach automatisch verbunden. In der Zeit schläft der Server nicht ein; nach einem
+Neustart geht es weiter. `border=true` setzt zusätzlich die Weltgrenze auf den Radius
+(Durchmesser 2 × Radius). Stand: `/mc pregen <name>`, Dashboard und Kompass; abbrechen mit
+`/mc pregen <name> stop`. Faustregel: Radius 2000 ≈ 62 500 Chunks, auf dem ARM-Server je nach
+Welt grob 10–30 Minuten. Nur für Admins; bei Direktverbindung (Vanilla) nicht möglich.
+
 ### Eigene Server-Jars & Paper-Experimental
 
 Neue Minecraft-Version, bevor Paper sie als stabil freigibt? Paper mit Experimental-Builds:

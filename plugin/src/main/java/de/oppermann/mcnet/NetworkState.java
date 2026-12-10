@@ -48,7 +48,22 @@ final class NetworkState {
   private boolean setupDismissed;
   /** Zuletzt gesehene echte Minecraft-Version pro Server (für "LATEST"). */
   private final Map<String, String> mcVersions = new java.util.TreeMap<>();
+  /** Laufende Chunk-Vorgenerierungen (Server gesperrt, bis sie fertig sind). */
+  private final Map<String, Pregen> pregens = new java.util.TreeMap<>();
   private String restartTime;
+
+  /** Vorgenerierung: Radius in Blöcken, Weltgrenze setzen, schon gestartet, Fortschritt. */
+  record Pregen(int radius, boolean border, boolean started, double percent, String eta) {
+    Map<String, Object> json() {
+      Map<String, Object> m = new LinkedHashMap<>();
+      m.put("radius", radius);
+      m.put("border", border);
+      m.put("started", started);
+      m.put("percent", percent);
+      m.put("eta", eta);
+      return m;
+    }
+  }
   /** Discord-User-ID → Minecraft-Name (per /mc link verknüpft). */
   private final Map<String, String> discordLinks = new LinkedHashMap<>();
   /** Server, die nicht am Netzwerk-Chat teilnehmen. */
@@ -141,6 +156,14 @@ final class NetworkState {
       s.setupDismissed = Boolean.TRUE.equals(setup.get("dismissed"));
       for (Map.Entry<String, Object> e : Json.obj(root.get("mcVersions")).entrySet()) {
         s.mcVersions.put(e.getKey(), String.valueOf(e.getValue()));
+      }
+      for (Map.Entry<String, Object> e : Json.obj(root.get("pregen")).entrySet()) {
+        Map<String, Object> p = Json.obj(e.getValue());
+        Object r = p.get("radius");
+        Object pc = p.get("percent");
+        s.pregens.put(e.getKey(), new Pregen(r instanceof Number n ? n.intValue() : 1000,
+            Boolean.TRUE.equals(p.get("border")), Boolean.TRUE.equals(p.get("started")),
+            pc instanceof Number n ? n.doubleValue() : 0, Json.str(p, "eta")));
       }
       for (Object o : Json.arr(root.get("mapHidden"))) {
         s.mapHidden.add(String.valueOf(o));
@@ -243,6 +266,9 @@ final class NetworkState {
     root.put("liveMaps", new ArrayList<>(liveMaps));
     root.put("mapHidden", new ArrayList<>(mapHidden));
     root.put("mcVersions", new LinkedHashMap<>(mcVersions));
+    Map<String, Object> pg = new LinkedHashMap<>();
+    pregens.forEach((k, v) -> pg.put(k, v.json()));
+    root.put("pregen", pg);
     Map<String, Object> setup = new LinkedHashMap<>();
     setup.put("done", new ArrayList<>(setupDone));
     setup.put("dismissed", setupDismissed);
@@ -512,6 +538,7 @@ final class NetworkState {
     changed |= alwaysOn.remove(server);
     changed |= liveMaps.remove(server);
     changed |= mcVersions.remove(server) != null;
+    changed |= pregens.remove(server) != null;
     changed |= serverMaint.remove(server) != null;
     if (changed) {
       save();
@@ -677,6 +704,26 @@ final class NetworkState {
   synchronized void setMcVersion(String server, String version) {
     if (version != null && !version.equals(mcVersions.get(server))) {
       mcVersions.put(server, version);
+      save();
+    }
+  }
+
+  // ---------------------------------------------------------------- Vorgenerierung
+
+  synchronized Pregen pregen(String server) {
+    return pregens.get(server);
+  }
+
+  synchronized void setPregen(String server, Pregen p) {
+    if (p == null) {
+      if (pregens.remove(server) != null) {
+        save();
+      }
+      return;
+    }
+    Pregen old = pregens.put(server, p);
+    // Fortschritt nur grob speichern, damit nicht alle 30 s geschrieben wird
+    if (old == null || old.started() != p.started() || Math.abs(old.percent() - p.percent()) >= 5) {
       save();
     }
   }

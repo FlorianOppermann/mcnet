@@ -26,9 +26,9 @@ final class McCommand implements SimpleCommand {
   private static final List<String> ADMIN_SUBS = List.of("create", "wizard", "start", "stop",
       "delete", "logs", "whitelist", "admins", "settings", "set", "motd", "op", "chat", "discord",
       "template", "clone", "reset", "map", "plugins", "restart", "always", "web", "nodes", "access", "creators",
-      "move", "update", "maintenance", "team", "log", "livemap", "setup");
+      "move", "update", "maintenance", "team", "log", "livemap", "setup", "pregen");
   private static final Set<String> NAME_SUBS = Set.of("join", "start", "stop", "delete", "logs", "info",
-      "clone", "reset", "map", "plugins", "restart", "always", "access", "move", "update", "maintenance");
+      "clone", "reset", "map", "plugins", "restart", "always", "access", "move", "update", "maintenance", "pregen");
   static final List<String> VERSION_HINTS =
       List.of("latest", "26.3", "26.1", "1.21.4", "1.21.1", "1.20.1", "1.19.2", "1.16.5");
   /** Java-Namen und Bedrock-Namen mit Floodgate-Präfix ("."). */
@@ -224,6 +224,11 @@ final class McCommand implements SimpleCommand {
         case "always" -> {
           if (requireAdmin(src)) {
             always(src, a);
+          }
+        }
+        case "pregen", "vorgenerieren" -> {
+          if (requireAdmin(src)) {
+            pregen(src, a);
           }
         }
         case "link" -> link(src);
@@ -510,6 +515,9 @@ final class McCommand implements SimpleCommand {
       case "delete", "rm", "remove", "reset" -> {
         return has(a, 2, "confirm") ? new String[] {sub.equals("reset") ? "reset" : "delete", a1, null} : null;
       }
+      case "pregen", "vorgenerieren" -> {
+        return has(a, 2, "stop") ? new String[] {"pregen stop", a1, null} : null;
+      }
       case "update", "updates" -> {
         return has(a, 2, "confirm") ? new String[] {"update", a1, null} : null;
       }
@@ -711,6 +719,7 @@ final class McCommand implements SimpleCommand {
       l.add(cmd("/mc access <server> …", "Zugang zu Spieler-Servern"));
       l.add(cmd("/mc restart <server> [sek]", "Neustart mit Countdown"));
       l.add(cmd("/mc always <server> on|off", "Server immer an lassen"));
+      l.add(cmd("/mc pregen <server> [stop]", "Stand der Chunk-Vorgenerierung / abbrechen"));
     }
     send(src, l);
   }
@@ -743,6 +752,8 @@ final class McCommand implements SimpleCommand {
     l.add(" <aqua>loader=neoforge|forge|fabric</aqua> <gray>– Loader und Version stehen auf der Modpack-Seite</gray>");
     l.add(" <aqua>java=17</aqua> <gray>Java-Version erzwingen (sonst automatisch)</gray>");
     l.add(" <aqua>map=https://…zip</aqua> <gray>Welt aus einer Map-Zip</gray>");
+    l.add(" <aqua>pregen=2000</aqua> <gray>Welt im Radius (Blöcke) mit Chunky vorgenerieren – Server ist bis dahin gesperrt</gray>");
+    l.add(" <aqua>border=true</aqua> <gray>dazu die Weltgrenze auf den Radius setzen</gray>");
     l.add(" <aqua>channel=experimental</aqua> <gray>Paper: Experimental-Builds (neue MC-Versionen vor dem Release)</gray>");
     l.add("<gold>Eigene Jar</gold> <gray>/mc create \\<name> custom [version] jar=https://…/server.jar</gray>");
     l.add(" <gray>oder im Dashboard hochladen. Paper/Purpur/Fabric laufen übers Netzwerk, Vanilla/Spigot/Forge "
@@ -805,6 +816,8 @@ final class McCommand implements SimpleCommand {
             + Msg.esc(s.options.getOrDefault("jarsoftware", "?")) + "</white> <gray>("
             + (s.direct() ? "nur Direktverbindung" : "über das Netzwerk") + ")</gray>" : null,
         "experimental".equals(s.options.get("channel")) ? " <gray>Kanal:</gray> <yellow>experimental</yellow>" : null,
+        mgr.pregenText(s.name) != null ? " <gray>Vorgenerierung:</gray> <yellow>" + Msg.esc(mgr.pregenText(s.name))
+            + "</yellow> <gray>(gesperrt bis fertig)</gray>" : null,
         " <gray>" + (s.direct() ? "Adresse (Mehrspieler-Menü)" : "Direkt verbinden") + ":</gray> <white>"
             + Msg.esc(mgr.connectAddress(s)) + "</white>",
         " <gray>Spieler:</gray> <white>" + players + "</white>",
@@ -924,7 +937,7 @@ final class McCommand implements SimpleCommand {
     if (!(src instanceof Player p) || !state.isCreator(p.getUsername())) {
       throw new UserException("Eigene Server darfst du erst erstellen, wenn ein Admin dich freischaltet.");
     }
-    for (String k : List.of("node", "java", "loaderversion")) {
+    for (String k : List.of("node", "java", "loaderversion", "pregen", "border")) {
       if (opts.containsKey(k)) {
         throw new UserException("Die Option " + k + "= dürfen nur Admins setzen.");
       }
@@ -1303,6 +1316,26 @@ final class McCommand implements SimpleCommand {
     src.sendRichMessage(Msg.info("Neustart von " + name + " in " + delay + " s angekündigt."));
     mgr.restart(name, delay, "von " + who(src)).whenComplete((v, err) -> src.sendRichMessage(err == null
         ? Msg.ok(name + " ist neu gestartet.") : Msg.error(Msg.describe(err))));
+  }
+
+  /** /mc pregen &lt;server&gt; [stop] – Stand der Vorgenerierung bzw. abbrechen. */
+  private void pregen(CommandSource src, String[] a) {
+    String name = arg(a, 1, "/mc pregen <server> [stop]");
+    if (mgr.get(name) == null) {
+      throw new UserException("Server gibt es nicht.");
+    }
+    if (a.length > 2 && a[2].equalsIgnoreCase("stop")) {
+      mgr.cancelPregen(name).whenComplete((v, err) -> src.sendRichMessage(err == null
+          ? Msg.ok("Vorgenerierung von " + name + " abgebrochen – der Server ist offen.")
+          : Msg.error(Msg.describe(err))));
+      return;
+    }
+    String t = mgr.pregenText(name);
+    src.sendRichMessage(t == null
+        ? Msg.info("Auf " + name + " läuft keine Vorgenerierung. Beim Erstellen: <white>pregen=2000</white> "
+            + "<gray>(Radius in Blöcken)</gray>, optional <white>border=true</white>.")
+        : Msg.info("<aqua>" + name + "</aqua> wird vorgeneriert: <white>" + Msg.esc(t) + "</white> "
+            + "<click:run_command:'/mc pregen " + name + " stop'><red>[abbrechen]</red></click>"));
   }
 
   private void always(CommandSource src, String[] a) {
@@ -1880,6 +1913,9 @@ final class McCommand implements SimpleCommand {
         List<String> o = new ArrayList<>(List.of("on", "off", "status"));
         o.addAll(mgr.all().stream().map(s -> s.name).toList());
         return filter(o, last);
+      }
+      if (sub.equals("pregen") && a.length == 3) {
+        return filter(List.of("stop"), last);
       }
       if (sub.equals("maintenance") && a.length == 3 && !has(a, 1, "on", "off")) {
         return filter(List.of("on", "off"), last);
