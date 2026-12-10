@@ -244,9 +244,9 @@ Configs bleiben erhalten; mcnet ergänzt nur die Proxy-Mod. Typen dafür: `neofo
 ```
 
 `pregen=` ist der Radius in Blöcken um 0/0 (100–30000). mcnet installiert
-[Chunky](https://modrinth.com/plugin/chunky) (Paper/Purpur/Fabric über Modrinth, bei NeoForge/Forge,
-Modpacks und eigenen Paper-/Fabric-Jars direkt in `mods/` bzw. `plugins/`) und startet es nach dem
-ersten Start. Bis alles generiert ist, ist der Server **gesperrt**: wer beitreten will, wartet in der
+[Chunky](https://modrinth.com/plugin/chunky) und startet es nach dem ersten Start. Gibt es das
+Plugin für eine ganz neue Version (z. B. Paper-Experimental) noch nicht, nimmt mcnet die neueste
+Plugin-Version; bei Mod-Servern ohne passendes Chunky wird der Server ohne Vorgenerierung erstellt. Bis alles generiert ist, ist der Server **gesperrt**: wer beitreten will, wartet in der
 Lobby und wird danach automatisch verbunden. In der Zeit schläft der Server nicht ein; nach einem
 Neustart geht es weiter. `border=true` setzt zusätzlich die Weltgrenze auf den Radius
 (Durchmesser 2 × Radius). Stand: `/mc pregen <name>`, Dashboard und Kompass; abbrechen mit

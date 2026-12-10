@@ -146,7 +146,9 @@ final class Modpack {
   static String downloadMod(String slug, List<String> loaders, String gameVersion, Path modsDir)
       throws IOException, InterruptedException {
     String loader = String.join("/", loaders);
-    String q = "?loaders=" + enc(Json.write(loaders)) + "&game_versions=" + enc("[\"" + gameVersion + "\"]");
+    // gameVersion null: neueste Version für den Loader, egal für welche Minecraft-Version (Plugins)
+    String q = "?loaders=" + enc(Json.write(loaders))
+        + (gameVersion == null ? "" : "&game_versions=" + enc("[\"" + gameVersion + "\"]"));
     HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.modrinth.com/v2/project/"
         + enc(slug) + "/version" + q)).header("User-Agent", UA).timeout(Duration.ofSeconds(20)).build();
     HttpResponse<String> res = HTTP.send(req, HttpResponse.BodyHandlers.ofString());

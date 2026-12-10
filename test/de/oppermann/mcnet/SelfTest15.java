@@ -60,13 +60,33 @@ public class SelfTest15 {
     // ------------------------------------------------------------ Chunky per Modrinth
     ManagedServer ps = new ManagedServer("p", ServerType.PAPER, "1.21.4", "2G", "F", 1);
     ps.options.put("pregen", "1000");
-    check(Json.write(mgr.buildSpec(ps, "img", ps.options)).contains("MODRINTH_PROJECTS=chunky"), "Paper: Chunky über MODRINTH_PROJECTS");
+    check(!Json.write(mgr.buildSpec(ps, "img", ps.options)).contains("chunky"), "Paper: Chunky nicht über MODRINTH_PROJECTS (lädt mcnet selbst)");
     ManagedServer fs = new ManagedServer("f", ServerType.FABRIC, "1.21.4", "2G", "F", 1);
     fs.options.put("pregen", "1000");
     String fjs = Json.write(mgr.buildSpec(fs, "img", fs.options));
-    check(fjs.contains("chunky") && fjs.contains("fabricproxy-lite"), "Fabric: Chunky + Proxy-Mod");
+    check(fjs.contains("chunky?") && fjs.contains("fabricproxy-lite"), "Fabric: Chunky optional (chunky?) + Proxy-Mod");
     ManagedServer ns = new ManagedServer("n", ServerType.PAPER, "1.21.4", "2G", "F", 1);
     check(!Json.write(mgr.buildSpec(ns, "img", ns.options)).contains("chunky"), "ohne pregen kein Chunky");
+
+    // ------------------------------------------------------------ Chunky laden (Modrinth-Attrappe)
+    List<String> downloads = new CopyOnWriteArrayList<>();
+    mgr.modDownload = (slug, loaders, ver, dir) -> {
+      downloads.add(slug + "|" + String.join("/", loaders) + "|" + ver);
+      if (ver != null && ver.startsWith("26.4")) {
+        throw new UserException(slug + " gibt es nicht für " + String.join("/", loaders) + " " + ver);
+      }
+      Files.createDirectories(dir);
+      Files.writeString(dir.resolve("Chunky-Bukkit-1.4.40.jar"), "x");
+      return "Chunky-Bukkit-1.4.40.jar";
+    };
+    // NeoForge 26.4: Chunky fehlt → Server ohne Vorgenerierung, kein Fehler
+    Files.createDirectories(localServers.resolve("neo/mods"));
+    Files.writeString(localServers.resolve("neo/mods/proxy-compatible-forge-1.0.jar"), "x"); // kein Download im Test
+    mgr.create(new ServerManager.CreateRequest("neo", ServerType.NEOFORGE, "26.4", "2G", "Florian",
+        Map.of("pregen", "1000")), m -> { }).get(60, TimeUnit.SECONDS);
+    check(mgr.get("neo") != null && !mgr.pregenActive("neo") && !mgr.get("neo").options.containsKey("pregen"),
+        "Mod-Server ohne passendes Chunky: wird ohne Vorgenerierung erstellt");
+    downloads.clear();
 
     // ------------------------------------------------------------ Ablauf
     List<List<String>> sent = new CopyOnWriteArrayList<>();
@@ -75,8 +95,12 @@ public class SelfTest15 {
       sent.add(cmds);
       return cmds.stream().map(c -> c.equals("chunky progress") ? progress.get() : "").toList();
     };
-    mgr.create(new ServerManager.CreateRequest("welt", ServerType.PAPER, "1.21.4", "2G", "Florian",
-        Map.of("pregen", "1000", "border", "true")), m -> { }).get(60, TimeUnit.SECONDS);
+    mgr.create(new ServerManager.CreateRequest("welt", ServerType.PAPER, "26.4", "2G", "Florian",
+        Map.of("pregen", "1000", "border", "true", "channel", "experimental")), m -> { }).get(60, TimeUnit.SECONDS);
+    check(downloads.equals(List.of("chunky|paper/spigot/bukkit|26.4", "chunky|paper/spigot/bukkit|null"))
+        && Files.exists(localServers.resolve("welt/plugins/Chunky-Bukkit-1.4.40.jar")),
+        "Paper 26.4: Chunky noch nicht freigegeben → neueste Plugin-Version: " + downloads);
+    check(!Json.write(docker.containers.get("mcnet-welt")).contains("MODRINTH_PROJECTS"), "kein MODRINTH_PROJECTS → Start scheitert nicht");
     NetworkState.Pregen job = st.pregen("welt");
     check(job != null && job.started() && job.radius() == 1000 && job.border(), "Auftrag gestartet: " + job);
     List<String> first = sent.isEmpty() ? List.of() : sent.get(0);

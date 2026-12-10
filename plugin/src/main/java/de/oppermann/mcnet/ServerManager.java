@@ -843,9 +843,9 @@ final class ServerManager {
         env.add(envName + "=" + v);
       }
     }
-    if (options.containsKey("pregen") && (s.type == ServerType.PAPER || s.type == ServerType.PURPUR
-        || s.type == ServerType.FABRIC || s.jarKind() == JarInstaller.Kind.FABRIC)) {
-      modrinth.add("chunky"); // Chunk-Vorgenerierung
+    if (options.containsKey("pregen") && (s.type == ServerType.FABRIC || s.jarKind() == JarInstaller.Kind.FABRIC)) {
+      // "?" = optional: gibt es Chunky für die Version (noch) nicht, startet der Server trotzdem
+      modrinth.add("chunky?");
     }
     String extra = options.get("modrinth");
     if (extra != null) {
@@ -2228,20 +2228,27 @@ final class ServerManager {
         + (p.eta() != null ? ", noch ca. " + p.eta() : "") + " (Radius " + p.radius() + ")";
   }
 
+  /** Für Tests ersetzbar: Mod/Plugin von Modrinth laden (gameVersion null = neueste). */
+  interface ModDownload {
+    String get(String slug, List<String> loaders, String gameVersion, Path dir) throws IOException, InterruptedException;
+  }
+
+  volatile ModDownload modDownload = Modpack::downloadMod;
+
   /** Chunky für Server, bei denen es nicht über MODRINTH_PROJECTS kommt (Mod-Server, eigene Jars). */
   private void installChunky(ManagedServer s, Path dir, Consumer<String> progress) throws IOException {
-    if (s.type == ServerType.PAPER || s.type == ServerType.PURPUR || s.type == ServerType.FABRIC
-        || s.jarKind() == JarInstaller.Kind.FABRIC) {
-      return; // kommt per MODRINTH_PROJECTS
+    if (s.type == ServerType.FABRIC || s.jarKind() == JarInstaller.Kind.FABRIC) {
+      return; // kommt per MODRINTH_PROJECTS (optional)
     }
     if (s.direct()) {
       throw new UserException("Vorgenerieren geht nicht bei " + s.options.getOrDefault("jarsoftware", "dieser Jar")
           + " (Direktverbindung) – Chunky braucht Paper, Fabric oder Forge.");
     }
-    if (Versions.parse(s.version) == null || "LATEST".equalsIgnoreCase(s.version)) {
+    boolean plugins = s.paperLike();
+    boolean concrete = Versions.parse(s.version) != null && !"LATEST".equalsIgnoreCase(s.version);
+    if (!concrete && !plugins) {
       throw new UserException("Zum Vorgenerieren bitte die Minecraft-Version angeben (z. B. 1.21.4).");
     }
-    boolean plugins = s.paperLike();
     Path target = dir.resolve(plugins ? "plugins" : "mods");
     try (Stream<Path> l = Files.isDirectory(target) ? Files.list(target) : Stream.empty()) {
       if (l.anyMatch(f -> f.getFileName().toString().toLowerCase(Locale.ROOT).startsWith("chunky"))) {
@@ -2252,7 +2259,21 @@ final class ServerManager {
         : List.of(s.loader != null ? s.loader : "neoforge");
     progress.accept("Lade Chunky (Vorgenerierung) für " + String.join("/", loaders) + " " + s.version + " …");
     try {
-      String file = Modpack.downloadMod("chunky", loaders, s.version, target);
+      String file;
+      try {
+        file = modDownload.get("chunky", loaders, concrete ? s.version : null, target);
+      } catch (UserException noRelease) {
+        if (!plugins) {
+          // Mods müssen zur Version passen – ohne Chunky wird eben nicht vorgeneriert
+          progress.accept("Chunky gibt es für " + s.version + " noch nicht – der Server wird ohne Vorgenerierung erstellt.");
+          s.options.remove("pregen");
+          s.options.remove("border");
+          return;
+        }
+        // Plugins laufen meist auch auf neueren Versionen (z. B. Paper-Experimental-Builds)
+        progress.accept("Chunky ist für " + s.version + " noch nicht freigegeben – nehme die neueste Plugin-Version.");
+        file = modDownload.get("chunky", loaders, null, target);
+      }
       log.info(s.name + ": " + file + " installiert");
     } catch (InterruptedException ie) {
       Thread.currentThread().interrupt();
