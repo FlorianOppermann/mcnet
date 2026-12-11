@@ -27,7 +27,7 @@ import com.velocitypowered.api.proxy.server.ServerPing;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 
-@Plugin(id = "mcnet", name = "mcnet", version = "0.16.4",
+@Plugin(id = "mcnet", name = "mcnet", version = "0.16.5",
     description = "Minecraft-Server on the go: dynamische Server per Docker",
     authors = {"Florian Oppermann"})
 public final class McNetPlugin {
@@ -264,6 +264,9 @@ public final class McNetPlugin {
       return;
     }
     String reason = mgr.checkDirectLogin(e.getPlayer());
+    if (reason == null) {
+      reason = mgr.checkNewerClient(e.getPlayer());
+    }
     if (reason != null) {
       e.setResult(ResultedEvent.ComponentResult.denied(Component.text(reason)));
     }
@@ -273,6 +276,9 @@ public final class McNetPlugin {
   public void onChooseServer(PlayerChooseInitialServerEvent e) {
     ServerManager mgr = manager;
     ManagedServer target = mgr == null ? null : mgr.routeTarget(e.getPlayer());
+    if (target == null && mgr != null) {
+      target = mgr.takeNewerRoute(e.getPlayer()); // Client neuer als die Lobby
+    }
     if (target != null && target.running && target.registered != null
         && mgr.joinDenial(e.getPlayer(), target.name) == null) {
       e.setInitialServer(target.registered);

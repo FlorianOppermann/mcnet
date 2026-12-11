@@ -272,6 +272,10 @@ sudo mcnet velocity experimental   # neuester Velocity-Build, auch vor der stabi
 sudo mcnet velocity stable         # später zurück zur stabilen Version
 ```
 
+Solange die Lobby (und ViaVersion) die neue Version noch nicht kann, schickt mcnet solche Clients
+automatisch direkt auf einen Server mit genau ihrer Version (läuft er nicht, wird er gestartet und
+man verbindet sich eine Minute später erneut). Gezielt geht es auch über `<server>.<adresse>`.
+
 Jede andere Server-Jar geht mit dem Typ `custom` – im Dashboard unter *Neuer Server → Eigene
 Server-Jar* hochladen (bis 512 MB) oder per Link:
 

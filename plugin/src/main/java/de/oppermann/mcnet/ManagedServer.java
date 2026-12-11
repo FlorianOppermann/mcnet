@@ -61,6 +61,9 @@ final class ManagedServer {
     }
   }
 
+  /** Protokollnummer aus dem letzten Ping (0 = unbekannt). */
+  volatile int protocol;
+
   /** Spieler auf einem Direkt-Server (zählt Velocity nicht mit) – von der Leistungsmessung per RCON. */
   volatile int directPlayers;
 

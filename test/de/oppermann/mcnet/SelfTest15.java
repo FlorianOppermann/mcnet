@@ -165,6 +165,22 @@ public class SelfTest15 {
     String[] au = McCommand.auditEntry("pregen", new String[] {"pregen", "welt", "stop"});
     check(au != null && au[0].equals("pregen stop"), "Audit: pregen stop");
 
+    // ------------------------------------------------------------ Client neuer als die Lobby
+    check(mgr.newerClientTarget(778, "26.4") == null, "Lobby-Version unbekannt → keine Umleitung");
+    mgr.lobbyProtocol = 777;
+    mgr.lobbyVersion = "26.3";
+    ManagedServer w2 = mgr.get("welt2");
+    w2.protocol = 778;
+    check(mgr.newerClientTarget(778, "26.4") == w2, "26.4-Client → Server mit Protokoll 778");
+    check(mgr.newerClientTarget(777, "26.3") == null, "gleiche Version wie die Lobby → Lobby");
+    check(mgr.newerClientTarget(779, "26.5") == null, "keine passende Version → keine Umleitung");
+    w2.protocol = 0;
+    w2.mcVersion = "26.4";
+    check(mgr.newerClientTarget(778, "26.4") == w2, "ohne Protokoll: über die Versionsnummer");
+    st.setPregen("welt2", new NetworkState.Pregen(500, false, true, 1, null));
+    check(mgr.newerClientTarget(778, "26.4") == null, "gesperrter Server (Vorgenerierung) wird übersprungen");
+    st.setPregen("welt2", null);
+
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES");
     System.exit(fails);
   }

@@ -1172,6 +1172,9 @@ final class ServerManager {
   /** Merkt sich die echte Minecraft-Version aus einem Ping (für "LATEST"). */
   void noteVersion(ManagedServer s, ServerPing ping) {
     try {
+      if (ping != null && ping.getVersion() != null && ping.getVersion().getProtocol() > 0) {
+        s.protocol = ping.getVersion().getProtocol();
+      }
       String v = ping == null || ping.getVersion() == null ? null : parseMcVersion(ping.getVersion().getName());
       if (v != null && !v.equals(s.mcVersion)) {
         s.mcVersion = v;
@@ -1543,9 +1546,108 @@ final class ServerManager {
         + " nochmal.";
   }
 
+  // ---------------------------------------------------------------- Client neuer als die Lobby
+
+  /** Protokoll/Version der Lobby (alle 30 s per Ping), 0/null = unbekannt. */
+  volatile int lobbyProtocol;
+  volatile String lobbyVersion;
+  private final Map<java.util.UUID, String> newerRoute = new ConcurrentHashMap<>();
+
+  void refreshLobbyVersion() {
+    try {
+      Optional<RegisteredServer> lobby = proxy == null ? Optional.empty() : proxy.getServer(cfg.lobbyServer());
+      if (lobby.isEmpty()) {
+        return;
+      }
+      ServerPing p = lobby.get().ping().get(5, TimeUnit.SECONDS);
+      if (p != null && p.getVersion() != null && p.getVersion().getProtocol() > 0) {
+        lobbyProtocol = p.getVersion().getProtocol();
+        lobbyVersion = parseMcVersion(p.getVersion().getName());
+      }
+    } catch (Exception e) {
+      // Lobby gerade nicht erreichbar – alter Stand bleibt
+    }
+  }
+
+  /**
+   * Client ist neuer als die Lobby (z. B. 26.4-Client, Lobby noch 26.3, ViaVersion kann 26.4 noch nicht):
+   * passender Server mit genau dieser Version – laufende zuerst, dann die mit den meisten Spielern.
+   */
+  ManagedServer newerClientTarget(int clientProtocol, String clientVersion) {
+    int lp = lobbyProtocol;
+    if (lp <= 0 || clientProtocol <= lp) {
+      return null;
+    }
+    ManagedServer best = null;
+    for (ManagedServer s : servers.values()) {
+      if (s.direct() || pregenActive(s.name)) {
+        continue;
+      }
+      boolean match = (s.protocol > 0 && s.protocol == clientProtocol)
+          || (s.protocol <= 0 && clientVersion != null && clientVersion.equals(s.mcVersion));
+      if (!match) {
+        continue;
+      }
+      if (best == null || (s.running && !best.running)
+          || (s.running == best.running && playerCount(s) > playerCount(best))) {
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  private static int playerCount(ManagedServer s) {
+    return s.registered == null ? 0 : s.registered.getPlayersConnected().size();
+  }
+
+  /**
+   * Beim Login: Client neuer als die Lobby → direkt auf einen passenden Server (läuft er nicht,
+   * wird er gestartet und der Login mit Hinweis beendet). Liefert den Ablehnungsgrund oder null.
+   */
+  String checkNewerClient(Player p) {
+    if (routeTarget(p) != null || p.getProtocolVersion() == null) {
+      return null;
+    }
+    String cv = p.getProtocolVersion().getMostRecentSupportedVersion();
+    ManagedServer s = newerClientTarget(p.getProtocolVersion().getProtocol(), cv);
+    if (s == null || joinDenial(p, s.name) != null) {
+      return null; // nichts Passendes – vielleicht klappt es über ViaVersion
+    }
+    if (s.running && !isPending(s.name)) {
+      newerRoute.put(p.getUniqueId(), s.name);
+      return null;
+    }
+    if (busy.contains(s.name)) {
+      return s.name + " wird gerade gestoppt. Bitte gleich nochmal versuchen.";
+    }
+    ensureRunning(s.name).exceptionally(t -> {
+      log.warn("Start von " + s.name + " (Client " + cv + ") fehlgeschlagen: " + Msg.unwrap(t).getMessage());
+      return null;
+    });
+    return "Die Lobby läuft noch auf " + (lobbyVersion != null ? lobbyVersion : "einer älteren Version")
+        + " – dein Minecraft " + cv + " passt dort nicht. " + s.name + " (" + s.versionLabel()
+        + ") wird gestartet – verbinde dich in " + (s.type.isModded() ? "ein paar Minuten" : "etwa einer Minute")
+        + " nochmal, dann landest du direkt dort.";
+  }
+
+  /** Beim Login gemerkter Server für einen zu neuen Client (einmalig). */
+  ManagedServer takeNewerRoute(Player p) {
+    String name = newerRoute.remove(p.getUniqueId());
+    ManagedServer s = name == null ? null : servers.get(name);
+    if (s == null) {
+      return null;
+    }
+    String lv = lobbyVersion;
+    CompletableFuture.delayedExecutor(3, TimeUnit.SECONDS).execute(() -> p.sendRichMessage(Msg.info(
+        "Die Lobby läuft noch auf " + Msg.esc(lv != null ? lv : "einer älteren Version")
+        + " – deshalb bist du direkt auf <aqua>" + s.name + "</aqua>. Andere Server mit deiner Version: <white>/mc list</white>.")));
+    return s;
+  }
+
   /** Alle 30 s: Zustand abgleichen und leere Server schlafen legen. */
   void idleTick() {
     reloadNodesIfChanged();
+    refreshLobbyVersion();
     try {
       sync();
     } catch (RuntimeException e) {
