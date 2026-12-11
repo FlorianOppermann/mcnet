@@ -205,6 +205,9 @@ for r in ViaVersion ViaBackwards; do
           | grep -o 'https://[^"]*\.jar' | head -1 || true)
     if [[ -n "$url" ]] && curl -fsSL -o "velocity/plugins/$r.jar.tmp" "$url"; then
       rm -f velocity/plugins/${r}-*.jar
+      # Velocity kopiert plugins/ nach server/plugins, löscht dort aber nichts – alte Kopien
+      # (z. B. ViaVersion-5.12.3.jar) würden sonst statt der neuen Version geladen
+      rm -f velocity/server/plugins/${r}*.jar
       mv "velocity/plugins/$r.jar.tmp" "velocity/plugins/$r.jar"
       info "$r $(t aktualisiert updated)"
     else

@@ -150,7 +150,8 @@ final class LiveMap {
     if (a == null || a.isBlank() || publicPort <= 0) {
       return null;
     }
-    return "http://" + a + (publicPort == 80 ? "" : ":" + publicPort) + "/map/";
+    String host = a.replaceFirst(":\\d+$", ""); // Adresse kann den Minecraft-Port enthalten
+    return "http://" + host + (publicPort == 80 ? "" : ":" + publicPort) + "/map/";
   }
 
   void stop() {
