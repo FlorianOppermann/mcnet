@@ -198,6 +198,11 @@ EOF
 fi
 chown -R 1000:1000 data velocity/server   # game containers run as UID 1000
 
+# --- Geyser needs a bit more proxy memory (compose default is 512m since 0.17) -------------
+if ls velocity/plugins/Geyser*.jar >/dev/null 2>&1 && ! grep -q '^VELOCITY_MEMORY=' .env; then
+  echo "VELOCITY_MEMORY=768m" >> .env
+fi
+
 # --- ViaVersion/ViaBackwards (on updates fetched again for new Minecraft versions) ----
 for r in ViaVersion ViaBackwards; do
   if [[ $UPDATE -eq 1 ]] || ! ls velocity/plugins/${r}*.jar >/dev/null 2>&1; then
@@ -251,6 +256,17 @@ if [[ $UPDATE -eq 1 ]]; then
   docker compose restart lobby velocity >/dev/null
 fi
 wait || true
+
+
+# --- Swap (zram) ------------------------------------------------------------------------
+if [[ -x /usr/local/bin/mcnet ]] && ! systemd-detect-virt -cq 2>/dev/null \
+    && ! swapon --show=NAME --noheadings 2>/dev/null | grep -q .; then
+  if [[ $FRESH -eq 1 ]] && yesno "$(t "Komprimierten Swap (zram) einrichten? Fängt RAM-Spitzen ab, statt dass ein Server abstürzt." "Set up compressed swap (zram)? Absorbs RAM peaks instead of a server crashing.")" y; then
+    /usr/local/bin/mcnet zram on || warn "$(t "zram später mit: sudo mcnet zram on" "Set up zram later with: sudo mcnet zram on")"
+  else
+    warn "$(t "Kein Swap aktiv – Tipp: sudo mcnet zram on" "No swap active – tip: sudo mcnet zram on")"
+  fi
+fi
 
 # --- Tailscale + dashboard ----------------------------------------------------------------
 if [[ -z "${MCNET_WEB_URL:-}" && -x /usr/local/bin/mcnet ]]; then

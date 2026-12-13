@@ -248,6 +248,17 @@ if [[ -f mcnet ]]; then
   printf 'MCNET_DIR=%s\nMCNET_ROLE=node\nMCNET_LANG=%s\n' "$DIR" "$L" > /etc/mcnet.conf
 fi
 
+
+# --- Swap (zram) ------------------------------------------------------------------------
+if [[ -x /usr/local/bin/mcnet ]] && ! systemd-detect-virt -cq 2>/dev/null \
+    && ! swapon --show=NAME --noheadings 2>/dev/null | grep -q .; then
+  if [[ $UPDATE -eq 0 ]] && yesno "$(t "Komprimierten Swap (zram) einrichten? Fängt RAM-Spitzen ab, statt dass ein Server abstürzt." "Set up compressed swap (zram)? Absorbs RAM peaks instead of a server crashing.")" y; then
+    /usr/local/bin/mcnet zram on || warn "$(t "zram später mit: sudo mcnet zram on" "Set up zram later with: sudo mcnet zram on")"
+  else
+    warn "$(t "Kein Swap aktiv – Tipp: sudo mcnet zram on" "No swap active – tip: sudo mcnet zram on")"
+  fi
+fi
+
 echo
 info "$(t "Knoten ${NAME} ist bereit." "Node ${NAME} is ready.")"
 if [[ $UPDATE -eq 0 || $HAD_CONF -eq 0 ]]; then

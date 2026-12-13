@@ -100,6 +100,21 @@ final class Versions {
   }
 
   /** Container-Limit = Heap + JVM-Overhead (mind. 512 MB oder 25 %). */
+  /** Start-Heap bei dynamischem Heap: ein Viertel, mindestens 512 MB, höchstens 2 GB. */
+  static int initHeapMb(int heapMb) {
+    return Math.min(heapMb, Math.max(512, Math.min(2048, heapMb / 4)));
+  }
+
+  /**
+   * RAM, mit dem das Budget für einen startenden Server rechnet, wenn der Heap dynamisch ist:
+   * die Hälfte des Container-Limits, mindestens Start-Heap + 512 MB. Laufende Server zählen mit
+   * ihrem echten Verbrauch; Wachstum fängt die Reserve (und ggf. zram) ab.
+   */
+  static int startNeedMb(int heapMb) {
+    int limit = (int) (containerLimitBytes(heapMb) / 1048576);
+    return Math.min(limit, Math.max(initHeapMb(heapMb) + 512, limit / 2));
+  }
+
   static long containerLimitBytes(int heapMb) {
     long overhead = Math.max(512, heapMb / 4);
     return (heapMb + overhead) * 1024L * 1024L;

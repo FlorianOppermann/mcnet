@@ -231,7 +231,7 @@ public class SelfTest9 {
     ManagedServer heim = mgr.get("heim");
     check(heim != null && heim.remote() && heim.running, "Server läuft auf Knoten");
     // zweiter Server: Ports 25602/25603, dritter → keine Ports mehr; RAM-Budget 5G
-    check(err(() -> mgr.create(new ServerManager.CreateRequest("heim2", ServerType.PAPER, version, "4G", "Florian", Map.of("node", "homelab")), m -> {}).get(30, TimeUnit.SECONDS)).contains("RAM"), "RAM-Budget des Knotens greift");
+    check(err(() -> mgr.create(new ServerManager.CreateRequest("heim2", ServerType.PAPER, version, "5G", "Florian", Map.of("node", "homelab")), m -> {}).get(30, TimeUnit.SECONDS)).contains("RAM"), "RAM-Budget des Knotens greift");
     mgr.stop("heim", "test").get(30, TimeUnit.SECONDS);
     mgr.sync();
     check(mgr.get("heim") != null && mgr.get("heim").node.equals("homelab") && mgr.get("heim").port == 25600, "sync liest Knoten-Server zurück");

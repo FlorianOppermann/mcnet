@@ -28,7 +28,8 @@ record Settings(
     int connectDelaySeconds,
     boolean autoOp,
     int ramReserveMb,
-    String directPorts
+    String directPorts,
+    boolean dynamicHeap
 ) {
 
   static Settings fromEnv() {
@@ -76,7 +77,9 @@ record Settings(
         Integer.parseInt(get(env, "MCNET_CONNECT_DELAY", "5")),
         Boolean.parseBoolean(get(env, "MCNET_AUTO_OP", "true")),
         Versions.parseRamMb(get(env, "MCNET_RAM_RESERVE", "512M")),
-        get(env, "MCNET_DIRECT_PORTS", "25600-25619"));
+        get(env, "MCNET_DIRECT_PORTS", "25600-25619"),
+        // Heap wächst nach Bedarf und gibt freien Speicher zurück; RAM-Budget nach echtem Verbrauch
+        Boolean.parseBoolean(get(env, "MCNET_DYNAMIC_HEAP", "true")));
   }
 
   /** Port-Bereich für Server mit Direktverbindung (eigene Jars ohne Proxy-Unterstützung) – {von, bis}. */
@@ -101,7 +104,7 @@ record Settings(
         maxRamMb != null ? maxRamMb : this.maxRamMb,
         idleMinutes != null ? idleMinutes : this.idleMinutes,
         startTimeoutSeconds, stopOnShutdown, image, lobbyServer, timezone, connectDelaySeconds,
-        autoOp, ramReserveMb != null ? ramReserveMb : this.ramReserveMb, directPorts);
+        autoOp, ramReserveMb != null ? ramReserveMb : this.ramReserveMb, directPorts, dynamicHeap);
   }
 
   static String formatRam(int mb) {

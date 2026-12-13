@@ -819,7 +819,16 @@ final class ServerManager {
       }
     }
     env.add("VERSION=" + s.version);
-    env.add("MEMORY=" + s.ram);
+    int heap = Versions.parseRamMb(s.ram);
+    if (cfg.dynamicHeap()) {
+      // klein starten, nach Bedarf wachsen und freien Speicher im Leerlauf ans System zurückgeben
+      env.add("INIT_MEMORY=" + Versions.initHeapMb(heap) + "M");
+      env.add("MAX_MEMORY=" + heap + "M");
+      env.add("JVM_XX_OPTS=-XX:+IgnoreUnrecognizedVMOptions -XX:G1PeriodicGCInterval=120000"
+          + " -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=40");
+    } else {
+      env.add("MEMORY=" + s.ram);
+    }
     // Velocity übernimmt die Authentifizierung – außer bei Direktverbindung
     env.add("ONLINE_MODE=" + (s.direct() ? "TRUE" : "FALSE"));
     env.add("TZ=" + cfg.timezone());
@@ -945,19 +954,29 @@ final class ServerManager {
     }
   }
 
+  /** RAM eines laufenden Servers fürs Budget: echter Verbrauch (dynamischer Heap) oder das Limit. */
+  private int budgetMb(ManagedServer x) {
+    int limit = (int) (Versions.containerLimitBytes(Versions.parseRamMb(x.ram)) / 1048576);
+    DockerClient.Usage u = x.usage;
+    if (cfg.dynamicHeap() && u != null && u.memMb() > 0) {
+      return Math.min(limit, Math.max(u.memMb(), Versions.initHeapMb(Versions.parseRamMb(x.ram))));
+    }
+    return limit;
+  }
+
   /** Prüft Anzahl laufender Server und freien RAM des Knotens, bevor ein Server startet. */
   private void checkCapacity(String exclude, String ram, String nodeName) {
     sync();
     Nodes.Node node = nodes.get(nodeName);
-    int need = (int) (Versions.containerLimitBytes(Versions.parseRamMb(ram)) / 1048576);
+    int need = cfg.dynamicHeap() ? Versions.startNeedMb(Versions.parseRamMb(ram))
+        : (int) (Versions.containerLimitBytes(Versions.parseRamMb(ram)) / 1048576);
     if (node != null && !node.local()) {
       if (!node.online) {
         wake(node, m -> { });
       }
       List<ManagedServer> there = servers.values().stream()
           .filter(x -> x.running && x.node.equals(node.name) && !x.name.equals(exclude)).toList();
-      int used = there.stream()
-          .mapToInt(x -> (int) (Versions.containerLimitBytes(Versions.parseRamMb(x.ram)) / 1048576)).sum();
+      int used = there.stream().mapToInt(this::budgetMb).sum();
       if (used + need > node.maxRamMb) {
         throw new UserException("Auf " + node.name + " ist nicht genug RAM frei: '" + exclude + "' braucht ca. "
             + HostStats.gb(need) + ", belegt " + HostStats.gb(used) + " von " + HostStats.gb(node.maxRamMb)
@@ -1014,6 +1033,11 @@ final class ServerManager {
     boolean running = Boolean.TRUE.equals(Json.obj(info.get("State")).get("Running"));
     if (!running) {
       checkCapacity(s.name, s.ram, s.node);
+      if (memoryModeOutdated(info)) {
+        // Server von vor 0.17 (fester Heap) bzw. Einstellung geändert: Container mit neuem Speichermodell
+        recreateContainer(s, () -> { });
+        log.info(s.name + ": Container auf " + (cfg.dynamicHeap() ? "dynamischen" : "festen") + " Heap umgestellt");
+      }
       docker.start(s.container());
       log.info("Server " + s.name + " gestartet");
     }
@@ -1961,6 +1985,17 @@ final class ServerManager {
         }
       }
     });
+  }
+
+  /** Passt das Speichermodell des Containers (MEMORY= vs. INIT/MAX_MEMORY) nicht mehr zur Einstellung? */
+  boolean memoryModeOutdated(Map<String, Object> info) {
+    Object env = info == null ? null : Json.obj(info.get("Config")).get("Env");
+    if (!(env instanceof List<?> l) || l.isEmpty()) {
+      return false; // unbekannt – nichts anfassen
+    }
+    boolean fixed = l.stream().anyMatch(e -> String.valueOf(e).startsWith("MEMORY="));
+    boolean dynamic = l.stream().anyMatch(e -> String.valueOf(e).startsWith("MAX_MEMORY="));
+    return cfg.dynamicHeap() ? fixed && !dynamic : dynamic && !fixed;
   }
 
   /** Container mit geänderten Labels/Optionen neu anlegen (Daten bleiben im Ordner). */

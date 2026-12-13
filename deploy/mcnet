@@ -36,6 +36,7 @@ mcnet $(version) – $(t "Knoten" "node") $(node_name) – $MCNET_DIR
   mcnet update [--force]       $(t "neueste Version von GitHub einspielen" "install the latest release from GitHub")
   mcnet logs <server>          $(t "Log eines Spiel-Servers live verfolgen" "follow the log of a game server")
   mcnet node code              $(t "Kopplungscode für den Hauptserver anzeigen" "show the pairing code for the main server")
+  mcnet zram [on|off]          $(t "komprimierten Swap im RAM einrichten (fängt Spitzen ab)" "set up compressed swap in RAM (absorbs peaks)")
   mcnet uninstall              $(t "Knoten von diesem Rechner entfernen (Sicherung wird angeboten)" "remove the node from this machine (offers a backup)")
   mcnet version
 EOF
@@ -61,6 +62,7 @@ mcnet $(version) – $MCNET_DIR
                                $(t "Velocity-Version wählen (experimental = neueste Minecraft-Versionen)" "choose the Velocity version (experimental = newest Minecraft versions)")
   mcnet node add <code>        $(t "Knoten mit seinem Kopplungscode hinzufügen" "add a node using its pairing code")
   mcnet node list | remove <name>
+  mcnet zram [on|off]          $(t "komprimierten Swap im RAM einrichten (fängt Spitzen ab)" "set up compressed swap in RAM (absorbs peaks)")
   mcnet uninstall              $(t "mcnet von diesem Rechner entfernen (Sicherung wird angeboten)" "remove mcnet from this machine (offers a backup)")
   mcnet version
 EOF
@@ -495,6 +497,67 @@ cmd_node_uninstall() {
   info "$(t "Knoten ${name} ist entfernt. Auf dem Hauptserver noch: sudo mcnet node remove ${name}" "Node ${name} has been removed. On the main server run: sudo mcnet node remove ${name}")"
 }
 
+# ---------------------------------------------------------------- swap (zram)
+
+SWAPFILE=/swapfile-mcnet
+SYSCTL=/etc/sysctl.d/90-mcnet-swap.conf
+
+cmd_zram() {
+  case "${1:-status}" in
+    status)
+      if swapon --show=NAME --noheadings 2>/dev/null | grep -q .; then
+        swapon --show
+      else
+        echo "$(t "Kein Swap aktiv." "No swap active.")  sudo mcnet zram on"
+      fi
+      echo; free -m ;;
+    on)
+      need_root
+      if systemd-detect-virt -cq 2>/dev/null; then
+        die "$(t "In einem Container (LXC) geht das nicht – Swap/zram richtet man auf dem Proxmox-Host ein." "Not possible inside a container (LXC) – set up swap/zram on the Proxmox host.")"
+      fi
+      if swapon --show=NAME --noheadings 2>/dev/null | grep -q zram; then
+        info "$(t "zram läuft schon." "zram is already active.")"; swapon --show; return
+      fi
+      if modprobe zram 2>/dev/null; then
+        export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+        apt-get install -y -qq zram-tools >/dev/null
+        # zstd komprimiert Java-Heaps gut (meist 3:1); 50 % des RAMs als Obergrenze
+        cat > /etc/default/zramswap <<CFG
+ALGO=zstd
+PERCENT=50
+PRIORITY=100
+CFG
+        systemctl enable zramswap >/dev/null 2>&1 || true
+        systemctl restart zramswap
+        printf 'vm.swappiness=100\nvm.page-cluster=0\n' > "$SYSCTL"
+        info "$(t "zram aktiv (komprimiert, bis 50 % des RAMs)." "zram active (compressed, up to 50% of RAM).")"
+      else
+        # Kernel ohne zram (manche Cloud-Kernel): kleine Swap-Datei als Sicherheitsnetz
+        if ! swapon --show=NAME --noheadings | grep -qx "$SWAPFILE"; then
+          [[ -f "$SWAPFILE" ]] || { fallocate -l 2G "$SWAPFILE" || dd if=/dev/zero of="$SWAPFILE" bs=1M count=2048 status=none; }
+          chmod 600 "$SWAPFILE"; mkswap -q "$SWAPFILE" >/dev/null; swapon "$SWAPFILE"
+          grep -q "^$SWAPFILE " /etc/fstab || echo "$SWAPFILE none swap sw 0 0" >> /etc/fstab
+        fi
+        printf 'vm.swappiness=10\n' > "$SYSCTL"
+        warn "$(t "Der Kernel hat kein zram – stattdessen 2 GB Swap-Datei ($SWAPFILE) als Sicherheitsnetz." "The kernel has no zram – using a 2 GB swap file ($SWAPFILE) as a safety net instead.")"
+      fi
+      sysctl -q --system >/dev/null 2>&1 || true
+      swapon --show ;;
+    off)
+      need_root
+      systemctl disable --now zramswap >/dev/null 2>&1 || true
+      if [[ -f "$SWAPFILE" ]]; then
+        swapoff "$SWAPFILE" 2>/dev/null || true
+        sed -i "\#^$SWAPFILE #d" /etc/fstab
+        rm -f "$SWAPFILE"
+      fi
+      rm -f "$SYSCTL"; sysctl -q --system >/dev/null 2>&1 || true
+      info "$(t "Swap von mcnet entfernt." "mcnet's swap removed.")" ;;
+    *) die "mcnet zram [on|off]" ;;
+  esac
+}
+
 # ---------------------------------------------------------------- dispatch
 
 if [[ "$ROLE" == node ]]; then
@@ -503,6 +566,7 @@ if [[ "$ROLE" == node ]]; then
     update|upgrade) shift; cmd_update "$@" ;;
     logs|log) [[ -n "${2:-}" ]] || die "mcnet logs <server>"; docker logs -f --tail 200 "mcnet-$2" ;;
     node) shift; cmd_node "$@" ;;
+    zram|swap) shift; cmd_zram "$@" ;;
     uninstall) cmd_node_uninstall ;;
     version|--version|-v) version ;;
     help|-h|--help) usage_node ;;
@@ -524,6 +588,7 @@ case "${1:-help}" in
   config) cmd_config ;;
   velocity|proxy) shift; cmd_velocity "$@" ;;
   node) shift; cmd_node "$@" ;;
+  zram|swap) shift; cmd_zram "$@" ;;
   uninstall) cmd_uninstall ;;
   version|--version|-v) version ;;
   help|-h|--help) usage ;;

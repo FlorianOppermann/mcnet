@@ -181,6 +181,28 @@ public class SelfTest15 {
     check(mgr.newerClientTarget(778, "26.4") == null, "gesperrter Server (Vorgenerierung) wird übersprungen");
     st.setPregen("welt2", null);
 
+    // ------------------------------------------------------------ dynamischer Heap
+    check(Versions.initHeapMb(4096) == 1024 && Versions.initHeapMb(1024) == 512 && Versions.initHeapMb(400) == 400
+        && Versions.initHeapMb(16384) == 2048, "Start-Heap: 1/4, 512 MB … 2 GB");
+    check(Versions.startNeedMb(4096) == 2560 && Versions.startNeedMb(1024) == 1024,
+        "Budget beim Start: halbes Limit, mind. Start-Heap + 512 MB: " + Versions.startNeedMb(4096) + "/" + Versions.startNeedMb(1024));
+    ManagedServer big = new ManagedServer("big", ServerType.PAPER, "1.21.4", "4G", "F", 1);
+    String bjs = Json.write(mgr.buildSpec(big, "img", big.options));
+    check(bjs.contains("INIT_MEMORY=1024M") && bjs.contains("MAX_MEMORY=4096M") && !bjs.contains("\"MEMORY=")
+        && bjs.contains("G1PeriodicGCInterval"), "dynamischer Heap: INIT/MAX_MEMORY + Rückgabe an das System");
+    Settings fixed = Settings.fromMap(Map.of("VELOCITY_FORWARDING_SECRET", "x", "MCNET_HOST_SERVERS_DIR", "/opt/x",
+        "MCNET_DYNAMIC_HEAP", "false"));
+    check(!fixed.dynamicHeap() && cfg.dynamicHeap(), "MCNET_DYNAMIC_HEAP=false schaltet ab, Standard an");
+    ServerManager fm = new ServerManager(px, null, new SelfTest3.NullLogger(), fixed);
+    String fjs2 = Json.write(fm.buildSpec(big, "img", big.options));
+    check(fjs2.contains("MEMORY=4G") && !fjs2.contains("INIT_MEMORY"), "fester Heap wie bisher");
+
+    Map<String, Object> oldC = Map.of("Config", Map.of("Env", List.of("TYPE=PAPER", "MEMORY=4G")));
+    Map<String, Object> newC = Map.of("Config", Map.of("Env", List.of("TYPE=PAPER", "INIT_MEMORY=1024M", "MAX_MEMORY=4096M")));
+    check(mgr.memoryModeOutdated(oldC) && !mgr.memoryModeOutdated(newC) && !mgr.memoryModeOutdated(Map.of()),
+        "alter Container (MEMORY=) wird beim nächsten Start umgestellt");
+    check(fm.memoryModeOutdated(newC) && !fm.memoryModeOutdated(oldC), "… und zurück bei MCNET_DYNAMIC_HEAP=false");
+
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES");
     System.exit(fails);
   }

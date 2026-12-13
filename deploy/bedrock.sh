@@ -27,13 +27,18 @@ for p in geyser floodgate; do
   mv "velocity/plugins/${file}.tmp" "velocity/plugins/${file}"
 done
 
+# Geyser braucht etwas mehr Speicher im Proxy
+if ! grep -q '^VELOCITY_MEMORY=' .env 2>/dev/null; then
+  echo "VELOCITY_MEMORY=768m" >> .env
+fi
+
 info "Starte Velocity neu …"
 docker compose up -d velocity >/dev/null
 docker compose restart velocity >/dev/null
 
 info "Warte auf Geysers Konfiguration …"
 CFG=""
-for i in $(seq 90); do
+for _ in $(seq 90); do
   CFG="$(find velocity/server/plugins -maxdepth 2 -iname 'config.yml' -path '*eyser*' 2>/dev/null | head -n1)"
   [[ -n "$CFG" ]] && break
   sleep 2

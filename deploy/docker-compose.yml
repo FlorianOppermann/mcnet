@@ -20,7 +20,9 @@ services:
       # leer = neueste stabile Version; "sudo mcnet velocity experimental" setzt beides in der .env
       VELOCITY_VERSION: ${VELOCITY_VERSION:-latest}
       VELOCITY_BUILD_ID: ${VELOCITY_BUILD_ID:-latest}
-      MEMORY: 768m                         # etwas Luft für das Malen der Live-Karte
+      # 512m reicht für Proxy + Karte; mit Geyser (Bedrock) setzt bedrock.sh VELOCITY_MEMORY=768m
+      MEMORY: ${VELOCITY_MEMORY:-512m}
+      JVM_XX_OPTS: "-XX:G1PeriodicGCInterval=120000 -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=40"
       TZ: ${TZ:-Europe/Berlin}
       # ViaVersion/ViaBackwards liegen als Jar in velocity/plugins (lädt install.sh von GitHub).
       # Nicht per HANGAR_PROJECTS: ist Hangar down, startet Velocity sonst gar nicht.
@@ -37,6 +39,8 @@ services:
       MCNET_IDLE_MINUTES: ${MCNET_IDLE_MINUTES:-10}
       MCNET_START_TIMEOUT: ${MCNET_START_TIMEOUT:-600}
       MCNET_STOP_ON_SHUTDOWN: ${MCNET_STOP_ON_SHUTDOWN:-true}
+      # Spiel-Server starten klein und wachsen nach Bedarf; RAM-Budget nach echtem Verbrauch
+      MCNET_DYNAMIC_HEAP: ${MCNET_DYNAMIC_HEAP:-true}
       # Ports für eigene Server-Jars ohne Proxy-Unterstützung (Vanilla, Spigot, Forge …)
       MCNET_DIRECT_PORTS: ${MCNET_DIRECT_PORTS:-25600-25619}
       MCNET_WEB_PORT: 8080
@@ -64,7 +68,9 @@ services:
       EULA: "TRUE"
       TYPE: PAPER
       VERSION: LATEST
-      MEMORY: 1G
+      # schlanke Lobby: flache Welt, keine Mobs – 512M reichen; SerialGC hat bei kleinem Heap kaum Overhead
+      MEMORY: ${LOBBY_MEMORY:-512M}
+      JVM_XX_OPTS: "-XX:+UseSerialGC"
       TZ: ${TZ:-Europe/Berlin}
       ONLINE_MODE: "FALSE"            # Auth macht Velocity
       MOTD: mcnet Lobby
@@ -78,9 +84,10 @@ services:
       SPAWN_NPCS: "FALSE"
       GENERATE_STRUCTURES: "FALSE"
       ALLOW_NETHER: "FALSE"
-      VIEW_DISTANCE: 6
-      SIMULATION_DISTANCE: 4
-      USE_AIKAR_FLAGS: "TRUE"
+      VIEW_DISTANCE: ${LOBBY_VIEW_DISTANCE:-4}
+      SIMULATION_DISTANCE: 3
+      SPAWN_PROTECTION: 0
+      USE_AIKAR_FLAGS: "FALSE"
     volumes:
       - ./data/lobby:/data
     networks: [mcnet]

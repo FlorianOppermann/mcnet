@@ -68,6 +68,7 @@ Weitere Optionen: `--role main|node`, `--dir`, `--version v0.15.1`, `--zip mcnet
 | `sudo mcnet dashboard` | Tailscale + Web-Dashboard einrichten |
 | `sudo mcnet bedrock` | Bedrock-Crossplay einrichten/aktualisieren |
 | `sudo mcnet config` | `.env` bearbeiten und übernehmen |
+| `sudo mcnet zram [on\|off]` | komprimierten Swap im RAM einrichten (ohne zram im Kernel: 2-GB-Swap-Datei) |
 | `sudo mcnet velocity [stable\|experimental]` | Velocity-Version wählen – `experimental` für ganz neue Minecraft-Versionen |
 | `sudo mcnet node add <code>` · `mcnet node list` · `sudo mcnet node remove <name>` | Knoten verwalten |
 | `sudo mcnet uninstall` | mcnet entfernen (siehe unten) |
@@ -698,6 +699,9 @@ Aktualisieren: `bash bedrock.sh` erneut ausführen.
 | `MCNET_STOP_ON_SHUTDOWN` | true | laufende Server mitstoppen, wenn Velocity stoppt |
 | `MCNET_CONNECT_DELAY` | 5 | Sekunden Wartezeit nach dem Start, bevor Spieler verbunden werden (für ViaVersion) |
 | `MCNET_AUTO_OP` | true | Admins aus `MCNET_ADMINS` bekommen auf jedem Server automatisch OP |
+| `MCNET_DYNAMIC_HEAP` | true | Spiel-Server starten mit ¼ des RAMs, wachsen nach Bedarf und geben freien Speicher zurück; das RAM-Budget rechnet mit dem echten Verbrauch. `false` = fester Heap wie früher |
+| `VELOCITY_MEMORY` | 512m | Heap des Proxys (mit Bedrock setzt `mcnet bedrock` 768m) |
+| `LOBBY_MEMORY` / `LOBBY_VIEW_DISTANCE` | 512M / 4 | Größe und Sichtweite der Lobby |
 | `VELOCITY_VERSION` / `VELOCITY_BUILD_ID` | latest | Velocity-Version; `sudo mcnet velocity experimental` trägt den neuesten (auch experimentellen) Build ein |
 | `MCNET_DIRECT_PORTS` | 25600-25619 | Ports für eigene Jars ohne Proxy-Unterstützung (Vanilla, Spigot, Forge …) |
 
