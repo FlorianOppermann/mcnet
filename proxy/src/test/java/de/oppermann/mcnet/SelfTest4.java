@@ -38,9 +38,9 @@ public class SelfTest4 {
     check(err(() -> m.validate(new ServerManager.CreateRequest("cr", ServerType.MODPACK, "1.21.1", "6G", "x", Map.of("pack","cf:x","loader","quilt")))) != null, "bad loader");
     ManagedServer s = new ManagedServer("cr", ServerType.MODPACK, "1.21.1", "6G", "x", 1);
     s.pack = "curseforge:craftoria"; s.loader = "neoforge";
-    String js = Json.write(m.buildSpec(s, "itzg/minecraft-server:java21", Map.of()));
+    String js = Json.write(m.containers().buildSpec(s, "itzg/minecraft-server:java21", Map.of()));
     check(js.contains("TYPE=AUTO_CURSEFORGE") && js.contains("CF_SLUG=craftoria") && js.contains("VERSION=1.21.1") && !js.contains("TYPE=\"") && js.contains("ALLOW_FLIGHT=TRUE") && js.contains("\"mcnet.pack\":\"curseforge:craftoria\""), "modpack spec");
-    m.writeProxyConfig(s, tmp.resolve("cr"));
+    m.containers().writeProxyConfig(s, tmp.resolve("cr"));
     String pcf = Files.readString(tmp.resolve("cr/config/proxy-compatible-forge.toml"));
     check(pcf.contains("[forwarding]") && pcf.contains("secret = \"s3c\\\"r\""), "pcf config " + pcf);
     Map<String,Object> c = new LinkedHashMap<>(); c.put("State","exited"); c.put("Labels", s.labels());

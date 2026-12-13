@@ -47,7 +47,7 @@ public class SelfTest2 {
     check(cfg.connectDelaySeconds() == 5 && cfg.autoOp(), "settings defaults");
     ManagedServer s = new ManagedServer("t", ServerType.PAPER, "26.3", "2G", "x", 1);
     s.rconPassword = "abc";
-    String js = Json.write(new ServerManager(null, null, null, cfg).buildSpec(s, "img", Map.of()));
+    String js = Json.write(new ServerManager(null, null, null, cfg).containers().buildSpec(s, "img", Map.of()));
     check(js.contains("RCON_PASSWORD=abc") && js.contains("\"mcnet.rcon\":\"abc\""), "rcon env+label");
     Map<String,Object> c = new LinkedHashMap<>(); c.put("State","running"); c.put("Labels", s.labels());
     check("abc".equals(ManagedServer.fromContainer(c).rconPassword), "rcon label roundtrip");

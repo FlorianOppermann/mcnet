@@ -11,7 +11,6 @@ import de.oppermann.mcnet.backup.BackupService;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.content.ModpackCreator;
-import de.oppermann.mcnet.content.PluginBrowser;
 import de.oppermann.mcnet.content.PluginPacks;
 import de.oppermann.mcnet.discord.DiscordBot;
 import de.oppermann.mcnet.docker.DockerClient;
@@ -22,7 +21,6 @@ import de.oppermann.mcnet.node.ProxmoxClient;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.stats.GameStats;
-import de.oppermann.mcnet.util.FileUtils;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
@@ -55,7 +53,25 @@ import org.slf4j.Logger;
 
 /** Kern: legt Server als Docker-Container an, startet/stoppt sie und meldet sie bei Velocity an. */
 public final class ServerManager {
-  private final PregenService pregen = new PregenService(this);
+  private final ContainerSpecs containers = new ContainerSpecs(this);
+
+  private final HealthWatch health = new HealthWatch(this);
+
+  final UpdateService updater = new UpdateService(this);
+
+  private final ServerMover mover = new ServerMover(this);
+
+  private final ServerAccess access = new ServerAccess(this);
+
+  private final PluginOperations plugins = new PluginOperations(this);
+
+  final WorldOperations worlds = new WorldOperations(this);
+
+  private final ServerScheduler schedules = new ServerScheduler(this);
+
+  private final ConnectionRouter routing = new ConnectionRouter(this);
+
+  final PregenService pregen = new PregenService(this);
 
 
   public static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,23}");
@@ -89,11 +105,11 @@ public final class ServerManager {
   }
 
   final ProxyServer proxy;
-  private final Object plugin;
+  final Object plugin;
   final Logger log;
-  private volatile Settings cfg;
+  volatile Settings cfg;
   private final DockerClient docker;
-  private volatile NodeRegistry nodes;
+  volatile NodeRegistry nodes;
 
   final ExecutorService executor = Executors.newCachedThreadPool(r -> {
     Thread t = new Thread(r, "mcnet-worker");
@@ -244,11 +260,11 @@ public final class ServerManager {
     return n != null && n.online;
   }
 
-  private String rconHost(ManagedServer s) {
+  String rconHost(ManagedServer s) {
     return s.remote() ? nodeOf(s).address : s.container();
   }
 
-  private int rconPort(ManagedServer s) {
+  int rconPort(ManagedServer s) {
     return s.remote() ? s.rconPort : 25575;
   }
 
@@ -388,7 +404,7 @@ public final class ServerManager {
     }
   }
 
-  private void register(ManagedServer s) {
+  void register(ManagedServer s) {
     Optional<RegisteredServer> existing = proxy.getServer(s.name);
     if (existing.isPresent()) {
       s.registered = existing.get();
@@ -402,7 +418,7 @@ public final class ServerManager {
     s.registered = proxy.registerServer(new ServerInfo(s.name, addr));
   }
 
-  private void unregister(ManagedServer s) {
+  void unregister(ManagedServer s) {
     if (s != null && s.registered != null) {
       proxy.unregisterServer(s.registered.getServerInfo());
       s.registered = null;
@@ -451,7 +467,7 @@ public final class ServerManager {
     }, executor);
   }
 
-  private volatile PluginPacks packs;
+  volatile PluginPacks packs;
   private volatile ModpackCreator modpacks;
 
   public void setModpacks(ModpackCreator m) {
@@ -480,68 +496,6 @@ public final class ServerManager {
     return packs;
   }
 
-  /**
-   * Plugin-Pakete abgleichen (beim Start und nach dem Umschalten). Fehler stoppen den Start nicht –
-   * dann läuft der Server eben mit dem bisherigen Stand.
-   */
-  public PluginPacks.Report syncPacks(ManagedServer s, Consumer<String> progress) {
-    PluginPacks pk = packs;
-    NetworkState ns = netState;
-    if (pk == null || ns == null) {
-      return null;
-    }
-    java.util.Set<String> enabled = ns.serverPacks(s.name);
-    Map<String, String> installed = ns.packFiles(s.name);
-    if (enabled.isEmpty() && installed.isEmpty()) {
-      return null;
-    }
-    try {
-      ServerFiles fs = filesOf(s);
-      String gv = s.mcVersion;
-      if (gv == null) {
-        try {
-          gv = PluginBrowser.gameVersion(s, fs);
-        } catch (UserException e) {
-          if (!"plugin".equals(PluginPacks.platform(s))) {
-            throw e;
-          }
-        }
-      }
-      PluginPacks.Report r = pk.sync(s, fs, enabled, installed, gv, progress);
-      ns.setPackFiles(s.name, installed);
-      if (r.changed() || !r.skipped().isEmpty()) {
-        log.info(s.name + ": Pakete – " + r.text());
-      }
-      return r;
-    } catch (IOException | RuntimeException e) {
-      log.warn(s.name + ": Pakete nicht abgeglichen: " + e.getMessage());
-      progress.accept("Pakete nicht abgeglichen: " + e.getMessage());
-      return null;
-    }
-  }
-
-  /** Paket für einen Server an- oder ausschalten und sofort abgleichen (wirkt nach dem nächsten Start). */
-  public CompletableFuture<PluginPacks.Report> setPack(String name, String packId, boolean on, Consumer<String> progress) {
-    ManagedServer s = require(name);
-    PluginPacks pk = packs;
-    if (pk == null || pk.get(packId) == null) {
-      throw new UserException("Unbekanntes Paket '" + packId + "'. Vorhanden: /mc packs");
-    }
-    if (on && PluginPacks.platform(s) == null) {
-      throw new UserException(s.name + " (" + s.options.getOrDefault("jarsoftware", s.type.id())
-          + ") kann keine Plugins oder Mods laden.");
-    }
-    java.util.Set<String> set = netState.serverPacks(s.name);
-    if (on ? !set.add(packId) : !set.remove(packId)) {
-      throw new UserException("Paket ist auf " + s.name + " schon " + (on ? "an." : "aus."));
-    }
-    netState.setServerPacks(s.name, set);
-    return busyCall(s.name, () -> {
-      PluginPacks.Report r = syncPacks(s, progress);
-      return r == null ? new PluginPacks.Report(List.of(), List.of(), List.of(), List.of()) : r;
-    });
-  }
-
   /** Meldung an Discord/Feed (für andere Klassen). */
   public void event(String text) {
     emit(text, null);
@@ -561,7 +515,7 @@ public final class ServerManager {
     return netState;
   }
 
-  private CompletableFuture<Void> runBusy(String name, Runnable task) {
+  CompletableFuture<Void> runBusy(String name, Runnable task) {
     return CompletableFuture.runAsync(() -> {
       if (isPending(name)) {
         throw new UserException("'" + name + "' startet gerade – bitte kurz warten.");
@@ -751,7 +705,7 @@ public final class ServerManager {
       s.loader = s.type.id();
     }
     if (s.type == ServerType.MODPACK && !s.options.containsKey("packversion")) {
-      pinPack(s, progress);
+      updater.pinPack(s, progress);
     }
     ServerFiles fs = node.files;
     boolean freshDir = !fs.exists(s.name);
@@ -766,7 +720,7 @@ public final class ServerManager {
       if (s.type == ServerType.CUSTOM) {
         installJar(s, node, dir, freshDir, progress);
       }
-      image = imageFor(s);
+      image = containers.imageFor(s);
       String tpl = r.options().get("template");
       if (tpl != null && freshDir && templates != null) {
         progress.accept("Übernehme Dateien aus Vorlage " + tpl + " …");
@@ -781,11 +735,11 @@ public final class ServerManager {
           throw new UserException("Abgebrochen");
         }
       }
-      writeProxyConfig(s, dir);
+      containers.writeProxyConfig(s, dir);
       if (s.options.containsKey("pregen")) {
         pregen.installChunky(s, dir, progress);
       }
-      if (s.type.isModded() && !hasProxyMod(dir) && !hasProxyMod(fs, s.name)) {
+      if (s.type.isModded() && !ContainerSpecs.hasProxyMod(dir) && !ContainerSpecs.hasProxyMod(fs, s.name)) {
         String slug = ModpackInstaller.proxyModSlug(s.loader);
         progress.accept("Lade " + slug + " für " + s.loader + " " + s.version + " …");
         try {
@@ -804,7 +758,7 @@ public final class ServerManager {
         fs.push(dir, s.name);
       }
       progress.accept("Container wird angelegt (" + image + (node.local() ? "" : " auf " + node.name) + ") …");
-      node.docker.create(s.container(), buildSpec(s, image, s.options), image);
+      node.docker.create(s.container(), containers.buildSpec(s, image, s.options), image);
     } catch (RuntimeException | IOException e) {
       if (freshDir) {
         try {
@@ -843,7 +797,7 @@ public final class ServerManager {
         + (s.remote() ? ", " + s.node : "") + ")", null);
     if (s.direct()) {
       progress.accept("Hinweis: " + s.options.getOrDefault("jarsoftware", "Diese Jar")
-          + " kann nicht über das Netzwerk laufen – verbinde dich direkt mit " + connectAddress(s)
+          + " kann nicht über das Netzwerk laufen – verbinde dich direkt mit " + routing.connectAddress(s)
           + " (Port " + s.publicPort() + "/tcp muss in der Firewall offen sein).");
     }
     progress.accept(s.type.isModded()
@@ -854,7 +808,7 @@ public final class ServerManager {
   }
 
   /** Freies Port-Paar (Spiel, RCON) im Bereich des Knotens. */
-  private void allocatePorts(ManagedServer s, NodeRegistry.Node node) {
+  void allocatePorts(ManagedServer s, NodeRegistry.Node node) {
     Set<Integer> used = new HashSet<>();
     for (ManagedServer o : servers.values()) {
       if (o.node.equals(node.name)) {
@@ -958,171 +912,6 @@ public final class ServerManager {
     }
   }
 
-  public Map<String, Object> buildSpec(ManagedServer s, String image, Map<String, String> options) {
-    List<String> env = new ArrayList<>();
-    env.add("EULA=TRUE");
-    if (s.type == ServerType.MODPACK) {
-      ModpackInstaller.Source src = ModpackInstaller.parse(s.pack);
-      env.addAll(src.env());
-      String pv = options.get("packversion");
-      if (pv != null && pv.matches("[A-Za-z0-9]{1,40}")) {
-        env.add((src.platform() == ModpackInstaller.Platform.CURSEFORGE ? "CF_FILE_ID=" : "MODRINTH_VERSION=") + pv);
-      }
-    } else {
-      env.add("TYPE=" + s.type.itzgType);
-    }
-    if (s.type == ServerType.CUSTOM) {
-      env.add("CUSTOM_SERVER=/data/" + JarInstaller.FILE_NAME);
-    }
-    if (s.type == ServerType.PAPER && "experimental".equals(options.get("channel"))) {
-      env.add("PAPER_CHANNEL=experimental");
-    }
-    if (s.type.isModded()) {
-      env.add("ALLOW_FLIGHT=TRUE");      // Jetpacks & Co. sonst Kick wegen "Fliegen"
-      env.add("MAX_TICK_TIME=-1");       // kein Watchdog-Absturz bei schwerer Weltgenerierung
-      String lv = options.get("loaderversion");
-      if (lv != null && s.type == ServerType.NEOFORGE) {
-        env.add("NEOFORGE_VERSION=" + lv);
-      } else if (lv != null && s.type == ServerType.FORGE) {
-        env.add("FORGE_VERSION=" + lv);
-      }
-    }
-    env.add("VERSION=" + s.version);
-    int heap = MinecraftVersions.parseRamMb(s.ram);
-    if (cfg.dynamicHeap()) {
-      // klein starten, nach Bedarf wachsen und freien Speicher im Leerlauf ans System zurückgeben
-      env.add("INIT_MEMORY=" + MinecraftVersions.initHeapMb(heap) + "M");
-      env.add("MAX_MEMORY=" + heap + "M");
-      env.add("JVM_XX_OPTS=-XX:+IgnoreUnrecognizedVMOptions -XX:G1PeriodicGCInterval=120000"
-          + " -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=40");
-    } else {
-      env.add("MEMORY=" + s.ram);
-    }
-    // Velocity übernimmt die Authentifizierung – außer bei Direktverbindung
-    env.add("ONLINE_MODE=" + (s.direct() ? "TRUE" : "FALSE"));
-    env.add("TZ=" + cfg.timezone());
-    env.add("MOTD=" + s.name + " (" + s.type.id() + " " + s.version + ")");
-    if (s.paperLike()) {
-      env.add("USE_AIKAR_FLAGS=TRUE");
-    }
-    if (s.rconPassword != null) {
-      env.add("ENABLE_RCON=TRUE");
-      env.add("RCON_PASSWORD=" + s.rconPassword);
-    }
-    Set<String> modrinth = new LinkedHashSet<>();
-    if (s.type == ServerType.FABRIC || s.jarKind() == JarInstaller.Kind.FABRIC) {
-      modrinth.add("fabric-api");
-      modrinth.add("fabricproxy-lite");
-    }
-    for (Map.Entry<String, String> e : options.entrySet()) {
-      String envName = OPTION_ENV.get(e.getKey());
-      if (envName != null) {
-        String v = e.getKey().equals("level") ? e.getValue().toUpperCase(Locale.ROOT) : e.getValue();
-        env.add(envName + "=" + v);
-      }
-    }
-    if (options.containsKey("pregen") && (s.type == ServerType.FABRIC || s.jarKind() == JarInstaller.Kind.FABRIC)) {
-      // "?" = optional: gibt es Chunky für die Version (noch) nicht, startet der Server trotzdem
-      modrinth.add("chunky?");
-    }
-    String extra = options.get("modrinth");
-    if (extra != null) {
-      for (String p : extra.split(",")) {
-        if (!p.isBlank()) {
-          modrinth.add(p.trim());
-        }
-      }
-    }
-    if (!modrinth.isEmpty()) {
-      env.add("MODRINTH_PROJECTS=" + String.join(",", modrinth));
-      env.add("MODRINTH_DOWNLOAD_DEPENDENCIES=required");
-      if (s.type == ServerType.CUSTOM) {
-        env.add("MODRINTH_LOADER=fabric");
-      }
-    }
-
-    Map<String, Object> host = new LinkedHashMap<>();
-    NodeRegistry.Node node = nodeOf(s);
-    host.put("Binds", List.of(node.hostDir + "/" + s.name + ":/data"));
-    host.put("Memory", MinecraftVersions.containerLimitBytes(MinecraftVersions.parseRamMb(s.ram)));
-    if (node.local()) {
-      host.put("NetworkMode", cfg.network());
-      if (s.direct() && s.publicPort() > 0) {
-        // eigene Jar ohne Proxy-Unterstützung: Spieler kommen direkt über diesen Port
-        host.put("PortBindings", Map.of("25565/tcp",
-            List.of(Map.of("HostPort", Integer.toString(s.publicPort())))));
-      }
-    } else {
-      // nur auf der Tailscale-IP des Knotens veröffentlichen – nie im Heimnetz/Internet
-      host.put("NetworkMode", "bridge");
-      host.put("PortBindings", Map.of(
-          "25565/tcp", List.of(Map.of("HostIp", node.address, "HostPort", Integer.toString(s.port))),
-          "25575/tcp", List.of(Map.of("HostIp", node.address, "HostPort", Integer.toString(s.rconPort)))));
-    }
-    host.put("RestartPolicy", Map.of("Name", "no"));
-    host.put("LogConfig", Map.of("Type", "json-file",
-        "Config", Map.of("max-size", "10m", "max-file", "2")));
-
-    Map<String, Object> spec = new LinkedHashMap<>();
-    spec.put("Image", image);
-    spec.put("Env", env);
-    spec.put("Labels", s.labels());
-    spec.put("StopTimeout", 60);
-    if (!node.local()) {
-      spec.put("ExposedPorts", Map.of("25565/tcp", Map.of(), "25575/tcp", Map.of()));
-    } else if (s.direct() && s.publicPort() > 0) {
-      spec.put("ExposedPorts", Map.of("25565/tcp", Map.of()));
-    }
-    spec.put("HostConfig", host);
-    return spec;
-  }
-
-  /** Schreibt die Velocity-Modern-Forwarding-Konfiguration, bevor der Server zum ersten Mal startet. */
-  public void writeProxyConfig(ManagedServer s, Path dir) throws IOException {
-    if (s.type.isModded()) {
-      ModpackInstaller.writeProxyConfig(dir, s.loader, cfg.secret());
-      return;
-    }
-    if (s.direct()) {
-      return; // läuft ohne Velocity
-    }
-    String secret = cfg.secret().replace("'", "''");
-    if (s.paperLike()) {
-      if (MinecraftVersions.atLeast(s.version, 1, 19)) {
-        writeIfAbsent(dir.resolve("config/paper-global.yml"), """
-            proxies:
-              velocity:
-                enabled: true
-                online-mode: true
-                secret: '%s'
-            """.formatted(secret));
-      } else {
-        writeIfAbsent(dir.resolve("paper.yml"), """
-            settings:
-              velocity-support:
-                enabled: true
-                online-mode: true
-                secret: '%s'
-            """.formatted(secret));
-      }
-    } else if (s.type == ServerType.FABRIC || s.jarKind() == JarInstaller.Kind.FABRIC) {
-      writeIfAbsent(dir.resolve("config/FabricProxy-Lite.toml"), """
-          hackOnlineMode = true
-          hackEarlySend = false
-          hackMessageChain = true
-          disconnectMessage = "Bitte über das Netzwerk verbinden."
-          secret = "%s"
-          """.formatted(cfg.secret().replace("\\", "\\\\").replace("\"", "\\\"")));
-    }
-  }
-
-  private static void writeIfAbsent(Path file, String content) throws IOException {
-    if (!Files.exists(file)) {
-      Files.createDirectories(file.getParent());
-      Files.writeString(file, content, StandardCharsets.UTF_8);
-    }
-  }
-
   /** RAM eines laufenden Servers fürs Budget: echter Verbrauch (dynamischer Heap) oder das Limit. */
   private int budgetMb(ManagedServer x) {
     int limit = (int) (MinecraftVersions.containerLimitBytes(MinecraftVersions.parseRamMb(x.ram)) / 1048576);
@@ -1202,8 +991,8 @@ public final class ServerManager {
     boolean running = Boolean.TRUE.equals(Json.obj(info.get("State")).get("Running"));
     if (!running) {
       checkCapacity(s.name, s.ram, s.node);
-      syncPacks(s, m -> { });
-      if (memoryModeOutdated(info)) {
+      plugins.syncPacks(s, m -> { });
+      if (containers.memoryModeOutdated(info)) {
         // Server von vor 0.17 (fester Heap) bzw. Einstellung geändert: Container mit neuem Speichermodell
         recreateContainer(s, () -> { });
         log.info(s.name + ": Container auf " + (cfg.dynamicHeap() ? "dynamischen" : "festen") + " Heap umgestellt");
@@ -1317,7 +1106,7 @@ public final class ServerManager {
   }
 
   /** Fallback für ältere Server: itzg legt das Passwort in /data/.rcon-cli.env ab. */
-  private String readRconPasswordFile(ManagedServer s) {
+  String readRconPasswordFile(ManagedServer s) {
     for (String file : List.of(".rcon-cli.env", ".rcon-cli.yaml")) {
       try {
         byte[] b = filesOf(s).read(s.name + "/" + file, 8192);
@@ -1499,114 +1288,8 @@ public final class ServerManager {
 
   // ---------------------------------------------------------------- Velocity hooks
 
-  /** Spieler will auf einen gestoppten Server (z. B. per /server name) → erst starten. */
-  private volatile java.util.function.BiPredicate<Player, String> accessCheck;
-
-  public void setAccessCheck(java.util.function.BiPredicate<Player, String> check) {
-    this.accessCheck = check;
-  }
-
-  /** Wartung einzelner Server: liefert die Ablehnung (MiniMessage) oder null. */
-  private volatile java.util.function.BiFunction<Player, String, String> joinGate = (p, s) -> null;
-
-  public void setJoinGate(java.util.function.BiFunction<Player, String, String> gate) {
-    this.joinGate = gate;
-  }
-
-  public String joinDenial(Player p, String server) {
-    return joinGate.apply(p, server);
-  }
-
-  /** Darf der Spieler auf den Server? (private Spieler-Server) */
-  public boolean mayJoin(Player p, String server) {
-    java.util.function.BiPredicate<Player, String> c = accessCheck;
-    return c == null || c.test(p, server);
-  }
-
-  public void handlePreConnect(ServerPreConnectEvent e) {
-    String name = e.getOriginalServer().getServerInfo().getName();
-    ManagedServer s = servers.get(name);
-    String gate = s == null ? null : joinDenial(e.getPlayer(), name);
-    if (gate != null) {
-      e.setResult(ServerPreConnectEvent.ServerResult.denied());
-      e.getPlayer().sendRichMessage(gate);
-      return;
-    }
-    if (s != null && !mayJoin(e.getPlayer(), name)) {
-      e.setResult(ServerPreConnectEvent.ServerResult.denied());
-      e.getPlayer().sendRichMessage(Msg.error("<white>" + name + "</white> ist privat – frag den Besitzer nach einer Einladung."));
-      return;
-    }
-    if (s != null && pregen.pregenActive(name)) {
-      e.setResult(ServerPreConnectEvent.ServerResult.denied());
-      if (!s.running && !isPending(name)) {
-        connectWhenReady(e.getPlayer(), name, ensureRunning(name)); // weckt ihn, Vorgenerierung läuft weiter
-      } else {
-        pregen.waitForPregen(e.getPlayer(), s);
-      }
-      return;
-    }
-    if (s != null && s.direct()) {
-      // Velocity kann diese Jar nicht weiterleiten – Spieler verbinden sich selbst
-      e.setResult(ServerPreConnectEvent.ServerResult.denied());
-      if (s.running && !isPending(name)) {
-        sendDirectHint(e.getPlayer(), s, false);
-      } else {
-        connectWhenReady(e.getPlayer(), name, ensureRunning(name));
-      }
-      return;
-    }
-    if (s == null || (s.running && !isPending(name))) {
-      return;
-    }
-    e.setResult(ServerPreConnectEvent.ServerResult.denied());
-    connectWhenReady(e.getPlayer(), name, ensureRunning(name));
-  }
-
-  /** Hält den Spieler auf dem Laufenden und verbindet ihn, sobald der Server antwortet. */
-  public void connectWhenReady(Player p, String name, CompletableFuture<RegisteredServer> f) {
-    long t0 = System.currentTimeMillis();
-    sendModpackHint(p, get(name));
-    p.sendRichMessage(Msg.info("<aqua>" + name + "</aqua> startet – du wirst automatisch verbunden …"));
-    ScheduledTask reminder = proxy.getScheduler().buildTask(plugin, () -> {
-      if (p.isActive()) {
-        long sec = (System.currentTimeMillis() - t0) / 1000;
-        p.sendRichMessage(Msg.info("… " + name + " fährt noch hoch (" + sec + " s)"));
-      }
-    }).delay(20, TimeUnit.SECONDS).repeat(20, TimeUnit.SECONDS).schedule();
-    f.whenComplete((rs, err) -> {
-      reminder.cancel();
-      if (err != null && !Msg.isExpected(err)) {
-        log.error("Start von " + name + " fehlgeschlagen", Msg.unwrap(err));
-      }
-      if (!p.isActive()) {
-        return;
-      }
-      if (err != null) {
-        p.sendRichMessage(Msg.error(Msg.describe(err)));
-        return;
-      }
-      ManagedServer ms = get(name);
-      if (ms != null && pregen.pregenActive(name)) {
-        pregen.waitForPregen(p, ms);
-        return;
-      }
-      if (ms != null && ms.direct()) {
-        sendDirectHint(p, ms, true);
-        return;
-      }
-      p.sendRichMessage(Msg.ok("<aqua>" + name + "</aqua> ist bereit – verbinde …"));
-      // kurz warten, damit ViaVersion die Version des frisch gestarteten Servers erkannt hat
-      proxy.getScheduler().buildTask(plugin, () -> {
-        if (p.isActive()) {
-          p.createConnectionRequest(rs).fireAndForget();
-        }
-      }).delay(Math.max(0, cfg.connectDelaySeconds()), TimeUnit.SECONDS).schedule();
-    });
-  }
-
-  private volatile java.util.function.Supplier<String> addressSupplier = () -> null;
-  private volatile Templates templates;
+  volatile java.util.function.Supplier<String> addressSupplier = () -> null;
+  volatile Templates templates;
   volatile NetworkState netState;
 
   public void setTemplates(Templates t) {
@@ -1621,7 +1304,7 @@ public final class ServerManager {
     this.netState = s;
   }
 
-  private boolean alwaysOn(String name) {
+  boolean alwaysOn(String name) {
     NetworkState n = netState;
     return n != null && n.isAlwaysOn(name);
   }
@@ -1632,7 +1315,7 @@ public final class ServerManager {
     this.events = e;
   }
 
-  private volatile PerformanceMonitor monitor;
+  volatile PerformanceMonitor monitor;
 
   /** Leistungsüberwachung übernimmt Lag-, RAM-, Platten- und Absturz-Warnungen. */
   public void setMonitor(PerformanceMonitor m) {
@@ -1668,188 +1351,12 @@ public final class ServerManager {
     this.addressSupplier = s;
   }
 
-  /** Adresse, über die man direkt auf diesen Server kommt (Name als erste Subdomain). */
-  public String directAddress(String name) {
-    String a = addressSupplier.get();
-    return name + "." + (a == null ? "<deine-ip>.nip.io" : a);
-  }
-
-  /** Adresse für Spieler: bei Direkt-Servern IP:Port, bei Mod-Servern die Subdomain. */
-  public String connectAddress(ManagedServer s) {
-    if (s.direct()) {
-      String a = addressSupplier.get();
-      String host = a == null ? "<server-ip>" : a.replaceFirst(":\\d+$", "");
-      return host + ":" + s.publicPort();
-    }
-    return directAddress(s.name);
-  }
-
-  /** Direkt-Server: Adresse zum Hinzufügen im Mehrspieler-Menü. */
-  void sendDirectHint(Player p, ManagedServer s, boolean ready) {
-    String addr = Msg.esc(connectAddress(s));
-    p.sendRichMessage(Msg.info((ready ? "<aqua>" + s.name + "</aqua> ist bereit. " : "")
-        + "<yellow>" + Msg.esc(s.options.getOrDefault("jarsoftware", "Diese Server-Jar"))
-        + "</yellow> läuft ohne Netzwerk-Anbindung – füge im Mehrspieler-Menü "
-        + "<click:copy_to_clipboard:'" + addr + "'><white><u>" + addr + "</u></white></click> hinzu "
-        + "<gray>(Klick kopiert)</gray>."));
-  }
-
-  /** Hinweis, dass Modpack-Server das Pack im Launcher und die Direktadresse brauchen. */
-  public void sendModpackHint(Player p, ManagedServer s) {
-    if (s != null && s.type.isModded()) {
-      String what = s.pack != null ? Msg.esc(s.pack) : "denselben Mods";
-      p.sendRichMessage(Msg.info("<yellow>Mod-Server:</yellow> starte einen Client mit <white>" + what
-          + "</white> (" + s.loader + " " + s.version + ") und verbinde dich direkt mit "
-          + "<white>" + Msg.esc(directAddress(s.name)) + "</white>"));
-    }
-  }
-
-  /**
-   * Wer sich über name.&lt;adresse&gt; verbindet, will direkt auf diesen Server.
-   * Liefert den Server oder null (→ Lobby).
-   */
-  public ManagedServer routeTarget(Player p) {
-    String host = p.getVirtualHost().map(InetSocketAddress::getHostString).orElse("");
-    int dot = host.indexOf('.');
-    if (dot <= 0) {
-      return null;
-    }
-    return servers.get(host.substring(0, dot).toLowerCase(Locale.ROOT));
-  }
-
-  /**
-   * Beim Login über eine Direktadresse: läuft der Server nicht, wird er gestartet und
-   * der Spieler bekommt eine Nachricht (Login muss abgebrochen werden – Start dauert zu lange).
-   * Liefert den Ablehnungsgrund oder null, wenn der Login weitergehen darf.
-   */
-  public String checkDirectLogin(Player p) {
-    ManagedServer s = routeTarget(p);
-    if (s == null) {
-      return null;
-    }
-    String gate = joinDenial(p, s.name);
-    if (gate != null) {
-      return s.name + " ist gerade in Wartung. Über die Lobby (" + (addressSupplier.get() == null ? "Hauptadresse"
-          : addressSupplier.get()) + ") kommst du auf die anderen Server.";
-    }
-    if (s.running && !isPending(s.name)) {
-      return null;
-    }
-    if (busy.contains(s.name)) {
-      return s.name + " wird gerade gestoppt. Bitte gleich nochmal versuchen.";
-    }
-    boolean already = isPending(s.name);
-    ensureRunning(s.name).exceptionally(t -> {
-      log.warn("Start von " + s.name + " (Direktverbindung) fehlgeschlagen: " + Msg.unwrap(t).getMessage());
-      return null;
-    });
-    String wait = s.type.isModded() ? "ein paar Minuten" : "etwa eine Minute";
-    return s.name + (already ? " startet noch" : " wird gestartet") + " – verbinde dich in " + wait
-        + " nochmal.";
-  }
-
   // ---------------------------------------------------------------- Client neuer als die Lobby
-
-  /** Protokoll/Version der Lobby (alle 30 s per Ping), 0/null = unbekannt. */
-  public volatile int lobbyProtocol;
-  public volatile String lobbyVersion;
-  private final Map<java.util.UUID, String> newerRoute = new ConcurrentHashMap<>();
-
-  void refreshLobbyVersion() {
-    try {
-      Optional<RegisteredServer> lobby = proxy == null ? Optional.empty() : proxy.getServer(cfg.lobbyServer());
-      if (lobby.isEmpty()) {
-        return;
-      }
-      ServerPing p = lobby.get().ping().get(5, TimeUnit.SECONDS);
-      if (p != null && p.getVersion() != null && p.getVersion().getProtocol() > 0) {
-        lobbyProtocol = p.getVersion().getProtocol();
-        lobbyVersion = parseMcVersion(p.getVersion().getName());
-      }
-    } catch (Exception e) {
-      // Lobby gerade nicht erreichbar – alter Stand bleibt
-    }
-  }
-
-  /**
-   * Client ist neuer als die Lobby (z. B. 26.4-Client, Lobby noch 26.3, ViaVersion kann 26.4 noch nicht):
-   * passender Server mit genau dieser Version – laufende zuerst, dann die mit den meisten Spielern.
-   */
-  public ManagedServer newerClientTarget(int clientProtocol, String clientVersion) {
-    int lp = lobbyProtocol;
-    if (lp <= 0 || clientProtocol <= lp) {
-      return null;
-    }
-    ManagedServer best = null;
-    for (ManagedServer s : servers.values()) {
-      if (s.direct() || pregen.pregenActive(s.name)) {
-        continue;
-      }
-      boolean match = (s.protocol > 0 && s.protocol == clientProtocol)
-          || (s.protocol <= 0 && clientVersion != null && clientVersion.equals(s.mcVersion));
-      if (!match) {
-        continue;
-      }
-      if (best == null || (s.running && !best.running)
-          || (s.running == best.running && playerCount(s) > playerCount(best))) {
-        best = s;
-      }
-    }
-    return best;
-  }
-
-  private static int playerCount(ManagedServer s) {
-    return s.registered == null ? 0 : s.registered.getPlayersConnected().size();
-  }
-
-  /**
-   * Beim Login: Client neuer als die Lobby → direkt auf einen passenden Server (läuft er nicht,
-   * wird er gestartet und der Login mit Hinweis beendet). Liefert den Ablehnungsgrund oder null.
-   */
-  public String checkNewerClient(Player p) {
-    if (routeTarget(p) != null || p.getProtocolVersion() == null) {
-      return null;
-    }
-    String cv = p.getProtocolVersion().getMostRecentSupportedVersion();
-    ManagedServer s = newerClientTarget(p.getProtocolVersion().getProtocol(), cv);
-    if (s == null || joinDenial(p, s.name) != null) {
-      return null; // nichts Passendes – vielleicht klappt es über ViaVersion
-    }
-    if (s.running && !isPending(s.name)) {
-      newerRoute.put(p.getUniqueId(), s.name);
-      return null;
-    }
-    if (busy.contains(s.name)) {
-      return s.name + " wird gerade gestoppt. Bitte gleich nochmal versuchen.";
-    }
-    ensureRunning(s.name).exceptionally(t -> {
-      log.warn("Start von " + s.name + " (Client " + cv + ") fehlgeschlagen: " + Msg.unwrap(t).getMessage());
-      return null;
-    });
-    return "Die Lobby läuft noch auf " + (lobbyVersion != null ? lobbyVersion : "einer älteren Version")
-        + " – dein Minecraft " + cv + " passt dort nicht. " + s.name + " (" + s.versionLabel()
-        + ") wird gestartet – verbinde dich in " + (s.type.isModded() ? "ein paar Minuten" : "etwa einer Minute")
-        + " nochmal, dann landest du direkt dort.";
-  }
-
-  /** Beim Login gemerkter Server für einen zu neuen Client (einmalig). */
-  public ManagedServer takeNewerRoute(Player p) {
-    String name = newerRoute.remove(p.getUniqueId());
-    ManagedServer s = name == null ? null : servers.get(name);
-    if (s == null) {
-      return null;
-    }
-    String lv = lobbyVersion;
-    CompletableFuture.delayedExecutor(3, TimeUnit.SECONDS).execute(() -> p.sendRichMessage(Msg.info(
-        "Die Lobby läuft noch auf " + Msg.esc(lv != null ? lv : "einer älteren Version")
-        + " – deshalb bist du direkt auf <aqua>" + s.name + "</aqua>. Andere Server mit deiner Version: <white>/mc list</white>.")));
-    return s;
-  }
 
   /** Alle 30 s: Zustand abgleichen und leere Server schlafen legen. */
   public void idleTick() {
     reloadNodesIfChanged();
-    refreshLobbyVersion();
+    routing.refreshLobbyVersion();
     BackupService bk = backups;
     if (bk != null) {
       try {
@@ -1864,12 +1371,12 @@ public final class ServerManager {
       log.warn("Abgleich mit Docker fehlgeschlagen: " + e.getMessage());
       return;
     }
-    collectStats();
-    keepAlwaysOnRunning();
-    checkNightlyRestart();
-    monitorTick();
+    health.collectStats();
+    schedules.keepAlwaysOnRunning();
+    schedules.checkNightlyRestart();
+    health.monitorTick();
     pregen.pregenTick();
-    powerTick();
+    schedules.powerTick();
     if (cfg.idleMinutes() <= 0) {
       return;
     }
@@ -1883,7 +1390,7 @@ public final class ServerManager {
         continue;
       }
       if (pregen.pregenActive(s.name) || !s.registered.getPlayersConnected().isEmpty()
-          || (s.direct() && directPlayers(s) != 0)) {
+          || (s.direct() && routing.directPlayers(s) != 0)) {
         emptySince.remove(s.name);
         continue;
       }
@@ -1899,110 +1406,6 @@ public final class ServerManager {
 
   // ---------------------------------------------------------------- Zeitpläne
 
-  private final Map<String, Long> alwaysOnFailedAt = new ConcurrentHashMap<>();
-  private volatile String lastNightlyRestartDay;
-
-  /** Server mit "immer an" starten, falls sie aus sind (Fehlversuche höchstens alle 10 min). */
-  private void keepAlwaysOnRunning() {
-    long now = System.currentTimeMillis();
-    for (ManagedServer s : servers.values()) {
-      if (!alwaysOn(s.name) || s.running || isPending(s.name) || busy.contains(s.name)) {
-        continue;
-      }
-      Long failed = alwaysOnFailedAt.get(s.name);
-      if (failed != null && now - failed < 600_000) {
-        continue;
-      }
-      log.info("Starte " + s.name + " (immer an)");
-      ensureRunning(s.name).exceptionally(t -> {
-        alwaysOnFailedAt.put(s.name, System.currentTimeMillis());
-        log.warn("Immer-an-Start von " + s.name + " fehlgeschlagen: " + Msg.unwrap(t).getMessage());
-        return null;
-      });
-    }
-  }
-
-  /** 5 Minuten vor der eingestellten Uhrzeit: Countdown und Neustart aller laufenden Server. */
-  private void checkNightlyRestart() {
-    NetworkState n = netState;
-    String t = n == null ? null : n.restartTime();
-    if (t == null) {
-      return;
-    }
-    java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneId.of(cfg.timezone()));
-    java.time.LocalTime at = java.time.LocalTime.parse(t);
-    java.time.ZonedDateTime target = now.with(at).withSecond(0).withNano(0);
-    if (target.isBefore(now)) {
-      target = target.plusDays(1); // z. B. 00:02, während es 23:58 ist
-    }
-    long secs = java.time.Duration.between(now, target).getSeconds();
-    String day = target.toLocalDate().toString();
-    if (secs > 0 && secs <= 300 && !day.equals(lastNightlyRestartDay)) {
-      lastNightlyRestartDay = day;
-      for (ManagedServer s : servers.values()) {
-        if (s.running && !isPending(s.name) && !busy.contains(s.name)) {
-          restart(s.name, (int) secs, "täglicher Neustart").exceptionally(x -> {
-            log.warn("Neustart von " + s.name + " fehlgeschlagen: " + Msg.unwrap(x).getMessage());
-            return null;
-          });
-        }
-      }
-    }
-  }
-
-  /** Nachricht an alle Spieler auf einem Server. */
-  private void tell(ManagedServer s, String miniMessage) {
-    if (s.registered != null) {
-      for (Player p : s.registered.getPlayersConnected()) {
-        p.sendRichMessage(miniMessage);
-      }
-    }
-  }
-
-  /**
-   * Neustart mit Countdown im Chat. Vanilla-Spieler landen kurz in der Lobby und werden
-   * danach automatisch zurückgeholt.
-   */
-  public CompletableFuture<Void> restart(String name, int delaySeconds, String reason) {
-    ManagedServer s = require(name);
-    if (!s.running) {
-      return CompletableFuture.failedFuture(new UserException("'" + s.name + "' läuft nicht."));
-    }
-    int delay = Math.max(0, Math.min(delaySeconds, 3600));
-    CompletableFuture<Void> done = new CompletableFuture<>();
-    for (int mark : new int[] {300, 120, 60, 30, 10, 5, 3, 2, 1}) {
-      if (mark <= delay) {
-        proxy.getScheduler().buildTask(plugin, () -> tell(s, Msg.PREFIX + "<yellow>Neustart ("
-            + Msg.esc(reason) + ") in <white>" + (mark >= 60 ? mark / 60 + " min" : mark + " s")
-            + "</white>.</yellow>")).delay(delay - mark, TimeUnit.SECONDS).schedule();
-      }
-    }
-    emit("🔄 **" + s.name + "** wird neu gestartet (" + DiscordBot.md(reason) + ")"
-        + (delay > 0 ? " in " + delay + " s" : ""), null);
-    proxy.getScheduler().buildTask(plugin, () -> {
-      List<java.util.UUID> back = new ArrayList<>();
-      if (s.registered != null && !s.type.isModded()) {
-        for (Player p : s.registered.getPlayersConnected()) {
-          back.add(p.getUniqueId());
-        }
-      }
-      stop(s.name, reason).thenCompose(v -> ensureRunning(s.name)).whenComplete((rs, err) -> {
-        if (err != null) {
-          done.completeExceptionally(err);
-          return;
-        }
-        for (Player p : proxy.getAllPlayers()) {
-          if (back.contains(p.getUniqueId())) {
-            p.sendRichMessage(Msg.ok(s.name + " ist wieder da – verbinde …"));
-            p.createConnectionRequest(rs).fireAndForget();
-          }
-        }
-        done.complete(null);
-      });
-    }).delay(delay, TimeUnit.SECONDS).schedule();
-    return done;
-  }
-
   // ---------------------------------------------------------------- Klonen, Zurücksetzen, Map, Plugins
 
   public int onlinePlayers() {
@@ -2015,56 +1418,10 @@ public final class ServerManager {
     return l;
   }
 
-  private ManagedServer requireStopped(String name) {
-    ManagedServer s = require(name);
-    if (s.running || isPending(s.name) || busy.contains(s.name)) {
-      throw new UserException("'" + s.name + "' muss dafür gestoppt sein: /mc stop " + s.name);
-    }
-    return s;
-  }
-
-  /** Arbeitsordner für Dateioperationen: lokal der Server-Ordner, sonst ein Zwischenordner. */
-  private Path stage(ManagedServer s) throws IOException {
-    return s.remote() ? Files.createTempDirectory("mcnet-stage-") : cfg.serversDir().resolve(s.name);
-  }
-
-  /** Zwischenordner zum Knoten übertragen und aufräumen (lokal: nichts zu tun). */
-  private void commit(ManagedServer s, Path stage) throws IOException {
-    if (s.remote()) {
-      try {
-        filesOf(s).push(stage, s.name);
-      } finally {
-        deleteRecursively(stage);
-      }
-    }
-  }
-
-  private void discard(ManagedServer s, Path stage) {
-    if (s.remote()) {
-      try {
-        deleteRecursively(stage);
-      } catch (IOException ignored) {
-        // egal
-      }
-    }
-  }
-
-  /** Vorhandene Welten nach world.old-&lt;zeit&gt; schieben (für entfernte Knoten). */
-  private void moveWorldsAside(ManagedServer s) throws IOException {
-    ServerFiles fs = filesOf(s);
-    long ts = System.currentTimeMillis() / 1000;
-    for (ServerFiles.FileInfo f : fs.list(s.name)) {
-      if (f.dir() && (f.name().equals("world") || f.name().equals("world_nether")
-          || f.name().equals("world_the_end"))) {
-        fs.move(s.name + "/" + f.name(), s.name + "/" + f.name() + ".old-" + ts);
-      }
-    }
-  }
-
   /** Kopiert einen (gestoppten) Server samt Welt unter neuem Namen (auf demselben Knoten). */
   public CompletableFuture<RegisteredServer> cloneServer(String source, String target, String owner,
       Consumer<String> progress) {
-    ManagedServer src = requireStopped(source);
+    ManagedServer src = worlds.requireStopped(source);
     Map<String, String> opts = new LinkedHashMap<>(src.options);
     opts.remove("map");      // Welt kommt aus der Kopie
     opts.remove("template"); // Dateien ebenso
@@ -2106,683 +1463,29 @@ public final class ServerManager {
     });
   }
 
-  /** Welt neu: Map/Vorlage erneut einsetzen oder ganz neu generieren lassen. */
-  public CompletableFuture<Void> reset(String name, Consumer<String> progress) {
-    ManagedServer s = requireStopped(name);
-    return runBusy(s.name, () -> {
-      ServerFiles fs = filesOf(s);
-      Path stage = null;
-      try {
-        for (ServerFiles.FileInfo f : fs.list(s.name)) {
-          if (f.dir() && (FileUtils.isWorldDir(f.name()) || f.name().startsWith("world.old-"))) {
-            fs.delete(s.name + "/" + f.name());
-          }
-        }
-        String map = s.options.get("map");
-        String tpl = s.options.get("template");
-        Templates t = templates;
-        if (map != null) {
-          stage = stage(s);
-          MapInstaller.install(map, stage, progress);
-          commit(s, stage);
-        } else if (tpl != null && t != null && t.get(tpl) != null && t.get(tpl).withWorld()) {
-          progress.accept("Setze Welt aus Vorlage " + tpl + " ein …");
-          stage = stage(s);
-          FileUtils.copyTree(t.filesDir(tpl), stage, rel -> {
-            String top = rel.contains("/") ? rel.substring(0, rel.indexOf('/')) : rel;
-            return FileUtils.isWorldDir(top);
-          });
-          commit(s, stage);
-        } else {
-          progress.accept("Welt gelöscht – beim nächsten Start wird eine neue erzeugt"
-              + (s.options.containsKey("seed") ? " (gleicher Seed)." : "."));
-        }
-      } catch (IOException e) {
-        if (stage != null) {
-          discard(s, stage);
-        }
-        throw new UserException("Zurücksetzen fehlgeschlagen: " + e.getMessage());
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new UserException("Abgebrochen");
-      }
-      emit("♻️ Welt von **" + s.name + "** wurde zurückgesetzt", null);
-    });
-  }
-
-  /** Neue Map für einen bestehenden (gestoppten) Server; merkt sie sich fürs Zurücksetzen. */
-  public CompletableFuture<Void> replaceMap(String name, String url, Consumer<String> progress) {
-    ManagedServer s = requireStopped(name);
-    String u = MapInstaller.check(url);
-    return runBusy(s.name, () -> {
-      Path stage = null;
-      try {
-        if (s.remote()) {
-          moveWorldsAside(s);
-        }
-        stage = stage(s);
-        MapInstaller.install(u, stage, progress);
-        commit(s, stage);
-        stage = null;
-        recreateContainer(s, () -> s.options.put("map", u));
-      } catch (IOException e) {
-        throw new UserException("Map-Wechsel fehlgeschlagen: " + e.getMessage());
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new UserException("Abgebrochen");
-      } finally {
-        if (stage != null) {
-          discard(s, stage);
-        }
-      }
-    });
-  }
-
-  /** Passt das Speichermodell des Containers (MEMORY= vs. INIT/MAX_MEMORY) nicht mehr zur Einstellung? */
-  public boolean memoryModeOutdated(Map<String, Object> info) {
-    Object env = info == null ? null : Json.obj(info.get("Config")).get("Env");
-    if (!(env instanceof List<?> l) || l.isEmpty()) {
-      return false; // unbekannt – nichts anfassen
-    }
-    boolean fixed = l.stream().anyMatch(e -> String.valueOf(e).startsWith("MEMORY="));
-    boolean dynamic = l.stream().anyMatch(e -> String.valueOf(e).startsWith("MAX_MEMORY="));
-    return cfg.dynamicHeap() ? fixed && !dynamic : dynamic && !fixed;
-  }
-
   /** Container mit geänderten Labels/Optionen neu anlegen (Daten bleiben im Ordner). */
-  private void recreateContainer(ManagedServer s, Runnable change) {
+  void recreateContainer(ManagedServer s, Runnable change) {
     DockerClient docker = dockerOf(s);
     Map<String, Object> info = docker.inspect(s.container());
     String image = info == null ? cfg.image() + ":" + MinecraftVersions.javaTag(s.version)
         : String.valueOf(Json.obj(info.get("Config")).get("Image"));
     change.run();
     docker.remove(s.container());
-    docker.create(s.container(), buildSpec(s, image, s.options), image);
-  }
-
-  /** Lädt eine hochgeladene Welt-Zip in einen gestoppten Server (alte Welt → world.old-*). */
-  public CompletableFuture<Void> installWorldZip(String name, Path zip) {
-    ManagedServer s = requireStopped(name);
-    return runBusy(s.name, () -> {
-      Path stage = null;
-      try {
-        if (s.remote()) {
-          moveWorldsAside(s);
-        }
-        stage = stage(s);
-        MapInstaller.extractWorld(zip, stage);
-        commit(s, stage);
-        stage = null;
-        if (s.options.containsKey("map")) {
-          recreateContainer(s, () -> s.options.remove("map"));
-        }
-      } catch (IOException e) {
-        throw new UserException("Welt-Upload fehlgeschlagen: " + e.getMessage());
-      } finally {
-        if (stage != null) {
-          discard(s, stage);
-        }
-      }
-      emit("🌍 **" + s.name + "** hat eine neue Welt bekommen", null);
-    });
-  }
-
-  public CompletableFuture<List<PluginBrowser.Hit>> pluginSearch(String name, String query) {
-    ManagedServer s = require(name);
-    return CompletableFuture.supplyAsync(() -> {
-      try {
-        return PluginBrowser.search(query, s, PluginBrowser.gameVersion(s, filesOf(s)));
-      } catch (IOException e) {
-        throw new UserException("Suche fehlgeschlagen: " + e.getMessage());
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new UserException("Abgebrochen");
-      }
-    }, executor);
-  }
-
-  public CompletableFuture<String> pluginInstall(String name, String slug) {
-    ManagedServer s = require(name);
-    if (!slug.matches("[A-Za-z0-9_\\-]{1,64}")) {
-      throw new UserException("Ungültiger Projektname.");
-    }
-    return CompletableFuture.supplyAsync(() -> {
-      Path stage = null;
-      try {
-        String version = PluginBrowser.gameVersion(s, filesOf(s));
-        stage = stage(s);
-        String file = ModpackInstaller.downloadMod(slug, PluginBrowser.loaders(s), version,
-            stage.resolve(PluginBrowser.folder(s)));
-        commit(s, stage);
-        stage = null;
-        return file;
-      } catch (IOException e) {
-        throw new UserException("Installation fehlgeschlagen: " + e.getMessage());
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new UserException("Abgebrochen");
-      } finally {
-        if (stage != null) {
-          discard(s, stage);
-        }
-      }
-    }, executor);
-  }
-
-  public List<String> installedPlugins(String name) {
-    ManagedServer s = require(name);
-    try {
-      return PluginBrowser.installed(filesOf(s), s);
-    } catch (IOException e) {
-      throw new UserException("Liste nicht lesbar: " + e.getMessage());
-    }
-  }
-
-  public boolean removePlugin(String name, String file) {
-    ManagedServer s = require(name);
-    try {
-      return PluginBrowser.remove(filesOf(s), s, file);
-    } catch (IOException e) {
-      throw new UserException("Entfernen fehlgeschlagen: " + e.getMessage());
-    }
-  }
-
-  /** Dateien eines Servers in eine Vorlage übernehmen. */
-  public CompletableFuture<Void> snapshotTemplate(String server, String template, boolean withWorld) {
-    ManagedServer s = require(server);
-    Templates t = templates;
-    if (t == null) {
-      throw new UserException("Vorlagen sind nicht verfügbar.");
-    }
-    return CompletableFuture.runAsync(() -> {
-      try {
-        t.snapshot(filesOf(s), s.name, template, withWorld);
-      } catch (IOException e) {
-        throw new UserException("Speichern fehlgeschlagen: " + e.getMessage());
-      }
-    }, executor);
+    docker.create(s.container(), containers.buildSpec(s, image, s.options), image);
   }
 
   // ---------------------------------------------------------------- Dateien (Dashboard)
 
-  private String rel(ManagedServer s, String sub) {
-    if (sub == null || sub.isBlank() || sub.equals("/") || sub.equals(".")) {
-      return s.name;
-    }
-    return s.name + "/" + ServerFiles.check(sub);
-  }
-
-  public List<ServerFiles.FileInfo> listFiles(String server, String sub) throws IOException {
-    ManagedServer s = require(server);
-    return filesOf(s).list(rel(s, sub));
-  }
-
-  public byte[] readFile(String server, String sub, int max) throws IOException {
-    ManagedServer s = require(server);
-    return filesOf(s).read(rel(s, sub), max);
-  }
-
-  public void writeFile(String server, String sub, java.io.InputStream in, long size) throws IOException {
-    ManagedServer s = require(server);
-    if (sub == null || sub.isBlank()) {
-      throw new UserException("Dateiname fehlt.");
-    }
-    filesOf(s).write(rel(s, sub), in, size);
-  }
-
-  public void deleteFile(String server, String sub) throws IOException {
-    ManagedServer s = require(server);
-    if (sub == null || sub.isBlank()) {
-      throw new UserException("Den ganzen Server löschst du mit /mc delete.");
-    }
-    filesOf(s).delete(rel(s, sub));
-  }
-
-  /** Mehrere RCON-Befehle über eine Verbindung (z. B. Spielerpositionen für die Live-Karte). */
-  /** Für Tests: RCON ersetzen. */
-  public interface RconFn {
-    List<String> run(ManagedServer s, List<String> commands) throws IOException;
-  }
-
-  public volatile RconFn rconHook;
-
-  public List<String> rcon(ManagedServer s, List<String> commands) throws IOException {
-    RconFn hook = rconHook;
-    if (hook != null) {
-      return hook.run(s, commands);
-    }
-    String password = s.rconPassword != null ? s.rconPassword : readRconPasswordFile(s);
-    if (password == null) {
-      throw new IOException("Kein RCON-Passwort für " + s.name);
-    }
-    return RconClient.run(rconHost(s), rconPort(s), password, commands);
-  }
-
-  /** Ist der Knoten des Servers gerade erreichbar (ohne ihn aufzuwecken)? */
-  public boolean nodeAwake(ManagedServer s) {
-    NodeRegistry.Node n = nodeOf(s);
-    return n.local() || (n.online && !n.poweredOff);
-  }
-
-  /** RCON-Befehl (für die Web-Konsole). */
-  public CompletableFuture<String> console(String server, String command) {
-    ManagedServer s = require(server);
-    return CompletableFuture.supplyAsync(() -> {
-      if (!s.running) {
-        throw new UserException("'" + s.name + "' läuft nicht.");
-      }
-      String password = s.rconPassword != null ? s.rconPassword : readRconPasswordFile(s);
-      if (password == null) {
-        throw new UserException("Kein RCON-Passwort für " + s.name + " gefunden.");
-      }
-      try {
-        return RconClient.run(rconHost(s), rconPort(s), password, List.of(command)).get(0);
-      } catch (IOException e) {
-        throw new UserException("RCON zu " + s.name + " fehlgeschlagen: " + e.getMessage());
-      }
-    }, executor);
-  }
-
-  public CompletableFuture<String> logsAsync(ManagedServer s, int lines) {
-    return CompletableFuture.supplyAsync(() -> dockerOf(s).logs(s.container(), lines), executor);
-  }
-
   // ---------------------------------------------------------------- Strom (Proxmox)
 
-  /** Knoten mit Proxmox-Steuerung herunterfahren, wenn dort länger nichts läuft. */
-  private void powerTick() {
-    long now = System.currentTimeMillis();
-    for (NodeRegistry.Node n : nodes.remote()) {
-      if (n.proxmox == null || !n.online || n.powerIdleMinutes <= 0) {
-        n.idleSince = 0;
-        continue;
-      }
-      boolean active = servers.values().stream().anyMatch(x -> x.node.equals(n.name)
-          && (x.running || isPending(x.name) || busy.contains(x.name) || alwaysOn(x.name)));
-      if (active) {
-        n.idleSince = 0;
-        continue;
-      }
-      if (n.idleSince == 0) {
-        n.idleSince = now;
-        continue;
-      }
-      if (now - n.idleSince >= n.powerIdleMinutes * 60_000L) {
-        n.idleSince = 0;
-        executor.execute(() -> {
-          synchronized (n) {
-            try {
-              n.proxmox.shutdown();
-              n.poweredOff = true;
-              n.online = false;
-              log.info("Knoten " + n.name + " heruntergefahren (seit " + n.powerIdleMinutes
-                  + " min kein Server aktiv)");
-            } catch (IOException | RuntimeException e) {
-              log.warn("Knoten " + n.name + " herunterfahren fehlgeschlagen: " + e.getMessage());
-            }
-          }
-        });
-      }
-    }
-  }
-
-  /** Knoten von Hand hochfahren (/mc nodes wake). */
-  public CompletableFuture<Void> wakeNode(String name) {
-    NodeRegistry.Node n = nodes.get(name);
-    if (n == null || n.local()) {
-      throw new UserException("Knoten '" + name + "' gibt es nicht.");
-    }
-    return CompletableFuture.runAsync(() -> wake(n, m -> { }), executor);
-  }
-
   // ---------------------------------------------------------------- Umzug
-
-  /** Gestoppten Server samt Welt auf einen anderen Knoten verschieben. */
-  public CompletableFuture<Void> moveServer(String name, String target, Consumer<String> progress) {
-    ManagedServer s = requireStopped(name);
-    NodeRegistry.Node from = nodeOf(s);
-    NodeRegistry.Node to = nodes.get(target);
-    if (to == null) {
-      throw new UserException("Knoten '" + target + "' gibt es nicht. /mc nodes");
-    }
-    if (to.name.equals(from.name)) {
-      throw new UserException("'" + s.name + "' liegt schon auf " + to.name + ".");
-    }
-    if (s.direct() && !to.local()) {
-      throw new UserException("Server mit Direktverbindung laufen nur auf dem Hauptserver.");
-    }
-    if (!to.local()) {
-      int need = (int) (MinecraftVersions.containerLimitBytes(MinecraftVersions.parseRamMb(s.ram)) / 1048576);
-      if (need > to.maxRamMb) {
-        throw new UserException("'" + s.name + "' braucht " + HostStats.gb(need) + ", das Budget von "
-            + to.name + " ist " + HostStats.gb(to.maxRamMb) + ".");
-      }
-    }
-    return runBusy(s.name, () -> {
-      wake(from, progress);
-      wake(to, progress);
-      Path tmp = null;
-      String oldNode = s.node;
-      int oldPort = s.port;
-      int oldRcon = s.rconPort;
-      try {
-        if (to.files.exists(s.name)) {
-          throw new UserException("Auf " + to.name + " gibt es schon einen Ordner '" + s.name + "'.");
-        }
-        progress.accept("Kopiere " + s.name + " von " + label(from) + " nach " + label(to) + " …");
-        if (from.local()) {
-          to.files.push(cfg.serversDir().resolve(s.name), s.name);
-        } else if (to.local()) {
-          from.files.pull(s.name, cfg.serversDir().resolve(s.name), r -> true);
-        } else {
-          tmp = Files.createTempDirectory("mcnet-move-");
-          from.files.pull(s.name, tmp, r -> true);
-          to.files.push(tmp, s.name);
-        }
-        String image = imageFor(s);
-        s.node = to.name;
-        if (to.local()) {
-          s.port = 0;
-          s.rconPort = 0;
-        } else {
-          allocatePorts(s, to);
-        }
-        try {
-          progress.accept("Lege Container auf " + label(to) + " an …");
-          to.docker.create(s.container(), buildSpec(s, image, s.options), image);
-        } catch (RuntimeException e) {
-          s.node = oldNode;
-          s.port = oldPort;
-          s.rconPort = oldRcon;
-          try {
-            to.files.delete(s.name);
-          } catch (IOException | RuntimeException ignored) {
-            // best effort
-          }
-          throw e;
-        }
-        from.docker.remove(s.container());
-        from.files.delete(s.name);
-        unregister(s);
-        register(s);
-        log.info(s.name + " umgezogen: " + oldNode + " → " + to.name);
-        emit("🚚 **" + s.name + "** ist umgezogen: " + label(from) + " → " + label(to), null);
-      } catch (IOException e) {
-        throw new UserException("Umzug fehlgeschlagen: " + e.getMessage());
-      } finally {
-        if (tmp != null) {
-          try {
-            deleteRecursively(tmp);
-          } catch (IOException ignored) {
-            // egal
-          }
-        }
-      }
-    });
-  }
-
-  private static String label(NodeRegistry.Node n) {
-    return n.local() ? "Hetzner" : n.name;
-  }
 
   /** Passendes Image für den aktuellen Stand des Servers (Java-Version). */
   // ---------------------------------------------------------------- Vorgenerierung (Chunky)
 
-  /** Spieler auf einem Direkt-Server (per RCON "list"); -1 = unbekannt, dann nicht schlafen legen. */
-  int directPlayers(ManagedServer s) {
-    try {
-      List<String> out = rcon(s, List.of("list"));
-      java.util.regex.Matcher m = Pattern.compile("(\\d+)").matcher(out.isEmpty() ? "" : out.get(0));
-      int n = m.find() ? Integer.parseInt(m.group(1)) : -1;
-      s.directPlayers = Math.max(0, n);
-      return n;
-    } catch (IOException | RuntimeException e) {
-      return -1;
-    }
-  }
-
-  String imageFor(ManagedServer s) {
-    String java = s.options.get("java");
-    return cfg.image() + ":" + (java != null ? "java" + java
-        : s.type.isModded() ? ModpackInstaller.javaTag(s.loader, s.version) : MinecraftVersions.javaTag(s.version));
-  }
-
   // ---------------------------------------------------------------- Updates
 
-  private final Map<String, UpdateChecker.Update> updates = new ConcurrentHashMap<>();
-  private volatile String cfApiKey;
-
-  public void setCurseForgeKey(String key) {
-    this.cfApiKey = key == null || key.isBlank() ? null : key.trim();
-  }
-
-  public UpdateChecker.Update updateFor(String name) {
-    return updates.get(name);
-  }
-
-  /** Neueste Modpack-Version festhalten, damit sie sich nicht von selbst aktualisiert. */
-  private void pinPack(ManagedServer s, Consumer<String> progress) {
-    try {
-      UpdateChecker.PackVersion v = UpdateChecker.fetchPack(ModpackInstaller.parse(s.pack), cfApiKey);
-      if (v != null && v.id() != null) {
-        s.options.put("packversion", v.id());
-        if (v.label() != null) {
-          s.options.put("packlabel", v.label().length() > 60 ? v.label().substring(0, 60) : v.label());
-        }
-        progress.accept("Modpack-Version " + (v.label() == null ? v.id() : v.label()) + " wird festgehalten.");
-      }
-    } catch (IOException | RuntimeException e) {
-      log.info(s.name + ": Pack-Version nicht ermittelbar (" + e.getMessage() + ") – aktualisiert sich selbst");
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    }
-  }
-
-  /** Alle Server auf neuere Versionen prüfen (Paper/Purpur/Fabric mit fester Version, Modpacks). */
-  public void checkUpdates() {
-    Map<ServerType, String> latest = new java.util.EnumMap<>(ServerType.class);
-    for (ManagedServer s : List.copyOf(servers.values())) {
-      try {
-        UpdateChecker.Update u = null;
-        if (s.type == ServerType.MODPACK) {
-          String pinned = s.options.get("packversion");
-          if (pinned != null) {
-            UpdateChecker.PackVersion v = UpdateChecker.fetchPack(ModpackInstaller.parse(s.pack), cfApiKey);
-            if (v != null && v.id() != null && !v.id().equals(pinned)) {
-              u = new UpdateChecker.Update("pack", s.options.getOrDefault("packlabel", pinned), v.label(), v.id());
-            }
-          }
-        } else if ((s.type == ServerType.PAPER || s.type == ServerType.PURPUR || s.type == ServerType.FABRIC)
-            && UpdateChecker.RELEASE.matcher(s.version).matches()) {
-          String l = latest.get(s.type);
-          if (l == null && !latest.containsKey(s.type)) {
-            l = UpdateChecker.fetchLatest(s.type);
-            latest.put(s.type, l);
-          }
-          if (l != null && UpdateChecker.compare(l, s.version) > 0) {
-            u = new UpdateChecker.Update("version", s.version, l, l);
-          }
-        }
-        if (u == null) {
-          updates.remove(s.name);
-          continue;
-        }
-        updates.put(s.name, u);
-        if (netState != null && !u.toId().equals(netState.updateNotified(s.name))) {
-          netState.setUpdateNotified(s.name, u.toId());
-          emit("⬆️ Update für **" + s.name + "**: " + DiscordBot.md(u.from()) + " → " + DiscordBot.md(u.to())
-              + " – im Dashboard oder mit /mc update " + s.name, null);
-        }
-      } catch (IOException | RuntimeException e) {
-        log.debug("Update-Prüfung " + s.name + ": " + e.getMessage());
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        return;
-      }
-    }
-  }
-
-  /** Bekanntes Update einspielen: kurz stoppen, Container neu, wieder starten. */
-  public CompletableFuture<Void> applyUpdate(String name, Consumer<String> progress) {
-    ManagedServer s = require(name);
-    UpdateChecker.Update u = updates.get(s.name);
-    if (u == null) {
-      throw new UserException("Für '" + s.name + "' ist kein Update bekannt. /mc updates prüft neu.");
-    }
-    boolean wasRunning = s.running;
-    CompletableFuture<Void> stopped = wasRunning ? stop(s.name, "Update auf " + u.to()) : CompletableFuture.completedFuture(null);
-    return stopped.thenCompose(v -> runBusy(s.name, () -> {
-      progress.accept("Aktualisiere " + s.name + ": " + u.from() + " → " + u.to() + " …");
-      DockerClient docker = dockerOf(s);
-      if (u.kind().equals("version")) {
-        s.version = u.toId();
-      } else {
-        s.options.put("packversion", u.toId());
-        s.options.put("packlabel", u.to() == null ? u.toId() : u.to());
-      }
-      String image = imageFor(s);
-      docker.remove(s.container());
-      docker.create(s.container(), buildSpec(s, image, s.options), image);
-      updates.remove(s.name);
-      emit("⬆️ **" + s.name + "** aktualisiert: " + DiscordBot.md(u.from()) + " → " + DiscordBot.md(u.to()), null);
-    })).thenCompose(v -> wasRunning ? ensureRunning(s.name).thenApply(x -> (Void) null)
-        : CompletableFuture.completedFuture(null));
-  }
-
   // ---------------------------------------------------------------- Überwachung
-
-  private int tick;
-  private final Map<String, Integer> lowTps = new ConcurrentHashMap<>();
-  private final Set<String> tpsAlerted = ConcurrentHashMap.newKeySet();
-  private final Map<String, Long> alertAt = new ConcurrentHashMap<>();
-
-  private void monitorTick() {
-    tick++;
-    if (tick % 2 == 0 && monitor == null) {
-      checkTps(); // ohne Leistungsüberwachung (Tests): einfache TPS-Warnung wie früher
-    }
-    if (tick % 20 == 1) {
-      executor.execute(this::checkDisks);
-    }
-    if (tick % 720 == 4) {
-      executor.execute(this::checkUpdates);
-    }
-  }
-
-  private boolean cooldown(String key, long ms) {
-    long now = System.currentTimeMillis();
-    Long last = alertAt.get(key);
-    if (last != null && now - last < ms) {
-      return false;
-    }
-    alertAt.put(key, now);
-    return true;
-  }
-
-  private void checkTps() {
-    for (ManagedServer s : servers.values()) {
-      String cmd = UpdateChecker.tpsCommand(s);
-      if (!s.running || cmd == null || isPending(s.name) || busy.contains(s.name) || s.rconPassword == null) {
-        s.tps = null;
-        continue;
-      }
-      executor.execute(() -> {
-        Double tps;
-        try {
-          tps = UpdateChecker.parseTps(RconClient.run(rconHost(s), rconPort(s), s.rconPassword, List.of(cmd)).get(0));
-        } catch (IOException | RuntimeException e) {
-          return;
-        }
-        s.tps = tps;
-        if (tps == null) {
-          return;
-        }
-        String t = String.format(Locale.GERMANY, "%.1f", tps);
-        if (tps < 15) {
-          int n = lowTps.merge(s.name, 1, Integer::sum);
-          if (n >= 3 && cooldown("tps:" + s.name, 30 * 60_000L)) {
-            tpsAlerted.add(s.name);
-            emit("🐢 **" + s.name + "** laggt: TPS " + t + " (seit " + n + " Messungen unter 15)", null);
-          }
-        } else {
-          lowTps.remove(s.name);
-          if (tps >= 18 && tpsAlerted.remove(s.name)) {
-            emit("✅ **" + s.name + "** läuft wieder flüssig (TPS " + t + ")", null);
-          }
-        }
-      });
-    }
-  }
-
-  private void checkDisks() {
-    for (NodeRegistry.Node n : nodes.all()) {
-      if (!n.online) {
-        continue;
-      }
-      try {
-        int pct = n.files.diskPercent();
-        n.diskPercent = pct;
-        if (monitor == null && pct >= 90 && cooldown("disk:" + n.name, 6 * 3600_000L)) {
-          emit("💾 Platte auf **" + label(n) + "** ist zu " + pct + " % voll", null);
-        }
-      } catch (IOException | RuntimeException e) {
-        log.debug("Plattenplatz " + n.name + ": " + e.getMessage());
-      }
-    }
-  }
-
-  /** RAM/CPU aller laufenden Server messen (asynchron, alle 30 s). */
-  void collectStats() {
-    for (ManagedServer s : servers.values()) {
-      if (!s.running) {
-        s.usage = null;
-        continue;
-      }
-      executor.execute(() -> {
-        try {
-          s.usage = dockerOf(s).stats(s.container());
-        } catch (RuntimeException e) {
-          s.usage = null;
-        }
-      });
-    }
-  }
-
-  /** "RAM 3,1/7,5 GB · CPU 40 %" oder leer. */
-  public static String usageText(ManagedServer s) {
-    DockerClient.Usage u = s.usage;
-    if (!s.running || u == null) {
-      return "";
-    }
-    return "RAM " + HostStats.gb(u.memMb()).replace(" GB", "") + "/" + HostStats.gb(u.limitMb())
-        + " · CPU " + Math.round(u.cpuPercent()) + " %";
-  }
-
-  private static boolean hasProxyMod(ServerFiles fs, String name) {
-    try {
-      return fs.list(name + "/mods").stream().anyMatch(f -> isProxyMod(f.name()));
-    } catch (IOException | RuntimeException e) {
-      return false;
-    }
-  }
-
-  private static boolean isProxyMod(String fileName) {
-    String n = fileName.toLowerCase(Locale.ROOT);
-    return n.contains("proxy-compatible-forge") || n.contains("proxycompatibleforge")
-        || n.startsWith("pcf") || n.contains("fabricproxy-lite");
-  }
-
-  private static boolean hasProxyMod(Path dir) {
-    try (Stream<Path> files = Files.list(dir.resolve("mods"))) {
-      return files.anyMatch(f -> {
-        String n = f.getFileName().toString().toLowerCase(Locale.ROOT);
-        return n.contains("proxy-compatible-forge") || n.contains("proxycompatibleforge")
-            || n.startsWith("pcf") || n.contains("fabricproxy-lite");
-      });
-    } catch (IOException e) {
-      return false;
-    }
-  }
 
   public void shutdown() {
     if (cfg.stopOnShutdown()) {
@@ -2827,5 +1530,41 @@ public final class ServerManager {
 
   public PregenService pregen() {
     return pregen;
+  }
+
+  public ConnectionRouter routing() {
+    return routing;
+  }
+
+  public ServerScheduler schedules() {
+    return schedules;
+  }
+
+  public WorldOperations worlds() {
+    return worlds;
+  }
+
+  public PluginOperations plugins() {
+    return plugins;
+  }
+
+  public ServerAccess access() {
+    return access;
+  }
+
+  public ServerMover mover() {
+    return mover;
+  }
+
+  public UpdateService updater() {
+    return updater;
+  }
+
+  HealthWatch health() {
+    return health;
+  }
+
+  public ContainerSpecs containers() {
+    return containers;
   }
 }

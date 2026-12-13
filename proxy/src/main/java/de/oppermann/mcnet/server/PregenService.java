@@ -7,22 +7,7 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.proxy.server.ServerInfo;
 import com.velocitypowered.api.proxy.server.ServerPing;
 import com.velocitypowered.api.scheduler.ScheduledTask;
-import de.oppermann.mcnet.backup.BackupService;
-import de.oppermann.mcnet.common.Json;
-import de.oppermann.mcnet.config.Settings;
-import de.oppermann.mcnet.content.ModpackCreator;
-import de.oppermann.mcnet.content.PluginBrowser;
-import de.oppermann.mcnet.content.PluginPacks;
-import de.oppermann.mcnet.discord.DiscordBot;
-import de.oppermann.mcnet.docker.DockerClient;
-import de.oppermann.mcnet.monitor.PerformanceMonitor;
-import de.oppermann.mcnet.node.HostStats;
-import de.oppermann.mcnet.node.NodeRegistry;
-import de.oppermann.mcnet.node.ProxmoxClient;
-import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.state.NetworkState;
-import de.oppermann.mcnet.stats.GameStats;
-import de.oppermann.mcnet.util.FileUtils;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
@@ -167,7 +152,7 @@ public final class PregenService {
     cmds.addAll(List.of("chunky center 0 0", "chunky radius " + p.radius(), "chunky start", "chunky confirm"));
     for (int attempt = 1; attempt <= 5; attempt++) {
       try {
-        mgr.rcon(s, cmds);
+        mgr.access().rcon(s, cmds);
         boolean first = !p.started();
         mgr.netState.setPregen(s.name, new NetworkState.Pregen(p.radius(), p.border(), true, p.percent(), p.eta()));
         mgr.log.info(s.name + ": Vorgenerierung gestartet (Radius " + p.radius() + ")");
@@ -202,7 +187,7 @@ public final class PregenService {
       }
       String out;
       try {
-        List<String> o = mgr.rcon(s, List.of("chunky progress"));
+        List<String> o = mgr.access().rcon(s, List.of("chunky progress"));
         out = o.isEmpty() ? "" : o.get(0).replaceAll("§.", "");
       } catch (IOException e) {
         continue;
@@ -292,7 +277,7 @@ public final class PregenService {
     return CompletableFuture.runAsync(() -> {
       if (s.running) {
         try {
-          mgr.rcon(s, List.of("chunky cancel", "chunky confirm"));
+          mgr.access().rcon(s, List.of("chunky cancel", "chunky confirm"));
         } catch (IOException e) {
           mgr.log.warn(s.name + ": chunky cancel fehlgeschlagen: " + e.getMessage());
         }

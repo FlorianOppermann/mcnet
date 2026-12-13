@@ -6,6 +6,7 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.moderation.AuditLog;
 import de.oppermann.mcnet.node.HostStats;
+import de.oppermann.mcnet.server.HealthWatch;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.social.NetworkChat;
@@ -168,7 +169,7 @@ public final class DiscordBot {
                   // Standard
                 }
               }
-              f = mgr.restart(arg, sec, "über Discord von " + mc);
+              f = mgr.schedules().restart(arg, sec, "über Discord von " + mc);
             }
           }
         } catch (UserException ex) {
@@ -522,7 +523,7 @@ public final class DiscordBot {
         text = "schläft";
       }
       String type = s.pack != null ? "Modpack (" + s.loader + " " + s.version + ")" : s.type.id() + " " + s.version;
-      String use = ServerManager.usageText(s);
+      String use = HealthWatch.usageText(s);
       d.append(icon).append(" **").append(md(s.name)).append("** · ").append(text)
           .append(" · ").append(md(type)).append(use.isEmpty() ? "" : " · " + use).append('\n');
     }

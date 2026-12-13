@@ -22,6 +22,7 @@ import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.server.Templates;
 import de.oppermann.mcnet.server.UpdateChecker;
+import de.oppermann.mcnet.server.UpdateService;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.stats.GameStats;
 import de.oppermann.mcnet.stats.PlaytimeStats;
@@ -147,8 +148,8 @@ public class DashboardDemo {
     mgr.setGameStats(gstats);
     gstats.tick();
     Thread.sleep(1500);
-    java.lang.reflect.Field uf = ServerManager.class.getDeclaredField("updates"); uf.setAccessible(true);
-    @SuppressWarnings("unchecked") Map<String, UpdateChecker.Update> upd = (Map<String, UpdateChecker.Update>) uf.get(mgr);
+    java.lang.reflect.Field uf = UpdateService.class.getDeclaredField("updates"); uf.setAccessible(true);
+    @SuppressWarnings("unchecked") Map<String, UpdateChecker.Update> upd = (Map<String, UpdateChecker.Update>) uf.get(mgr.updater());
     upd.put("survival", new UpdateChecker.Update("version", "1.21.4", "26.3", "26.3"));
     st.initAccess("vanilla");
     st.addMember("vanilla", "Freund1");

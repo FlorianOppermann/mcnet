@@ -20,6 +20,7 @@ import de.oppermann.mcnet.moderation.ModerationService;
 import de.oppermann.mcnet.moderation.ModerationStore;
 import de.oppermann.mcnet.node.HostStats;
 import de.oppermann.mcnet.node.NodeRegistry;
+import de.oppermann.mcnet.server.HealthWatch;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.MinecraftVersions;
 import de.oppermann.mcnet.server.ServerManager;
@@ -875,7 +876,7 @@ public final class McCommand implements SimpleCommand {
       int players = s.registered == null ? 0 : s.registered.getPlayersConnected().size();
       l.add(" " + dot + " <white>" + s.name + "</white> <gray>" + s.type.id() + " " + s.versionLabel()
           + (s.running ? " · " + players + " Spieler" : " · schläft")
-          + (ServerManager.usageText(s).isEmpty() ? "" : " · " + ServerManager.usageText(s)) + "</gray> "
+          + (HealthWatch.usageText(s).isEmpty() ? "" : " · " + HealthWatch.usageText(s)) + "</gray> "
           + "<click:run_command:'/mc join " + s.name + "'><hover:show_text:'<gray>Beitreten'>"
           + "<green>[Beitreten]</green></hover></click>");
     }
@@ -899,7 +900,7 @@ public final class McCommand implements SimpleCommand {
         " <gray>Typ:</gray> <white>" + s.type.id() + " " + s.versionLabel() + "</white>",
         " <gray>Knoten:</gray> <white>" + (s.remote() ? s.node : "Hetzner (local)") + "</white>",
         " <gray>RAM:</gray> <white>" + s.ram + "</white>"
-            + (ServerManager.usageText(s).isEmpty() ? "" : " <gray>(" + ServerManager.usageText(s) + ")</gray>"),
+            + (HealthWatch.usageText(s).isEmpty() ? "" : " <gray>(" + HealthWatch.usageText(s) + ")</gray>"),
         s.type == ServerType.CUSTOM ? " <gray>Server-Jar:</gray> <white>"
             + Msg.esc(s.options.getOrDefault("jarsoftware", "?")) + "</white> <gray>("
             + (s.direct() ? "nur Direktverbindung" : "über das Netzwerk") + ")</gray>" : null,
@@ -907,7 +908,7 @@ public final class McCommand implements SimpleCommand {
         mgr.pregen().pregenText(s.name) != null ? " <gray>Vorgenerierung:</gray> <yellow>" + Msg.esc(mgr.pregen().pregenText(s.name))
             + "</yellow> <gray>(gesperrt bis fertig)</gray>" : null,
         " <gray>" + (s.direct() ? "Adresse (Mehrspieler-Menü)" : "Direkt verbinden") + ":</gray> <white>"
-            + Msg.esc(mgr.connectAddress(s)) + "</white>",
+            + Msg.esc(mgr.routing().connectAddress(s)) + "</white>",
         " <gray>Spieler:</gray> <white>" + players + "</white>",
         " <gray>Erstellt von:</gray> <white>" + Msg.esc(s.owner) + "</white> <gray>am " + created
             + "</gray>"));
@@ -939,11 +940,11 @@ public final class McCommand implements SimpleCommand {
       throw new UserException("Du bist schon auf " + s.name + ".");
     }
     if (s.running && !mgr.isPending(s.name) && s.registered != null) {
-      mgr.sendModpackHint(p, s);
+      mgr.routing().sendModpackHint(p, s);
       p.createConnectionRequest(s.registered).fireAndForget();
       return;
     }
-    mgr.connectWhenReady(p, s.name, mgr.ensureRunning(s.name));
+    mgr.routing().connectWhenReady(p, s.name, mgr.ensureRunning(s.name));
   }
 
   private void create(CommandSource src, String[] a) {
@@ -1014,7 +1015,7 @@ public final class McCommand implements SimpleCommand {
     src.sendRichMessage(Msg.ok("Erstelle <aqua>" + name + "</aqua> (" + type.id() + " "
         + version + ", " + ram + ") …"));
     if (src instanceof Player p) {
-      mgr.connectWhenReady(p, name, f);
+      mgr.routing().connectWhenReady(p, name, f);
     } else {
       f.whenComplete((rs, err) -> src.sendRichMessage(err == null
           ? Msg.ok(name + " läuft.") : Msg.error(Msg.describe(err))));
@@ -1132,7 +1133,7 @@ public final class McCommand implements SimpleCommand {
     String server = arg(a, 1, usage);
     String target = arg(a, 2, usage);
     src.sendRichMessage(Msg.info("Ziehe " + server + " nach " + target + " um – das kann bei großen Welten dauern …"));
-    mgr.moveServer(server, target, m -> src.sendRichMessage(Msg.info(Msg.esc(m)))).whenComplete((v, err) ->
+    mgr.mover().moveServer(server, target, m -> src.sendRichMessage(Msg.info(Msg.esc(m)))).whenComplete((v, err) ->
         src.sendRichMessage(err == null ? Msg.ok(server + " liegt jetzt auf " + target + ".")
             : Msg.error(Msg.describe(err))));
   }
@@ -1141,7 +1142,7 @@ public final class McCommand implements SimpleCommand {
   private void update(CommandSource src, String[] a) {
     if (a.length > 1) {
       String server = a[1].toLowerCase(Locale.ROOT);
-      UpdateChecker.Update u = mgr.updateFor(server);
+      UpdateChecker.Update u = mgr.updater().updateFor(server);
       if (u == null) {
         throw new UserException("Für " + server + " ist kein Update bekannt.");
       }
@@ -1152,16 +1153,16 @@ public final class McCommand implements SimpleCommand {
             + "<click:run_command:'/mc update " + server + " confirm'><green>[Jetzt aktualisieren]</green></click>"));
         return;
       }
-      mgr.applyUpdate(server, m -> src.sendRichMessage(Msg.info(Msg.esc(m)))).whenComplete((v, err) ->
+      mgr.updater().applyUpdate(server, m -> src.sendRichMessage(Msg.info(Msg.esc(m)))).whenComplete((v, err) ->
           src.sendRichMessage(err == null ? Msg.ok(server + " ist aktualisiert.") : Msg.error(Msg.describe(err))));
       return;
     }
     src.sendRichMessage(Msg.info("Prüfe auf Updates …"));
-    java.util.concurrent.CompletableFuture.runAsync(mgr::checkUpdates).whenComplete((v, err) -> {
+    java.util.concurrent.CompletableFuture.runAsync(mgr.updater()::checkUpdates).whenComplete((v, err) -> {
       List<String> l = new ArrayList<>();
       l.add("<gold>Updates</gold>");
       for (ManagedServer s : mgr.all()) {
-        UpdateChecker.Update u = mgr.updateFor(s.name);
+        UpdateChecker.Update u = mgr.updater().updateFor(s.name);
         if (u != null) {
           l.add(" <aqua>" + s.name + "</aqua> " + Msg.esc(u.from()) + " → <white>" + Msg.esc(u.to())
               + "</white> <click:run_command:'/mc update " + s.name + "'><green>[aktualisieren]</green></click>");
@@ -1219,7 +1220,7 @@ public final class McCommand implements SimpleCommand {
         } catch (java.io.IOException e) {
           throw new UserException("Speichern fehlgeschlagen: " + e.getMessage());
         }
-        mgr.snapshotTemplate(s.name, tname, withWorld).whenComplete((v, err) -> src.sendRichMessage(err == null
+        mgr.worlds().snapshotTemplate(s.name, tname, withWorld).whenComplete((v, err) -> src.sendRichMessage(err == null
             ? Msg.ok("Vorlage <aqua>" + tname + "</aqua> gespeichert. Neu erstellen: "
                 + "<click:suggest_command:'/mc create  template=" + tname + "'><aqua>/mc create \\<name> template="
                 + tname + "</aqua></click>")
@@ -1290,7 +1291,7 @@ public final class McCommand implements SimpleCommand {
         m -> src.sendRichMessage(Msg.info(Msg.esc(m))));
     src.sendRichMessage(Msg.ok("Klone " + from + " → " + to + " …"));
     if (src instanceof Player p) {
-      mgr.connectWhenReady(p, to, f);
+      mgr.routing().connectWhenReady(p, to, f);
     } else {
       f.whenComplete((rs, err) -> src.sendRichMessage(err == null
           ? Msg.ok(to + " läuft.") : Msg.error(Msg.describe(err))));
@@ -1310,7 +1311,7 @@ public final class McCommand implements SimpleCommand {
           + "<click:run_command:'/mc reset " + name + " confirm'><dark_red><b>[Ja, zurücksetzen]</b></dark_red></click>"));
       return;
     }
-    mgr.reset(name, m -> src.sendRichMessage(Msg.info(Msg.esc(m)))).whenComplete((v, err) ->
+    mgr.worlds().reset(name, m -> src.sendRichMessage(Msg.info(Msg.esc(m)))).whenComplete((v, err) ->
         src.sendRichMessage(err == null ? Msg.ok(name + " ist zurückgesetzt. Starten: "
             + "<click:run_command:'/mc join " + name + "'><green>[Beitreten]</green></click>")
             : Msg.error(Msg.describe(err))));
@@ -1322,7 +1323,7 @@ public final class McCommand implements SimpleCommand {
     if (a.length < 3) {
       throw new UserException("Benutzung: " + usage);
     }
-    mgr.replaceMap(name, a[2], m -> src.sendRichMessage(Msg.info(Msg.esc(m)))).whenComplete((v, err) ->
+    mgr.worlds().replaceMap(name, a[2], m -> src.sendRichMessage(Msg.info(Msg.esc(m)))).whenComplete((v, err) ->
         src.sendRichMessage(err == null ? Msg.ok("Neue Map für " + name + " eingesetzt (alte Welt liegt als "
             + "world.old-…). /mc reset setzt künftig auf diese Map zurück.") : Msg.error(Msg.describe(err))));
   }
@@ -1343,7 +1344,7 @@ public final class McCommand implements SimpleCommand {
           throw new UserException("Benutzung: /mc plugins " + name + " search <suche>");
         }
         String q = String.join(" ", java.util.Arrays.copyOfRange(a, 3, a.length));
-        mgr.pluginSearch(name, q).whenComplete((hits, err) -> {
+        mgr.plugins().pluginSearch(name, q).whenComplete((hits, err) -> {
           if (err != null) {
             src.sendRichMessage(Msg.error(Msg.describe(err)));
             return;
@@ -1364,7 +1365,7 @@ public final class McCommand implements SimpleCommand {
       case "add", "install" -> {
         String slug = arg(a, 3, "/mc plugins " + name + " add <projekt>");
         src.sendRichMessage(Msg.info("Installiere " + Msg.esc(slug) + " …"));
-        mgr.pluginInstall(name, slug).whenComplete((file, err) -> src.sendRichMessage(err == null
+        mgr.plugins().pluginInstall(name, slug).whenComplete((file, err) -> src.sendRichMessage(err == null
             ? Msg.ok(Msg.esc(file) + " installiert – aktiv nach dem nächsten Start." + restartHint)
             : Msg.error(Msg.describe(err))));
       }
@@ -1373,12 +1374,12 @@ public final class McCommand implements SimpleCommand {
           throw new UserException("Benutzung: /mc plugins " + name + " remove <datei.jar>");
         }
         String file = String.join(" ", java.util.Arrays.copyOfRange(a, 3, a.length));
-        boolean ok = mgr.removePlugin(name, file);
+        boolean ok = mgr.plugins().removePlugin(name, file);
         src.sendRichMessage(ok ? Msg.ok(Msg.esc(file) + " entfernt – wirkt nach dem nächsten Start." + restartHint)
             : Msg.error("Datei nicht gefunden."));
       }
       default -> {
-        List<String> files = mgr.installedPlugins(name);
+        List<String> files = mgr.plugins().installedPlugins(name);
         List<String> l = new ArrayList<>();
         l.add("<gold>" + what + " auf " + name + "</gold> <gray>(" + files.size() + ")</gray> "
             + "<click:suggest_command:'/mc plugins " + name + " search '><aqua>[Suchen]</aqua></click>");
@@ -1402,7 +1403,7 @@ public final class McCommand implements SimpleCommand {
       }
     }
     src.sendRichMessage(Msg.info("Neustart von " + name + " in " + delay + " s angekündigt."));
-    mgr.restart(name, delay, "von " + who(src)).whenComplete((v, err) -> src.sendRichMessage(err == null
+    mgr.schedules().restart(name, delay, "von " + who(src)).whenComplete((v, err) -> src.sendRichMessage(err == null
         ? Msg.ok(name + " ist neu gestartet.") : Msg.error(Msg.describe(err))));
   }
 
@@ -1633,7 +1634,7 @@ public final class McCommand implements SimpleCommand {
       boolean on = a[2].equalsIgnoreCase("on");
       String id = a[3].toLowerCase(Locale.ROOT);
       src.sendRichMessage(Msg.info((on ? "Schalte " : "Entferne ") + id + " auf " + s.name + " …"));
-      mgr.setPack(s.name, id, on, m -> { }).whenComplete((r, err) -> {
+      mgr.plugins().setPack(s.name, id, on, m -> { }).whenComplete((r, err) -> {
         if (err != null) {
           src.sendRichMessage(Msg.error(Msg.describe(err)));
           return;
@@ -1936,7 +1937,7 @@ public final class McCommand implements SimpleCommand {
     if (a.length > 2 && a[1].equalsIgnoreCase("wake")) {
       String n = a[2].toLowerCase(Locale.ROOT);
       src.sendRichMessage(Msg.info("Fahre " + n + " hoch …"));
-      mgr.wakeNode(n).whenComplete((v, err) -> src.sendRichMessage(err == null
+      mgr.schedules().wakeNode(n).whenComplete((v, err) -> src.sendRichMessage(err == null
           ? Msg.ok(n + " ist bereit.") : Msg.error(Msg.describe(err))));
       return;
     }

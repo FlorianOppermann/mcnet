@@ -487,7 +487,7 @@ public final class PerformanceMonitor {
     this.mgr = mgr;
     this.dir = dir;
     this.log = log;
-    this.rcon = mgr::rcon;
+    this.rcon = mgr.access()::rcon;
     this.hostProbe = this::probeHost;
     load();
   }
@@ -639,7 +639,7 @@ public final class PerformanceMonitor {
     List<Callable<Void>> jobs = new ArrayList<>();
     for (ManagedServer s : mgr.all()) {
       Live l = live.computeIfAbsent(s.name, k -> new Live());
-      if (!s.running || !mgr.nodeAwake(s)) {
+      if (!s.running || !mgr.access().nodeAwake(s)) {
         stopped(s, l);
         continue;
       }

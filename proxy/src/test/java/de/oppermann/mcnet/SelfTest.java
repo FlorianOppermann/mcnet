@@ -47,20 +47,20 @@ public class SelfTest {
 
     ServerManager m = new ServerManager(null, null, null, cfg);
     ManagedServer s = new ManagedServer("sky", ServerType.PAPER, "1.21.4", "3G", "Flo", 1L);
-    Map<String,Object> spec = m.buildSpec(s, "itzg/minecraft-server:java21", new LinkedHashMap<>(Map.of("seed","123","level","flat","modrinth","chunky")));
+    Map<String,Object> spec = m.containers().buildSpec(s, "itzg/minecraft-server:java21", new LinkedHashMap<>(Map.of("seed","123","level","flat","modrinth","chunky")));
     String js = Json.write(spec);
     System.out.println(js);
     check(js.contains("\"/opt/mcnet/data/servers/sky:/data\"") && js.contains("LEVEL_TYPE=FLAT") && js.contains("MODRINTH_PROJECTS=chunky") && js.contains("\"Memory\":4026531840"), "spec");
-    m.writeProxyConfig(s, tmp.resolve("sky"));
+    m.containers().writeProxyConfig(s, tmp.resolve("sky"));
     String pg = Files.readString(tmp.resolve("sky/config/paper-global.yml"));
     check(pg.contains("secret: 's3cr''et'"), "paper-global");
     ManagedServer old = new ManagedServer("old", ServerType.PAPER, "1.16.5", "2G", "Flo", 1L);
-    m.writeProxyConfig(old, tmp.resolve("old"));
+    m.containers().writeProxyConfig(old, tmp.resolve("old"));
     check(Files.exists(tmp.resolve("old/paper.yml")), "paper.yml legacy");
     ManagedServer fab = new ManagedServer("fab", ServerType.FABRIC, "1.21.1", "2G", "Flo", 1L);
-    m.writeProxyConfig(fab, tmp.resolve("fab"));
+    m.containers().writeProxyConfig(fab, tmp.resolve("fab"));
     check(Files.readString(tmp.resolve("fab/config/FabricProxy-Lite.toml")).contains("secret = \"s3cr'et\""), "fabric toml");
-    check(Json.write(m.buildSpec(fab, "x", Map.of())).contains("MODRINTH_PROJECTS=fabric-api,fabricproxy-lite"), "fabric mods");
+    check(Json.write(m.containers().buildSpec(fab, "x", Map.of())).contains("MODRINTH_PROJECTS=fabric-api,fabricproxy-lite"), "fabric mods");
 
     // fake Docker API
     HttpServer hs = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

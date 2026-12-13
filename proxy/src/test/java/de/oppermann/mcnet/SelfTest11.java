@@ -165,14 +165,14 @@ public class SelfTest11 {
     mgr.sync();
     registered.put("lobby", rs(new ServerInfo("lobby", InetSocketAddress.createUnresolved("lobby", 1))));
     McCommand mc = new McCommand(px, mgr, st, cfg);
-    mgr.setAccessCheck(mc::canAccess);
+    mgr.routing().setAccessCheck(mc::canAccess);
     ModerationStore mod = new ModerationStore(data.resolve("moderation.json"), new SelfTest3.NullLogger());
     ModerationService tools = new ModerationService(px, mgr, st, mc, mod, audit);
     mc.setTools(tools);
     LobbyBridge bridge = new LobbyBridge(mgr, mc, st, new SelfTest3.NullLogger());
     bridge.setTools(tools);
     tools.setLobbyRefresh(bridge::pushRefresh);
-    mgr.setJoinGate(tools::serverDenial);
+    mgr.routing().setJoinGate(tools::serverDenial);
     NetworkChat chat = new NetworkChat(px, st);
     chat.setMuteCheck(tools::muteText);
 
@@ -311,7 +311,7 @@ public class SelfTest11 {
     mc.dispatch(florian, new String[] {"maintenance", "survival", "on", "Umbau"});
     check(st.maintenance("survival") != null && st.maintenance("survival").until() == 0, "Server-Wartung bis auf Weiteres");
     check("lobby".equals(current.get(tom3.getUniqueId())) && "survival".equals(current.get(mia.getUniqueId())), "Nicht-Team von survival in die Lobby geschickt");
-    check(mgr.joinDenial(max2, "survival") != null && mgr.joinDenial(max2, "survival").contains("Umbau") && mgr.joinDenial(mia, "survival") == null,
+    check(mgr.routing().joinDenial(max2, "survival") != null && mgr.routing().joinDenial(max2, "survival").contains("Umbau") && mgr.routing().joinDenial(mia, "survival") == null,
         "Beitritt zu survival gesperrt (Team ausgenommen)");
     Map<String, Object> srv = Json.obj(Json.arr(Json.obj(bridge.handle(max2, "servers", Map.of())).get("servers")).get(0));
     check(srv.get("maintenance") != null, "Serverliste zeigt die Wartung des Servers");

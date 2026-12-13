@@ -190,7 +190,7 @@ public final class LiveMap {
     if (d != null && now - d.at() < DIMS_TTL_MS) {
       return d.dims();
     }
-    if (!mgr.nodeAwake(s)) {
+    if (!mgr.access().nodeAwake(s)) {
       return d != null ? d.dims() : dimsFromCache(s.name);
     }
     try {
@@ -323,10 +323,10 @@ public final class LiveMap {
     String k = s.name + "/" + d.id();
     Index i = indexes.get(k);
     long now = System.currentTimeMillis();
-    if (i != null && (now - i.at() < INDEX_TTL_MS || !i.live() && !mgr.nodeAwake(s))) {
+    if (i != null && (now - i.at() < INDEX_TTL_MS || !i.live() && !mgr.access().nodeAwake(s))) {
       return i.regions();
     }
-    if (d.dir() == null || !mgr.nodeAwake(s)) {
+    if (d.dir() == null || !mgr.access().nodeAwake(s)) {
       Map<Long, Long> fromCache = regionsFromCache(s.name, d.id());
       indexes.put(k, new Index(fromCache, now, false));
       return fromCache;
@@ -462,7 +462,7 @@ public final class LiveMap {
     }
     int[] px;
     if (zoom == 0) {
-      if (d.dir() == null || !mgr.nodeAwake(s)) {
+      if (d.dir() == null || !mgr.access().nodeAwake(s)) {
         return null; // Knoten schläft: nichts Neues
       }
       byte[] mca = mgr.filesOf(s).read(s.name + "/" + d.dir() + "/r." + x + "." + z + ".mca", MAX_REGION_BYTES);
@@ -511,7 +511,7 @@ public final class LiveMap {
   public List<String> diagnose(ManagedServer s) {
     List<String> out = new ArrayList<>();
     refresh(s.name);
-    out.add("Knoten " + s.node + (mgr.nodeAwake(s) ? " erreichbar" : " schläft") + " · Server " + (s.running ? "läuft" : "aus"));
+    out.add("Knoten " + s.node + (mgr.access().nodeAwake(s) ? " erreichbar" : " schläft") + " · Server " + (s.running ? "läuft" : "aus"));
     List<Dim> ds = dims(s);
     if (ds.isEmpty()) {
       out.add("Keine Welt mit Region-Dateien gefunden (level-name, world/region …).");
@@ -520,7 +520,7 @@ public final class LiveMap {
       Map<Long, Long> regions = regions(s, d);
       String line = d.label() + " (" + d.dir() + "): " + regions.size() + " Regionen";
       long newest = regions.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(Long.MIN_VALUE);
-      if (newest != Long.MIN_VALUE && d.dir() != null && mgr.nodeAwake(s)) {
+      if (newest != Long.MIN_VALUE && d.dir() != null && mgr.access().nodeAwake(s)) {
         int x = (int) (newest >> 32);
         int z = (int) newest;
         try {
@@ -654,7 +654,7 @@ public final class LiveMap {
           cmds.add("data get entity " + p.getUsername() + " Dimension");
         }
         try {
-          List<String> out = mgr.rcon(s, cmds);
+          List<String> out = mgr.access().rcon(s, cmds);
           Map<String, Pos> m = new LinkedHashMap<>();
           for (int i = 0; i < e.getValue().size() && 2 * i + 1 < out.size(); i++) {
             Pos pos = parse(e.getValue().get(i).getUsername(), out.get(2 * i), out.get(2 * i + 1), now);
@@ -797,7 +797,7 @@ public final class LiveMap {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("regions", rs);
         m.put("legacy", legacy(s.name, d.id()));
-        m.put("sleeping", !mgr.nodeAwake(s));
+        m.put("sleeping", !mgr.access().nodeAwake(s));
         return Web.Response.json(m);
       }
       case "/map/api/players" -> {

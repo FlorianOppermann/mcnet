@@ -69,13 +69,13 @@ public class SelfTest15 {
     // ------------------------------------------------------------ Chunky per Modrinth
     ManagedServer ps = new ManagedServer("p", ServerType.PAPER, "1.21.4", "2G", "F", 1);
     ps.options.put("pregen", "1000");
-    check(!Json.write(mgr.buildSpec(ps, "img", ps.options)).contains("chunky"), "Paper: Chunky nicht über MODRINTH_PROJECTS (lädt mcnet selbst)");
+    check(!Json.write(mgr.containers().buildSpec(ps, "img", ps.options)).contains("chunky"), "Paper: Chunky nicht über MODRINTH_PROJECTS (lädt mcnet selbst)");
     ManagedServer fs = new ManagedServer("f", ServerType.FABRIC, "1.21.4", "2G", "F", 1);
     fs.options.put("pregen", "1000");
-    String fjs = Json.write(mgr.buildSpec(fs, "img", fs.options));
+    String fjs = Json.write(mgr.containers().buildSpec(fs, "img", fs.options));
     check(fjs.contains("chunky?") && fjs.contains("fabricproxy-lite"), "Fabric: Chunky optional (chunky?) + Proxy-Mod");
     ManagedServer ns = new ManagedServer("n", ServerType.PAPER, "1.21.4", "2G", "F", 1);
-    check(!Json.write(mgr.buildSpec(ns, "img", ns.options)).contains("chunky"), "ohne pregen kein Chunky");
+    check(!Json.write(mgr.containers().buildSpec(ns, "img", ns.options)).contains("chunky"), "ohne pregen kein Chunky");
 
     // ------------------------------------------------------------ Chunky laden (Modrinth-Attrappe)
     List<String> downloads = new CopyOnWriteArrayList<>();
@@ -100,7 +100,7 @@ public class SelfTest15 {
     // ------------------------------------------------------------ Ablauf
     List<List<String>> sent = new CopyOnWriteArrayList<>();
     AtomicReference<String> progress = new AtomicReference<>("No tasks running.");
-    mgr.rconHook = (s, cmds) -> {
+    mgr.access().rconHook = (s, cmds) -> {
       sent.add(cmds);
       return cmds.stream().map(c -> c.equals("chunky progress") ? progress.get() : "").toList();
     };
@@ -120,7 +120,7 @@ public class SelfTest15 {
 
     // Spieler, der beitreten will, wartet
     Player flo = SelfTest10.player("Florian", UUID.randomUUID());
-    mgr.connectWhenReady(flo, "welt", CompletableFuture.completedFuture(mgr.get("welt").registered));
+    mgr.routing().connectWhenReady(flo, "welt", CompletableFuture.completedFuture(mgr.get("welt").registered));
     Thread.sleep(200);
     List<String> box = SelfTest10.msgs.get("Florian");
     check(box.stream().anyMatch(m -> m.contains("generiert gerade die Welt vor")) && SelfTest10.connects.isEmpty(),
@@ -175,19 +175,19 @@ public class SelfTest15 {
     check(au != null && au[0].equals("pregen stop"), "Audit: pregen stop");
 
     // ------------------------------------------------------------ Client neuer als die Lobby
-    check(mgr.newerClientTarget(778, "26.4") == null, "Lobby-Version unbekannt → keine Umleitung");
-    mgr.lobbyProtocol = 777;
-    mgr.lobbyVersion = "26.3";
+    check(mgr.routing().newerClientTarget(778, "26.4") == null, "Lobby-Version unbekannt → keine Umleitung");
+    mgr.routing().lobbyProtocol = 777;
+    mgr.routing().lobbyVersion = "26.3";
     ManagedServer w2 = mgr.get("welt2");
     w2.protocol = 778;
-    check(mgr.newerClientTarget(778, "26.4") == w2, "26.4-Client → Server mit Protokoll 778");
-    check(mgr.newerClientTarget(777, "26.3") == null, "gleiche Version wie die Lobby → Lobby");
-    check(mgr.newerClientTarget(779, "26.5") == null, "keine passende Version → keine Umleitung");
+    check(mgr.routing().newerClientTarget(778, "26.4") == w2, "26.4-Client → Server mit Protokoll 778");
+    check(mgr.routing().newerClientTarget(777, "26.3") == null, "gleiche Version wie die Lobby → Lobby");
+    check(mgr.routing().newerClientTarget(779, "26.5") == null, "keine passende Version → keine Umleitung");
     w2.protocol = 0;
     w2.mcVersion = "26.4";
-    check(mgr.newerClientTarget(778, "26.4") == w2, "ohne Protokoll: über die Versionsnummer");
+    check(mgr.routing().newerClientTarget(778, "26.4") == w2, "ohne Protokoll: über die Versionsnummer");
     st.setPregen("welt2", new NetworkState.Pregen(500, false, true, 1, null));
-    check(mgr.newerClientTarget(778, "26.4") == null, "gesperrter Server (Vorgenerierung) wird übersprungen");
+    check(mgr.routing().newerClientTarget(778, "26.4") == null, "gesperrter Server (Vorgenerierung) wird übersprungen");
     st.setPregen("welt2", null);
 
     // ------------------------------------------------------------ dynamischer Heap
@@ -196,21 +196,21 @@ public class SelfTest15 {
     check(MinecraftVersions.startNeedMb(4096) == 2560 && MinecraftVersions.startNeedMb(1024) == 1024,
         "Budget beim Start: halbes Limit, mind. Start-Heap + 512 MB: " + MinecraftVersions.startNeedMb(4096) + "/" + MinecraftVersions.startNeedMb(1024));
     ManagedServer big = new ManagedServer("big", ServerType.PAPER, "1.21.4", "4G", "F", 1);
-    String bjs = Json.write(mgr.buildSpec(big, "img", big.options));
+    String bjs = Json.write(mgr.containers().buildSpec(big, "img", big.options));
     check(bjs.contains("INIT_MEMORY=1024M") && bjs.contains("MAX_MEMORY=4096M") && !bjs.contains("\"MEMORY=")
         && bjs.contains("G1PeriodicGCInterval"), "dynamischer Heap: INIT/MAX_MEMORY + Rückgabe an das System");
     Settings fixed = Settings.fromMap(Map.of("VELOCITY_FORWARDING_SECRET", "x", "MCNET_HOST_SERVERS_DIR", "/opt/x",
         "MCNET_DYNAMIC_HEAP", "false"));
     check(!fixed.dynamicHeap() && cfg.dynamicHeap(), "MCNET_DYNAMIC_HEAP=false schaltet ab, Standard an");
     ServerManager fm = new ServerManager(px, null, new SelfTest3.NullLogger(), fixed);
-    String fjs2 = Json.write(fm.buildSpec(big, "img", big.options));
+    String fjs2 = Json.write(fm.containers().buildSpec(big, "img", big.options));
     check(fjs2.contains("MEMORY=4G") && !fjs2.contains("INIT_MEMORY"), "fester Heap wie bisher");
 
     Map<String, Object> oldC = Map.of("Config", Map.of("Env", List.of("TYPE=PAPER", "MEMORY=4G")));
     Map<String, Object> newC = Map.of("Config", Map.of("Env", List.of("TYPE=PAPER", "INIT_MEMORY=1024M", "MAX_MEMORY=4096M")));
-    check(mgr.memoryModeOutdated(oldC) && !mgr.memoryModeOutdated(newC) && !mgr.memoryModeOutdated(Map.of()),
+    check(mgr.containers().memoryModeOutdated(oldC) && !mgr.containers().memoryModeOutdated(newC) && !mgr.containers().memoryModeOutdated(Map.of()),
         "alter Container (MEMORY=) wird beim nächsten Start umgestellt");
-    check(fm.memoryModeOutdated(newC) && !fm.memoryModeOutdated(oldC), "… und zurück bei MCNET_DYNAMIC_HEAP=false");
+    check(fm.containers().memoryModeOutdated(newC) && !fm.containers().memoryModeOutdated(oldC), "… und zurück bei MCNET_DYNAMIC_HEAP=false");
 
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES");
     System.exit(fails);

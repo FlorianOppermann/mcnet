@@ -200,7 +200,7 @@ public final class LobbyBridge {
         Player viewer = p instanceof Player vp ? vp : null;
         for (ManagedServer s : mgr.all()) {
           // private Spieler-Server sieht nur, wer rein darf
-          if (viewer != null && !admin && !mgr.mayJoin(viewer, s.name)) {
+          if (viewer != null && !admin && !mgr.routing().mayJoin(viewer, s.name)) {
             continue;
           }
           Map<String, Object> m = new LinkedHashMap<>();
@@ -219,13 +219,13 @@ public final class LobbyBridge {
           if (s.type.isModded()) {
             m.put("modded", true);
             m.put("loader", s.loader);
-            m.put("direct", mgr.directAddress(s.name));
+            m.put("direct", mgr.routing().directAddress(s.name));
           }
           if (s.type == ServerType.CUSTOM) {
             m.put("software", s.options.getOrDefault("jarsoftware", "eigene Jar"));
             if (s.direct()) {
               m.put("directOnly", true);
-              m.put("direct", mgr.connectAddress(s));
+              m.put("direct", mgr.routing().connectAddress(s));
             }
           }
           NetworkState.Pregen pg = mgr.pregen().pregenOf(s.name);
@@ -243,7 +243,7 @@ public final class LobbyBridge {
           if (s.tps != null) {
             m.put("tps", Math.round(s.tps * 10) / 10.0);
           }
-          UpdateChecker.Update up = mgr.updateFor(s.name);
+          UpdateChecker.Update up = mgr.updater().updateFor(s.name);
           if (up != null) {
             m.put("update", up.to() == null ? up.toId() : up.to());
             m.put("updateFrom", up.from());
@@ -370,7 +370,7 @@ public final class LobbyBridge {
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("kind", PluginBrowser.usesPlugins(s) ? "Plugins" : "Mods");
-        m.put("files", mgr.installedPlugins(s.name));
+        m.put("files", mgr.plugins().installedPlugins(s.name));
         m.put("running", s.running);
         return m;
       }
@@ -381,7 +381,7 @@ public final class LobbyBridge {
         if (q == null || q.isBlank()) {
           throw new UserException("Suchbegriff fehlt.");
         }
-        return mgr.pluginSearch(name, q.strip()).thenApply(hits -> {
+        return mgr.plugins().pluginSearch(name, q.strip()).thenApply(hits -> {
           List<Object> out = new ArrayList<>();
           for (PluginBrowser.Hit h : hits) {
             Map<String, Object> m = new LinkedHashMap<>();

@@ -148,10 +148,10 @@ public class SelfTest14 {
     // Paper experimental
     ManagedServer pe = new ManagedServer("exp", ServerType.PAPER, "26.4", "2G", "F", 1);
     pe.options.put("channel", "experimental");
-    String js = Json.write(mgr.buildSpec(pe, "img", pe.options));
+    String js = Json.write(mgr.containers().buildSpec(pe, "img", pe.options));
     check(js.contains("PAPER_CHANNEL=experimental") && js.contains("TYPE=PAPER"), "Paper experimental → PAPER_CHANNEL");
     ManagedServer ps = new ManagedServer("st", ServerType.PAPER, "26.4", "2G", "F", 1);
-    check(!Json.write(mgr.buildSpec(ps, "img", ps.options)).contains("PAPER_CHANNEL"), "ohne channel kein PAPER_CHANNEL");
+    check(!Json.write(mgr.containers().buildSpec(ps, "img", ps.options)).contains("PAPER_CHANNEL"), "ohne channel kein PAPER_CHANNEL");
 
     // Vanilla-Upload → Direktverbindung
     mgr.create(new ServerManager.CreateRequest("vanilla", ServerType.CUSTOM, "LATEST", "2G", "Florian",
@@ -166,7 +166,7 @@ public class SelfTest14 {
     check(vjs.contains("ONLINE_MODE=TRUE") && !vjs.contains("ONLINE_MODE=FALSE"), "Direkt: online-mode an");
     check(vjs.contains("\"HostPort\":\"25600\""), "Direkt: Port 25600 veröffentlicht");
     check(!Files.exists(localServers.resolve("vanilla/config/paper-global.yml")), "Direkt: keine Forwarding-Konfiguration");
-    check(v.publicPort() == 25600 && mgr.connectAddress(v).equals("203.0.113.10.nip.io:25600"), "Adresse: " + mgr.connectAddress(v));
+    check(v.publicPort() == 25600 && mgr.routing().connectAddress(v).equals("203.0.113.10.nip.io:25600"), "Adresse: " + mgr.routing().connectAddress(v));
     check("Vanilla".equals(v.options.get("jarsoftware")) && "upload".equals(v.options.get("jar")), "Optionen: " + v.options);
 
     // Labels überstehen einen Neustart des Proxys
@@ -215,7 +215,7 @@ public class SelfTest14 {
     check(v2 != null && v2.direct() && v2.publicPort() == 25601 && "keep".equals(v2.options.get("jar")), "Klon: Direkt-Server mit Port " + (v2 == null ? 0 : v2.publicPort()));
 
     // Bridge-JSON für Lobby/Dashboard
-    check(v.options.get("jarsoftware") != null && mgr.connectAddress(v2).endsWith(":25601"), "Adresse des Klons");
+    check(v.options.get("jarsoftware") != null && mgr.routing().connectAddress(v2).endsWith(":25601"), "Adresse des Klons");
 
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES");
     System.exit(fails);

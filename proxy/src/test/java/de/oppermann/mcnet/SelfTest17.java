@@ -145,14 +145,14 @@ public class SelfTest17 {
     Path p2 = localServers.resolve("kreativ/plugins");
     Files.createDirectories(p2);
     Files.writeString(p2.resolve("LuckPerms-Bukkit-5.4.jar"), "eigen");
-    PluginPacks.Report r = mgr.setPack("kreativ", "komfort", true, m -> { }).get(30, TimeUnit.SECONDS);
+    PluginPacks.Report r = mgr.plugins().setPack("kreativ", "komfort", true, m -> { }).get(30, TimeUnit.SECONDS);
     check(files(p2).equals(Set.of("LuckPerms-Bukkit-5.4.jar", "essentialsx-1.0.jar", "tab-was-taken-1.0.jar")),
         "vorhandenes LuckPerms nicht doppelt: " + files(p2));
     check(fake.downloads.get() == dl, "zweiter Server nutzt den Zwischenspeicher (keine neuen Downloads)");
     check(r.added().size() == 2, "Bericht: " + r.text());
-    mgr.setPack("kreativ", "komfort", false, m -> { }).get(30, TimeUnit.SECONDS);
+    mgr.plugins().setPack("kreativ", "komfort", false, m -> { }).get(30, TimeUnit.SECONDS);
     check(files(p2).equals(Set.of("LuckPerms-Bukkit-5.4.jar")), "ausgeschaltet: nur eigene Dateien entfernt " + files(p2));
-    check(SelfTest10.err(() -> mgr.setPack("kreativ", "komfort", false, m -> { })) != null, "schon aus → Hinweis");
+    check(SelfTest10.err(() -> mgr.plugins().setPack("kreativ", "komfort", false, m -> { })) != null, "schon aus → Hinweis");
 
     // Update beim nächsten Start
     fake.ver = "1.1";
@@ -165,14 +165,14 @@ public class SelfTest17 {
     // offline: nichts wird entfernt
     fake.offline.set(true);
     pk.clearResolveCache();
-    PluginPacks.Report off = mgr.syncPacks(mgr.get("survival"), m -> { });
+    PluginPacks.Report off = mgr.plugins().syncPacks(mgr.get("survival"), m -> { });
     check(files(plugins).size() == 3 && off != null && !off.changed(), "Modrinth weg: alles bleibt liegen");
     fake.offline.set(false);
 
     // keine Version für diese Minecraft-Version
     fake.missing.add("tab-was-taken");
     pk.clearResolveCache();
-    PluginPacks.Report miss = mgr.syncPacks(mgr.get("survival"), m -> { });
+    PluginPacks.Report miss = mgr.plugins().syncPacks(mgr.get("survival"), m -> { });
     check(miss.skipped().stream().anyMatch(x -> x.startsWith("tab-was-taken")) && files(plugins).contains("tab-was-taken-1.1.jar"),
         "ohne passende Version übersprungen, alte Datei bleibt: " + miss.text());
     fake.missing.clear();
@@ -183,7 +183,7 @@ public class SelfTest17 {
     Set<String> mods = files(localServers.resolve("modded/mods"));
     check(mods.containsAll(Set.of("worldedit-1.1.jar", "ledger-1.1.jar", "flan-1.1.jar", "fabric-language-kotlin-1.1.jar")),
         "Fabric-Paket samt Abhängigkeit: " + mods);
-    mgr.setPack("modded", "bauen", false, m -> { }).get(30, TimeUnit.SECONDS);
+    mgr.plugins().setPack("modded", "bauen", false, m -> { }).get(30, TimeUnit.SECONDS);
     check(files(localServers.resolve("modded/mods")).stream().noneMatch(f -> f.startsWith("ledger") || f.startsWith("fabric-language")),
         "Abhängigkeit wird mit entfernt");
 

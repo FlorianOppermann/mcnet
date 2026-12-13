@@ -18,6 +18,7 @@ import de.oppermann.mcnet.server.ModpackInstaller;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.server.UpdateChecker;
+import de.oppermann.mcnet.server.UpdateService;
 import de.oppermann.mcnet.social.Party;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.stats.PlaytimeStats;
@@ -235,42 +236,42 @@ public class SelfTest10 {
     // ============================================================ Umzug Homelab → Hetzner → Homelab
     Files.createDirectories(homeServers.resolve("heim/world"));
     Files.writeString(homeServers.resolve("heim/world/level.dat"), "WELT");
-    mgr.moveServer("heim", "local", m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.mover().moveServer("heim", "local", m -> {}).get(60, TimeUnit.SECONDS);
     ManagedServer heim = mgr.get("heim");
     check(heim.node.equals("local") && Files.readString(localServers.resolve("heim/world/level.dat")).equals("WELT"), "Umzug nach Hetzner: Welt kopiert");
     check(localDocker.containers.containsKey("mcnet-heim") && !homelabDocker.containers.containsKey("mcnet-heim") && !Files.exists(homeServers.resolve("heim")), "Alter Container/Ordner weg");
     check(registered.get("heim").getServerInfo().getAddress().getHostString().equals("mcnet-heim"), "Velocity-Adresse umgestellt (lokal)");
     String localSpec = Json.write(localDocker.containers.get("mcnet-heim"));
     check(!localSpec.contains("PortBindings") && localSpec.contains("/opt/x/heim:/data"), "Lokaler Container ohne Ports, richtiger Bind");
-    mgr.moveServer("heim", "homelab", m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.mover().moveServer("heim", "homelab", m -> {}).get(60, TimeUnit.SECONDS);
     check(mgr.get("heim").remote() && Files.readString(homeServers.resolve("heim/world/level.dat")).equals("WELT") && !Files.exists(localServers.resolve("heim"))
         && registered.get("heim").getServerInfo().getAddress().getPort() == mgr.get("heim").port, "Umzug zurück ins Homelab");
     check(events.stream().anyMatch(e -> e.contains("umgezogen")), "Discord-Meldung zum Umzug");
-    check(err(() -> mgr.moveServer("heim", "homelab", m -> {})).contains("schon"), "Umzug auf denselben Knoten abgelehnt");
+    check(err(() -> mgr.mover().moveServer("heim", "homelab", m -> {})).contains("schon"), "Umzug auf denselben Knoten abgelehnt");
     ManagedServer big = new ManagedServer("riesig", ServerType.PAPER, "1.21.4", "8G", "o", 1);
     java.lang.reflect.Field sf = ServerManager.class.getDeclaredField("servers"); sf.setAccessible(true);
     @SuppressWarnings("unchecked") Map<String, ManagedServer> srvMap = (Map<String, ManagedServer>) sf.get(mgr);
     srvMap.put("riesig", big);
-    check(err(() -> mgr.moveServer("riesig", "homelab", m -> {})).contains("Budget"), "Umzug prüft RAM-Budget");
+    check(err(() -> mgr.mover().moveServer("riesig", "homelab", m -> {})).contains("Budget"), "Umzug prüft RAM-Budget");
     srvMap.remove("riesig");
 
     // ============================================================ Update einspielen
-    java.lang.reflect.Field uf = ServerManager.class.getDeclaredField("updates"); uf.setAccessible(true);
-    @SuppressWarnings("unchecked") Map<String, UpdateChecker.Update> upd = (Map<String, UpdateChecker.Update>) uf.get(mgr);
+    java.lang.reflect.Field uf = UpdateService.class.getDeclaredField("updates"); uf.setAccessible(true);
+    @SuppressWarnings("unchecked") Map<String, UpdateChecker.Update> upd = (Map<String, UpdateChecker.Update>) uf.get(mgr.updater());
     upd.put("heim", new UpdateChecker.Update("version", "1.21.4", "26.3", "26.3"));
-    mgr.applyUpdate("heim", m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.updater().applyUpdate("heim", m -> {}).get(60, TimeUnit.SECONDS);
     String hs = Json.write(homelabDocker.containers.get("mcnet-heim"));
-    check(mgr.get("heim").version.equals("26.3") && hs.contains("VERSION=26.3") && hs.contains("java25") && mgr.updateFor("heim") == null, "Update: Version + Java-Image neu");
+    check(mgr.get("heim").version.equals("26.3") && hs.contains("VERSION=26.3") && hs.contains("java25") && mgr.updater().updateFor("heim") == null, "Update: Version + Java-Image neu");
     ManagedServer pack = new ManagedServer("pack", ServerType.MODPACK, "1.21.1", "4G", "o", 1);
     pack.pack = "modrinth:cobblemon-fabric"; pack.loader = "fabric"; pack.options = new LinkedHashMap<>(Map.of("packversion", "abc123"));
-    Map<String, Object> pspec = mgr.buildSpec(pack, "img", pack.options);
+    Map<String, Object> pspec = mgr.containers().buildSpec(pack, "img", pack.options);
     check(Json.write(pspec).contains("MODRINTH_VERSION=abc123"), "Festgehaltene Modrinth-Version im Container");
     pack.pack = "curseforge:craftoria"; pack.loader = "neoforge";
-    check(Json.write(mgr.buildSpec(pack, "img", pack.options)).contains("CF_FILE_ID=abc123"), "Festgehaltene CurseForge-Datei im Container");
+    check(Json.write(mgr.containers().buildSpec(pack, "img", pack.options)).contains("CF_FILE_ID=abc123"), "Festgehaltene CurseForge-Datei im Container");
 
     // ============================================================ Spieler-Server
     McCommand mc = new McCommand(px2, mgr, st, cfg);
-    mgr.setAccessCheck(mc::canAccess);
+    mgr.routing().setAccessCheck(mc::canAccess);
     Player flo = player("Florian", UUID.randomUUID());
     Player tom = player("Tom", UUID.randomUUID());
     Player ben = player("Ben", UUID.randomUUID());
@@ -294,7 +295,7 @@ public class SelfTest10 {
     mc.dispatch(tom, new String[]{"create", "toms2", "paper"});
     check(msgs.get("Tom").stream().anyMatch(m -> m.contains("max. 1")), "Kontingent 1 Server");
     check(!mc.canAccess(ben, "toms") && mc.canAccess(tom, "toms") && mc.canAccess(flo, "toms"), "Privat: nur Besitzer + Admins");
-    check(!mgr.mayJoin(ben, "toms"), "Velocity sperrt fremde Spieler");
+    check(!mgr.routing().mayJoin(ben, "toms"), "Velocity sperrt fremde Spieler");
     mc.dispatch(tom, new String[]{"access", "toms", "add", "Ben"});
     check(mc.canAccess(ben, "toms") && st.invitedAnywhere("ben"), "Einladung gibt Zugang (+ Netzwerk ohne Whitelist)");
     mc.dispatch(tom, new String[]{"access", "toms", "add", ".Gast"});

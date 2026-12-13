@@ -109,8 +109,8 @@ public final class McNetPlugin {
 
     McCommand mc = new McCommand(proxy, mgr, st, cfg);
     this.mc = mc;
-    mgr.setAccessCheck(mc::canAccess);
-    mgr.setCurseForgeKey(System.getenv("MCNET_CF_API_KEY"));
+    mgr.routing().setAccessCheck(mc::canAccess);
+    mgr.updater().setCurseForgeKey(System.getenv("MCNET_CF_API_KEY"));
     PlaytimeStats stats = new PlaytimeStats(dataDir.resolve("stats.json"), log, cfg.timezone());
     this.stats = stats;
     mc.setStats(stats);
@@ -127,7 +127,7 @@ public final class McNetPlugin {
     mc.setTools(tools);
     bridge.setTools(tools);
     tools.setLobbyRefresh(bridge::pushRefresh);
-    mgr.setJoinGate(tools::serverDenial);
+    mgr.routing().setJoinGate(tools::serverDenial);
     party.setMuteCheck(tools::muteText);
     proxy.getChannelRegistrar().register(LobbyBridge.CHANNEL);
     CommandManager cm = proxy.getCommandManager();
@@ -190,7 +190,7 @@ public final class McNetPlugin {
       gameStats.save();
     }).delay(60, TimeUnit.SECONDS).repeat(60, TimeUnit.SECONDS).schedule();
     // erste Update-Prüfung kurz nach dem Start
-    proxy.getScheduler().buildTask(this, () -> java.util.concurrent.CompletableFuture.runAsync(mgr::checkUpdates))
+    proxy.getScheduler().buildTask(this, () -> java.util.concurrent.CompletableFuture.runAsync(mgr.updater()::checkUpdates))
         .delay(2, TimeUnit.MINUTES).schedule();
   }
 
@@ -310,9 +310,9 @@ public final class McNetPlugin {
     if (mgr == null || !e.getResult().isAllowed()) {
       return;
     }
-    String reason = mgr.checkDirectLogin(e.getPlayer());
+    String reason = mgr.routing().checkDirectLogin(e.getPlayer());
     if (reason == null) {
-      reason = mgr.checkNewerClient(e.getPlayer());
+      reason = mgr.routing().checkNewerClient(e.getPlayer());
     }
     if (reason != null) {
       e.setResult(ResultedEvent.ComponentResult.denied(Component.text(reason)));
@@ -322,12 +322,12 @@ public final class McNetPlugin {
   @Subscribe
   public void onChooseServer(PlayerChooseInitialServerEvent e) {
     ServerManager mgr = manager;
-    ManagedServer target = mgr == null ? null : mgr.routeTarget(e.getPlayer());
+    ManagedServer target = mgr == null ? null : mgr.routing().routeTarget(e.getPlayer());
     if (target == null && mgr != null) {
-      target = mgr.takeNewerRoute(e.getPlayer()); // Client neuer als die Lobby
+      target = mgr.routing().takeNewerRoute(e.getPlayer()); // Client neuer als die Lobby
     }
     if (target != null && target.running && target.registered != null
-        && mgr.joinDenial(e.getPlayer(), target.name) == null) {
+        && mgr.routing().joinDenial(e.getPlayer(), target.name) == null) {
       e.setInitialServer(target.registered);
     }
   }
@@ -382,7 +382,7 @@ public final class McNetPlugin {
   public void onPreConnect(ServerPreConnectEvent e) {
     ServerManager mgr = manager;
     if (mgr != null) {
-      mgr.handlePreConnect(e);
+      mgr.routing().handlePreConnect(e);
     }
   }
 

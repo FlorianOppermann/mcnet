@@ -250,27 +250,27 @@ public class SelfTest9 {
     mgr.stop("heim", "test").get(30, TimeUnit.SECONDS);
     mgr.sync();
     check(mgr.get("heim") != null && mgr.get("heim").node.equals("homelab") && mgr.get("heim").port == 25600, "sync liest Knoten-Server zurück");
-    check(mgr.installedPlugins("heim").isEmpty(), "Plugin-Liste über Knoten");
-    mgr.writeFile("heim", "plugins/test.jar", new ByteArrayInputStream("J".getBytes()), 1);
-    check(mgr.installedPlugins("heim").equals(List.of("test.jar")) && mgr.removePlugin("heim", "test.jar") && mgr.installedPlugins("heim").isEmpty(), "Plugin hinzufügen/entfernen über Knoten");
+    check(mgr.plugins().installedPlugins("heim").isEmpty(), "Plugin-Liste über Knoten");
+    mgr.access().writeFile("heim", "plugins/test.jar", new ByteArrayInputStream("J".getBytes()), 1);
+    check(mgr.plugins().installedPlugins("heim").equals(List.of("test.jar")) && mgr.plugins().removePlugin("heim", "test.jar") && mgr.plugins().installedPlugins("heim").isEmpty(), "Plugin hinzufügen/entfernen über Knoten");
     Path zip = Files.createTempFile("w", ".zip");
     try (java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
       zo.putNextEntry(new java.util.zip.ZipEntry("MeineWelt/level.dat")); zo.write("NEU".getBytes()); zo.closeEntry(); }
     Files.createDirectories(backing.resolve("heim/world")); Files.writeString(backing.resolve("heim/world/level.dat"), "ALT");
-    mgr.installWorldZip("heim", zip).get(30, TimeUnit.SECONDS);
+    mgr.worlds().installWorldZip("heim", zip).get(30, TimeUnit.SECONDS);
     boolean oldKept; try (var st = Files.list(backing.resolve("heim"))) { oldKept = st.anyMatch(pp -> pp.getFileName().toString().startsWith("world.old-")); }
     check(Files.readString(backing.resolve("heim/world/level.dat")).equals("NEU") && oldKept, "Welt-Upload auf Knoten (alte Welt aufgehoben)");
     mgr.cloneServer("heim", "heimkopie", "Florian", m -> {}).get(60, TimeUnit.SECONDS);
     check(Files.readString(backing.resolve("heimkopie/world/level.dat")).equals("NEU") && Json.write(containers.get("mcnet-heimkopie")).contains("\"HostPort\":\"25602\""), "Klonen auf demselben Knoten");
     mgr.stop("heimkopie", "test").get(30, TimeUnit.SECONDS);
-    mgr.reset("heimkopie", m -> {}).get(30, TimeUnit.SECONDS);
+    mgr.worlds().reset("heimkopie", m -> {}).get(30, TimeUnit.SECONDS);
     check(!Files.exists(backing.resolve("heimkopie/world")), "Zurücksetzen auf Knoten");
     mgr.delete("heimkopie").get(30, TimeUnit.SECONDS);
     check(!Files.exists(backing.resolve("heimkopie")) && !containers.containsKey("mcnet-heimkopie"), "Löschen auf Knoten");
     Templates tp = new Templates(data);
     mgr.setTemplates(tp);
     tp.save(new Templates.Template("heimvorlage", "paper", version, "2G", Map.of(), true, false, "heim", 1));
-    mgr.snapshotTemplate("heim", "heimvorlage", false).get(30, TimeUnit.SECONDS);
+    mgr.worlds().snapshotTemplate("heim", "heimvorlage", false).get(30, TimeUnit.SECONDS);
     check(Files.exists(tp.filesDir("heimvorlage").resolve("server.properties")) || Files.exists(tp.filesDir("heimvorlage").resolve("config/paper-global.yml")), "Vorlage aus Knoten-Server");
     check(!Files.exists(tp.filesDir("heimvorlage").resolve("world")), "Vorlage ohne Welt");
     // Knoten fällt aus → Server bleiben bekannt

@@ -668,7 +668,7 @@ public final class Web {
     } catch (RuntimeException ignored) {
       // Standard
     }
-    String text = mgr.logsAsync(s, lines).join();
+    String text = mgr.access().logsAsync(s, lines).join();
     return Response.json(Map.of("text", text));
   }
 
@@ -685,14 +685,14 @@ public final class Web {
     }
     log.info("Dashboard-Konsole " + req.user + " @ " + server + ": " + cmd);
     rec(req.user, "console", server, cmd);
-    String out = mgr.console(server, cmd).join();
+    String out = mgr.access().console(server, cmd).join();
     return Response.json(Map.of("output", out == null ? "" : out));
   }
 
   private Response files(Request req) throws IOException {
     ManagedServer s = server(req);
     List<Object> out = new ArrayList<>();
-    for (ServerFiles.FileInfo f : mgr.listFiles(s.name, req.q("path"))) {
+    for (ServerFiles.FileInfo f : mgr.access().listFiles(s.name, req.q("path"))) {
       out.add(Map.of("name", f.name(), "dir", f.dir(), "size", f.size()));
     }
     return Response.json(Map.of("files", out, "running", s.running, "node", s.node));
@@ -705,7 +705,7 @@ public final class Web {
       case "GET" -> {
         boolean download = "1".equals(req.q("download"));
         int max = download ? MAX_DOWNLOAD : MAX_TEXT;
-        byte[] b = mgr.readFile(s.name, path, max + 1);
+        byte[] b = mgr.access().readFile(s.name, path, max + 1);
         if (b == null) {
           return Response.error(404, "Datei nicht gefunden.");
         }
@@ -744,7 +744,7 @@ public final class Web {
           body = Files.newInputStream(tmp);
         }
         try {
-          mgr.writeFile(s.name, path, body, size);
+          mgr.access().writeFile(s.name, path, body, size);
         } finally {
           body.close();
           if (tmp != null) {
@@ -756,7 +756,7 @@ public final class Web {
         return Response.json(Map.of("ok", true, "size", size));
       }
       case "DELETE" -> {
-        mgr.deleteFile(s.name, path);
+        mgr.access().deleteFile(s.name, path);
         log.info("Dashboard: " + req.user + " hat " + s.name + "/" + path + " gelöscht");
         rec(req.user, "file delete", s.name, path);
         return Response.json(Map.of("ok", true));
@@ -781,7 +781,7 @@ public final class Web {
       if (n > MAX_UPLOAD) {
         return Response.error(413, "Welt zu groß (max. 4 GB).");
       }
-      mgr.installWorldZip(s.name, zip).join();
+      mgr.worlds().installWorldZip(s.name, zip).join();
       log.info("Dashboard: " + req.user + " hat eine Welt in " + s.name + " hochgeladen (" + n + " Bytes)");
       rec(req.user, "world upload", s.name, (n / 1_048_576) + " MB");
       return Response.json(Map.of("ok", true));

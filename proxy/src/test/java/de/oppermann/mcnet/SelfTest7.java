@@ -4,6 +4,7 @@ import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.docker.DockerClient;
 import de.oppermann.mcnet.node.HostStats;
+import de.oppermann.mcnet.server.HealthWatch;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ModpackInstaller;
 import de.oppermann.mcnet.server.ServerManager;
@@ -28,7 +29,7 @@ public class SelfTest7 {
     DockerClient.Usage u = DockerClient.parseStats(s);
     check(u.memMb() == 2048 && u.limitMb() == 5120 && Math.round(u.cpuPercent()) == 100, "stats " + u);
     ManagedServer ms = new ManagedServer("x", ServerType.PAPER, "1.21.4", "2G", "o", 1); ms.running = true; ms.usage = u;
-    check(ServerManager.usageText(ms).equals("RAM 2,0/5,0 GB · CPU 100 %"), "usage text " + ServerManager.usageText(ms));
+    check(HealthWatch.usageText(ms).equals("RAM 2,0/5,0 GB · CPU 100 %"), "usage text " + HealthWatch.usageText(ms));
 
     com.velocitypowered.api.proxy.ProxyServer px = (com.velocitypowered.api.proxy.ProxyServer) java.lang.reflect.Proxy.newProxyInstance(
         SelfTest7.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.proxy.ProxyServer.class},
@@ -40,7 +41,7 @@ public class SelfTest7 {
     check(err(() -> mgr.validate(new ServerManager.CreateRequest("cr", ServerType.NEOFORGE, "1.21.1", "4G", "o", Map.of("loaderversion","21.1.249")))) == null, "neoforge valid");
     check(err(() -> mgr.validate(new ServerManager.CreateRequest("cr", ServerType.PAPER, "1.21.1", "2G", "o", Map.of("loaderversion","1")))) != null, "loaderversion only modded");
     ManagedServer cr = new ManagedServer("cr", ServerType.NEOFORGE, "1.21.1", "4G", "o", 1); cr.loader = "neoforge";
-    String js = Json.write(mgr.buildSpec(cr, "img", Map.of("loaderversion","21.1.249")));
+    String js = Json.write(mgr.containers().buildSpec(cr, "img", Map.of("loaderversion","21.1.249")));
     check(js.contains("TYPE=NEOFORGE") && js.contains("NEOFORGE_VERSION=21.1.249") && js.contains("ALLOW_FLIGHT=TRUE") && js.contains("\"mcnet.loader\":\"neoforge\""), "neoforge spec");
     check(ModpackInstaller.javaTag("neoforge", "1.21.1").equals("java21"), "java21");
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES"); System.exit(fails);

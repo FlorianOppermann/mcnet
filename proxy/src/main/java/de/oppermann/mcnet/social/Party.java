@@ -269,7 +269,7 @@ public final class Party {
         if (cur.equals(server)) {
           return;
         }
-        if (!mgr.mayJoin(m, server)) {
+        if (!mgr.routing().mayJoin(m, server)) {
           m.sendRichMessage(pre("<yellow>" + p.getUsername() + " ist auf " + server
               + " – dort hast du keinen Zugang."));
           return;
@@ -283,7 +283,7 @@ public final class Party {
   private void follow(Player p, ServerConnection leaderConn) {
     String server = leaderConn.getServerInfo().getName();
     String cur = p.getCurrentServer().map(c -> c.getServerInfo().getName()).orElse("");
-    if (!cur.equals(server) && mgr.mayJoin(p, server)) {
+    if (!cur.equals(server) && mgr.routing().mayJoin(p, server)) {
       proxy.getServer(server).ifPresent(rs -> p.createConnectionRequest(rs).fireAndForget());
     }
   }

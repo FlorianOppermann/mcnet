@@ -80,7 +80,7 @@ public class SelfTest16 {
     BackupService bk = new BackupService(mgr, st, new SelfTest3.NullLogger(), "Europe/Berlin");
     mgr.setBackups(bk);
     List<String> rcon = new CopyOnWriteArrayList<>();
-    mgr.rconHook = (s, cmds) -> {
+    mgr.access().rconHook = (s, cmds) -> {
       rcon.addAll(cmds);
       return cmds.stream().map(c -> "").toList();
     };

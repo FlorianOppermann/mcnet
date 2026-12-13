@@ -163,7 +163,7 @@ public final class BackupService {
     progress.accept("Sichere " + s.name + (hot ? " im laufenden Betrieb" : "") + " …");
     if (hot) {
       try {
-        mgr.rcon(s, List.of("save-off", "save-all flush"));
+        mgr.access().rcon(s, List.of("save-off", "save-all flush"));
       } catch (IOException e) {
         throw new UserException(s.name + " antwortet nicht (RCON) – Backup abgebrochen.");
       }
@@ -179,7 +179,7 @@ public final class BackupService {
     } finally {
       if (hot) {
         try {
-          mgr.rcon(s, List.of("save-on"));
+          mgr.access().rcon(s, List.of("save-on"));
         } catch (IOException e) {
           log.warn(s.name + ": save-on nach dem Backup fehlgeschlagen: " + e.getMessage());
         }
