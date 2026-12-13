@@ -247,8 +247,8 @@ public class SelfTest19 {
     mc.dispatch(flo, new String[] {"stats", "public", "off"});
     check(!gs.publicPage(), "Admin schaltet die Seite aus");
     mc.dispatch(flo, new String[] {"stats", "public", "on"});
-    check(mc.suggestStats(flo, new String[] {"stats", "top", "k"}).contains("kills")
-        && mc.suggestStats(flo, new String[] {"stats", "top", "kills", "s"}).contains("survival"), "Tab-Vervollständigung");
+    check(mc.statsCommands().suggestStats(flo, new String[] {"stats", "top", "k"}).contains("kills")
+        && mc.statsCommands().suggestStats(flo, new String[] {"stats", "top", "kills", "s"}).contains("survival"), "Tab-Vervollständigung");
 
     // ------------------------------------------------------------ Speichern, Löschen
     gs.save();

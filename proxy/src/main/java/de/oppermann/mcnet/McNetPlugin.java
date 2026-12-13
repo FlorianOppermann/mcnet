@@ -22,6 +22,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.ServerPing;
 import de.oppermann.mcnet.backup.BackupService;
 import de.oppermann.mcnet.command.McCommand;
+import de.oppermann.mcnet.command.StatsCommands;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
 import de.oppermann.mcnet.content.ModpackCreator;
@@ -134,7 +135,7 @@ public final class McNetPlugin {
     cm.register(cm.metaBuilder("mc").aliases("mcnet").plugin(this).build(), mc);
     cm.register(cm.metaBuilder("lobby").aliases("hub").plugin(this).build(),
         new McCommand.LobbyCommand(mc));
-    cm.register(cm.metaBuilder("stats").aliases("statistik").plugin(this).build(), new McCommand.StatsCommand(mc));
+    cm.register(cm.metaBuilder("stats").aliases("statistik").plugin(this).build(), new StatsCommands.StatsCommand(mc));
     NetworkChat nc = new NetworkChat(proxy, st);
     chat = nc;
     cm.register(cm.metaBuilder("msg").aliases("tell", "w", "whisper").plugin(this).build(),
@@ -150,7 +151,7 @@ public final class McNetPlugin {
     }
     cm.register(cm.metaBuilder("report").aliases("melden").plugin(this).build(), mc.shortcut("report", false));
     startMap(mgr, mc, st);
-    cm.register(cm.metaBuilder("map").aliases("karte").plugin(this).build(), mc.mapCommand());
+    cm.register(cm.metaBuilder("map").aliases("karte").plugin(this).build(), mc.mapCommands().mapCommand());
     nc.setMuteCheck(tools::muteText);
     nc.setLobby(() -> mgr.settings().lobbyServer());
     DiscordBot dc = new DiscordBot(proxy, mgr, st, log, dataDir);

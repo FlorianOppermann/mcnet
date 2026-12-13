@@ -638,7 +638,7 @@ public class SelfTest12 {
         "Alt", new LiveMap.Pos("Alt", 0, 0, 0, "overworld", System.currentTimeMillis() - 60_000)));
     String pj = new String(map.handle(get("/map/api/players", "server", "survival"), true).body, StandardCharsets.UTF_8);
     check(pj.contains("\"name\":\"Tom\"") && pj.contains("-20.2") && !pj.contains("Alt"), "Spielerpositionen (veraltete fallen weg): " + pj);
-    SimpleCommand mapCmd = mc.mapCommand();
+    SimpleCommand mapCmd = mc.mapCommands().mapCommand();
     mapCmd.execute(inv(tom, "hide"));
     check(st.mapHidden("tom") && !new String(map.handle(get("/map/api/players", "server", "survival"), true).body, StandardCharsets.UTF_8).contains("Tom"),
         "/map hide versteckt sofort");
