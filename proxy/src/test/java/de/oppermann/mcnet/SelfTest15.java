@@ -79,7 +79,7 @@ public class SelfTest15 {
 
     // ------------------------------------------------------------ Chunky laden (Modrinth-Attrappe)
     List<String> downloads = new CopyOnWriteArrayList<>();
-    mgr.modDownload = (slug, loaders, ver, dir) -> {
+    mgr.pregen().modDownload = (slug, loaders, ver, dir) -> {
       downloads.add(slug + "|" + String.join("/", loaders) + "|" + ver);
       if (ver != null && ver.startsWith("26.4")) {
         throw new UserException(slug + " gibt es nicht für " + String.join("/", loaders) + " " + ver);
@@ -93,7 +93,7 @@ public class SelfTest15 {
     Files.writeString(localServers.resolve("neo/mods/proxy-compatible-forge-1.0.jar"), "x"); // kein Download im Test
     mgr.create(new ServerManager.CreateRequest("neo", ServerType.NEOFORGE, "26.4", "2G", "Florian",
         Map.of("pregen", "1000")), m -> { }).get(60, TimeUnit.SECONDS);
-    check(mgr.get("neo") != null && !mgr.pregenActive("neo") && !mgr.get("neo").options.containsKey("pregen"),
+    check(mgr.get("neo") != null && !mgr.pregen().pregenActive("neo") && !mgr.get("neo").options.containsKey("pregen"),
         "Mod-Server ohne passendes Chunky: wird ohne Vorgenerierung erstellt");
     downloads.clear();
 
@@ -116,7 +116,7 @@ public class SelfTest15 {
     check(first.contains("worldborder set 2000") && first.contains("worldborder center 0 0"), "Weltgrenze 2000 (Durchmesser)");
     check(first.contains("chunky radius 1000") && first.contains("chunky start") && first.contains("chunky center 0 0"),
         "Chunky mit Radius 1000 gestartet: " + first);
-    check(mgr.pregenActive("welt") && events.stream().anyMatch(t -> t.contains("vorgeneriert")), "gesperrt + Meldung");
+    check(mgr.pregen().pregenActive("welt") && events.stream().anyMatch(t -> t.contains("vorgeneriert")), "gesperrt + Meldung");
 
     // Spieler, der beitreten will, wartet
     Player flo = SelfTest10.player("Florian", UUID.randomUUID());
@@ -128,10 +128,10 @@ public class SelfTest15 {
 
     // Fortschritt
     progress.set("§a[Chunky] Task running for world. Processed: 1234 chunks (25.50%), ETA: 0:03:10, Rate: 120.0 cps, Current: 3, 4");
-    mgr.pregenTick();
+    mgr.pregen().pregenTick();
     job = st.pregen("welt");
     check(job != null && job.percent() == 25.5 && "0:03:10".equals(job.eta()), "Fortschritt 25,5 %: " + job);
-    String txt = mgr.pregenText("welt");
+    String txt = mgr.pregen().pregenText("welt");
     check(txt.contains("25,5 %") && txt.contains("0:03:10"), "Text: " + txt);
 
     // Persistenz
@@ -142,28 +142,28 @@ public class SelfTest15 {
     // Chunky läuft nicht mehr, aber nicht fertig → neu anstoßen
     progress.set("No tasks running.");
     sent.clear();
-    mgr.pregenTick();
+    mgr.pregen().pregenTick();
     check(sent.stream().anyMatch(c -> c.contains("chunky start")) && sent.stream().noneMatch(c -> c.contains("worldborder set 2000")),
         "abgebrochene Aufgabe wird fortgesetzt (ohne Weltgrenze erneut zu setzen)");
 
     // fertig
     progress.set("[Chunky] Task finished for world. Processed: 15876 chunks (100.00%), Total time: 0:04:12");
-    mgr.pregenTick();
-    check(!mgr.pregenActive("welt") && st.pregen("welt") == null, "fertig → freigegeben");
+    mgr.pregen().pregenTick();
+    check(!mgr.pregen().pregenActive("welt") && st.pregen("welt") == null, "fertig → freigegeben");
     check(SelfTest10.connects.contains("Florian->welt"), "wartender Spieler wird verbunden: " + SelfTest10.connects);
     check(events.stream().anyMatch(t -> t.contains("Welt vorgeneriert")), "Fertig-Meldung");
 
     // Abbrechen
     st.setPregen("welt", new NetworkState.Pregen(500, false, true, 10, null));
     sent.clear();
-    mgr.cancelPregen("welt").get(10, TimeUnit.SECONDS);
-    check(!mgr.pregenActive("welt") && sent.stream().anyMatch(c -> c.contains("chunky cancel")), "Abbrechen");
-    check(SelfTest10.err(() -> mgr.cancelPregen("welt")) != null, "Abbrechen ohne Auftrag → Fehler");
+    mgr.pregen().cancelPregen("welt").get(10, TimeUnit.SECONDS);
+    check(!mgr.pregen().pregenActive("welt") && sent.stream().anyMatch(c -> c.contains("chunky cancel")), "Abbrechen");
+    check(SelfTest10.err(() -> mgr.pregen().cancelPregen("welt")) != null, "Abbrechen ohne Auftrag → Fehler");
 
     // Klonen generiert nicht erneut
     mgr.stop("welt", "test").get(30, TimeUnit.SECONDS);
     mgr.cloneServer("welt", "welt2", "Florian", m -> { }).get(60, TimeUnit.SECONDS);
-    check(!mgr.pregenActive("welt2") && !mgr.get("welt2").options.containsKey("pregen"), "Klon ohne Vorgenerierung");
+    check(!mgr.pregen().pregenActive("welt2") && !mgr.get("welt2").options.containsKey("pregen"), "Klon ohne Vorgenerierung");
 
     // Löschen räumt auf
     st.setPregen("welt2", new NetworkState.Pregen(500, false, false, 0, null));

@@ -228,10 +228,10 @@ public final class LobbyBridge {
               m.put("direct", mgr.connectAddress(s));
             }
           }
-          NetworkState.Pregen pg = mgr.pregenOf(s.name);
+          NetworkState.Pregen pg = mgr.pregen().pregenOf(s.name);
           if (pg != null) {
             Map<String, Object> pm = new LinkedHashMap<>(pg.json());
-            pm.put("text", mgr.pregenText(s.name));
+            pm.put("text", mgr.pregen().pregenText(s.name));
             m.put("pregen", pm);
           }
           if ("experimental".equals(s.options.get("channel"))) {

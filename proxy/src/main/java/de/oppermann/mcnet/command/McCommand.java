@@ -904,7 +904,7 @@ public final class McCommand implements SimpleCommand {
             + Msg.esc(s.options.getOrDefault("jarsoftware", "?")) + "</white> <gray>("
             + (s.direct() ? "nur Direktverbindung" : "über das Netzwerk") + ")</gray>" : null,
         "experimental".equals(s.options.get("channel")) ? " <gray>Kanal:</gray> <yellow>experimental</yellow>" : null,
-        mgr.pregenText(s.name) != null ? " <gray>Vorgenerierung:</gray> <yellow>" + Msg.esc(mgr.pregenText(s.name))
+        mgr.pregen().pregenText(s.name) != null ? " <gray>Vorgenerierung:</gray> <yellow>" + Msg.esc(mgr.pregen().pregenText(s.name))
             + "</yellow> <gray>(gesperrt bis fertig)</gray>" : null,
         " <gray>" + (s.direct() ? "Adresse (Mehrspieler-Menü)" : "Direkt verbinden") + ":</gray> <white>"
             + Msg.esc(mgr.connectAddress(s)) + "</white>",
@@ -1413,12 +1413,12 @@ public final class McCommand implements SimpleCommand {
       throw new UserException("Server gibt es nicht.");
     }
     if (a.length > 2 && a[2].equalsIgnoreCase("stop")) {
-      mgr.cancelPregen(name).whenComplete((v, err) -> src.sendRichMessage(err == null
+      mgr.pregen().cancelPregen(name).whenComplete((v, err) -> src.sendRichMessage(err == null
           ? Msg.ok("Vorgenerierung von " + name + " abgebrochen – der Server ist offen.")
           : Msg.error(Msg.describe(err))));
       return;
     }
-    String t = mgr.pregenText(name);
+    String t = mgr.pregen().pregenText(name);
     src.sendRichMessage(t == null
         ? Msg.info("Auf " + name + " läuft keine Vorgenerierung. Beim Erstellen: <white>pregen=2000</white> "
             + "<gray>(Radius in Blöcken)</gray>, optional <white>border=true</white>.")
