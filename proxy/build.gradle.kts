@@ -52,13 +52,13 @@ sourceSets.main {
 }
 
 tasks.compileJava {
-    options.release = 21
+    options.release = 25
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Werror"))
 }
 
 tasks.compileTestJava {
-    options.release = 21
+    options.release = 25
     options.encoding = "UTF-8"
 }
 
