@@ -1,16 +1,14 @@
 package de.oppermann.mcnet.demo;
 
 import com.sun.net.httpserver.HttpServer;
-import de.oppermann.mcnet.SelfTest17;
-import de.oppermann.mcnet.SelfTest18;
-import de.oppermann.mcnet.SelfTest19;
-import de.oppermann.mcnet.SelfTest3;
 import de.oppermann.mcnet.backup.BackupService;
 import de.oppermann.mcnet.command.McCommand;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
 import de.oppermann.mcnet.content.ModpackCreator;
+import de.oppermann.mcnet.content.ModpackCreatorTest;
 import de.oppermann.mcnet.content.PluginPacks;
+import de.oppermann.mcnet.content.PluginPacksTest;
 import de.oppermann.mcnet.docker.DockerClient;
 import de.oppermann.mcnet.lobby.LobbyBridge;
 import de.oppermann.mcnet.moderation.AuditLog;
@@ -25,7 +23,9 @@ import de.oppermann.mcnet.server.UpdateChecker;
 import de.oppermann.mcnet.server.UpdateService;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.stats.GameStats;
+import de.oppermann.mcnet.stats.GameStatsTest;
 import de.oppermann.mcnet.stats.PlaytimeStats;
+import de.oppermann.mcnet.testsupport.TestSupport;
 import de.oppermann.mcnet.web.Web;
 import de.oppermann.mcnet.web.WebAccounts;
 import java.net.InetSocketAddress;
@@ -56,7 +56,7 @@ public class DashboardDemo {
     com.velocitypowered.api.proxy.ProxyServer px = (com.velocitypowered.api.proxy.ProxyServer) java.lang.reflect.Proxy.newProxyInstance(
         DashboardDemo.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.proxy.ProxyServer.class},
         (o, mm, args) -> switch (mm.getName()) { case "getServer", "getPlayer" -> Optional.empty(); case "getAllPlayers" -> List.of(); default -> null; });
-    ServerManager mgr = new ServerManager(px, null, new SelfTest3.NullLogger(), cfg);
+    ServerManager mgr = new ServerManager(px, null, TestSupport.LOG, cfg);
     Files.writeString(root.resolve("nodes.properties"), "homelab.docker=http://127.0.0.1:1\nhomelab.address=100.64.0.7\nhomelab.maxram=8G\nhomelab.proxmox=https://192.168.1.10:8006\nhomelab.proxmox.token=root@pam!mcnet=11111111-2222-3333-4444-555555555555\nhomelab.proxmox.vmid=113\nhomelab.proxmox.fingerprint=" + "AB:".repeat(31) + "AB\n");
     mgr.loadNodes(root.resolve("nodes.properties"));
     mgr.nodes().get("homelab").online = false;
@@ -75,9 +75,9 @@ public class DashboardDemo {
     s5.options.put("jar", "upload"); s5.options.put("jarkind", "direct"); s5.options.put("jarsoftware", "Vanilla"); s5.options.put("publicport", "25600");
     ManagedServer s6 = new ManagedServer("neu", ServerType.PAPER, "26.4", "3G", "PixHD", 1); s6.options.put("channel", "experimental");
     m.put("snapshot", s5); m.put("neu", s6);
-    NetworkState st = NetworkState.load(root.resolve("state.json"), new SelfTest3.NullLogger());
+    NetworkState st = NetworkState.load(root.resolve("state.json"), TestSupport.LOG);
     mgr.setNetworkState(st);
-    BackupService bk = new BackupService(mgr, st, new SelfTest3.NullLogger(), "Europe/Berlin");
+    BackupService bk = new BackupService(mgr, st, TestSupport.LOG, "Europe/Berlin");
     bk.jobs = (n, script, args) -> "1234\n";
     java.nio.file.Path bkd = servers.resolve(".backups/survival");
     Files.createDirectories(bkd);
@@ -85,8 +85,8 @@ public class DashboardDemo {
     Files.write(bkd.resolve("20261212-043000-auto.tar.gz"), new byte[1_700_000]);
     Files.write(bkd.resolve("20261211-191502-manual.tar.gz"), new byte[1_650_000]);
     mgr.setBackups(bk);
-    PluginPacks packs = new PluginPacks(root, new SelfTest3.NullLogger());
-    packs.source = new SelfTest17.Fake();
+    PluginPacks packs = new PluginPacks(root, TestSupport.LOG);
+    packs.source = new PluginPacksTest.Fake();
     packs.saveCustom("Survival Basis", "Voice-Chat und Sitzen", java.util.List.of("simple-voice-chat", "gsit"), null);
     mgr.setPacks(packs);
     st.setServerPacks("survival", java.util.Set.of("komfort"));
@@ -94,8 +94,8 @@ public class DashboardDemo {
     s4.mcVersion = "1.21.4";
     Files.createDirectories(servers.resolve("vanilla"));
     Files.writeString(servers.resolve("vanilla/fabric-server-mc.1.21.4-loader.0.16.10-launcher.1.0.1.jar"), "x");
-    ModpackCreator mpk = new ModpackCreator(mgr, root, new SelfTest3.NullLogger());
-    mpk.api = new SelfTest18.Fake();
+    ModpackCreator mpk = new ModpackCreator(mgr, root, TestSupport.LOG);
+    mpk.api = new ModpackCreatorTest.Fake();
     mpk.publicBase = () -> "http://flo.duckdns.org:8100/";
     mgr.setModpacks(mpk);
     mpk.add("vanilla", "sodium", "mod"); mpk.add("vanilla", "lithium", "mod"); mpk.add("vanilla", "ledger", "mod");
@@ -110,8 +110,8 @@ public class DashboardDemo {
     McCommand mc = new McCommand(px, mgr, st, cfg);
     mgr.setTemplates(new Templates(root));
     mgr.templates().save(new Templates.Template("survival-basis", "paper", "1.21.4", "3G", Map.of("difficulty", "hard"), true, false, "survival", 1));
-    LobbyBridge bridge = new LobbyBridge(mgr, mc, st, new SelfTest3.NullLogger());
-    PlaytimeStats stats = new PlaytimeStats(root.resolve("stats.json"), new SelfTest3.NullLogger(), "Europe/Berlin");
+    LobbyBridge bridge = new LobbyBridge(mgr, mc, st, TestSupport.LOG);
+    PlaytimeStats stats = new PlaytimeStats(root.resolve("stats.json"), TestSupport.LOG, "Europe/Berlin");
     long now = System.currentTimeMillis();
     String[] names = {"PixHD", "Freund1", "Tom", "Ben", "Lena"};
     String[] srvs = {"survival", "delight", "vanilla", "lobby"};
@@ -136,14 +136,14 @@ public class DashboardDemo {
         java.util.UUID u = java.util.UUID.nameUUIDFromBytes(n.getBytes());
         Path sf = servers.resolve(srvName + "/world/stats/" + u + ".json");
         Files.createDirectories(sf.getParent());
-        Files.writeString(sf, SelfTest19.statsJson(gr.nextInt(900), gr.nextInt(40), gr.nextInt(20000), gr.nextInt(120),
+        Files.writeString(sf, GameStatsTest.statsJson(gr.nextInt(900), gr.nextInt(40), gr.nextInt(20000), gr.nextInt(120),
             gr.nextInt(9000), gr.nextInt(50), gr.nextInt(4_000_000), gr.nextInt(3) == 0 ? gr.nextInt(9_000_000) : 0, 0));
         Path ad = servers.resolve(srvName + "/world/advancements/" + u + ".json");
         Files.createDirectories(ad.getParent());
-        Files.writeString(ad, SelfTest19.adv(gr.nextInt(60)));
+        Files.writeString(ad, GameStatsTest.adv(gr.nextInt(60)));
       }
     }
-    GameStats gstats = new GameStats(mgr, stats, root.resolve("gamestats.json"), new SelfTest3.NullLogger(), "Europe/Berlin");
+    GameStats gstats = new GameStats(mgr, stats, root.resolve("gamestats.json"), TestSupport.LOG, "Europe/Berlin");
     for (String n : who) gstats.seen(java.util.UUID.nameUUIDFromBytes(n.getBytes()), n);
     mgr.setGameStats(gstats);
     gstats.tick();
@@ -154,8 +154,8 @@ public class DashboardDemo {
     st.initAccess("vanilla");
     st.addMember("vanilla", "Freund1");
     // Etappe 4: Moderation, Wartung, Protokoll
-    AuditLog audit = new AuditLog(root.resolve("audit.log"), new SelfTest3.NullLogger(), 90);
-    ModerationStore mod = new ModerationStore(root.resolve("moderation.json"), new SelfTest3.NullLogger());
+    AuditLog audit = new AuditLog(root.resolve("audit.log"), TestSupport.LOG, 90);
+    ModerationStore mod = new ModerationStore(root.resolve("moderation.json"), TestSupport.LOG);
     ModerationService tools = new ModerationService(px, mgr, st, mc, mod, audit);
     mc.setTools(tools);
     bridge.setTools(tools);
@@ -176,15 +176,15 @@ public class DashboardDemo {
     audit.record("System", AuditLog.SYSTEM, "maintenance off", "Netzwerk", "Zeit abgelaufen");
     WebAccounts acc = new WebAccounts(root.resolve("web.json"));
     mc.setWeb(acc, "https://8gb-default.tail1234.ts.net");
-    Web web = new Web(Integer.parseInt(a[0]), acc, mgr, mc, bridge, new SelfTest3.NullLogger());
+    Web web = new Web(Integer.parseInt(a[0]), acc, mgr, mc, bridge, TestSupport.LOG);
     web.setModpacks(mpk);
     web.setGameStats(gstats);
-    Web pubWeb = Web.publicMap(Integer.parseInt(a[0]) + 1, null, new SelfTest3.NullLogger());
+    Web pubWeb = Web.publicMap(Integer.parseInt(a[0]) + 1, null, TestSupport.LOG);
     pubWeb.setGameStats(gstats);
     pubWeb.start();
     web.setTools(tools);
     // Leistung: 7 Tage Beispieldaten
-    PerformanceMonitor mon = new PerformanceMonitor(mgr, root.resolve("perf"), new SelfTest3.NullLogger());
+    PerformanceMonitor mon = new PerformanceMonitor(mgr, root.resolve("perf"), TestSupport.LOG);
     long nowS = now / 1000;
     java.util.Random pr = new java.util.Random(3);
     PerformanceMonitor.Series ps = mon.seriesFor(PerformanceMonitor.serverKey("survival"), PerformanceMonitor.SERVER_FIELDS.size());

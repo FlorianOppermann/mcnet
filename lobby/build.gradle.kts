@@ -49,6 +49,8 @@ tasks.jar {
 
 tasks.test {
     useJUnitPlatform()
+    // Jede Testklasse in eigener JVM: die Velocity-/Bukkit-Attrappen halten statischen Zustand
+    forkEvery = 1
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

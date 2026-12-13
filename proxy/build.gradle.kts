@@ -72,6 +72,8 @@ tasks.jar {
 
 tasks.test {
     useJUnitPlatform()
+    // Jede Testklasse in eigener JVM: die Velocity-/Bukkit-Attrappen halten statischen Zustand
+    forkEvery = 1
     maxHeapSize = "1g"
     testLogging {
         events("failed")

@@ -1,4 +1,6 @@
-package de.oppermann.mcnet;
+package de.oppermann.mcnet.stats;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
@@ -8,8 +10,9 @@ import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.state.NetworkState;
-import de.oppermann.mcnet.stats.GameStats;
-import de.oppermann.mcnet.stats.PlaytimeStats;
+import de.oppermann.mcnet.testsupport.FakeDocker;
+import de.oppermann.mcnet.testsupport.FakeVelocity;
+import de.oppermann.mcnet.testsupport.TestSupport;
 import de.oppermann.mcnet.web.WebResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,17 +24,11 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.Test;
 
 /** 0.21: Spielerstatistik aus den Welten (Ranglisten pro Server/Netzwerk, gesamt/Woche). */
-public class SelfTest19 {
-  static int fails = 0;
+public class GameStatsTest {
 
-  static void check(boolean c, String m) {
-    System.out.println((c ? "ok   " : "FAIL ") + m);
-    if (!c) {
-      fails++;
-    }
-  }
 
   static final UUID FLO = UUID.fromString("11111111-2222-3333-4444-555555555555");
   static final UUID MIA = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
@@ -74,37 +71,38 @@ public class SelfTest19 {
     }
   }
 
-  public static void main(String[] a) throws Exception {
+  @Test
+  void ranksPlayersPerServerAndWeek() throws Exception {
     // ------------------------------------------------------------ Dateien auswerten
     Map<String, Long> v = GameStats.parseStats(statsJson(12, 3, 100, 5, 40, 7, 5000, 250_000, 900));
-    check(v.get("mob_kills") == 12 && v.get("deaths") == 3 && v.get("player_kills") == 1, "Kämpfe & Tode");
-    check(v.get("mined") == 108 && v.get("ores") == 7, "abgebaut 108, davon Erze 7 (auch Mod-Erz)");
-    check(v.get("placed") == 44, "platziert: Stein + Mod-Block, nicht Schwert/Schraubenschlüssel: " + v.get("placed"));
-    check(v.get("walk") == 6000 && v.get("elytra") == 250_000 && v.get("boat") == 500 && v.get("ride") == 300
+    assertTrue(v.get("mob_kills") == 12 && v.get("deaths") == 3 && v.get("player_kills") == 1, "Kämpfe & Tode");
+    assertTrue(v.get("mined") == 108 && v.get("ores") == 7, "abgebaut 108, davon Erze 7 (auch Mod-Erz)");
+    assertTrue(v.get("placed") == 44, "platziert: Stein + Mod-Block, nicht Schwert/Schraubenschlüssel: " + v.get("placed"));
+    assertTrue(v.get("walk") == 6000 && v.get("elytra") == 250_000 && v.get("boat") == 500 && v.get("ride") == 300
         && v.get("swim") == 200, "Strecken je Art");
-    check(v.get("distance") == 6000 + 250_000 + 500 + 300 + 200, "Strecke gesamt ohne Fallen: " + v.get("distance"));
-    check(GameStats.parseStats("{\"stat.mobKills\":3}").isEmpty(), "altes Format (vor 1.13) wird übersprungen");
-    check(GameStats.countAdvancements(adv(4)) == 4, "Fortschritte ohne Rezepte und Unfertige");
-    check(GameStats.distance(250_000).equals("2,5 km") && GameStats.distance(4_550).equals("45 m")
+    assertTrue(v.get("distance") == 6000 + 250_000 + 500 + 300 + 200, "Strecke gesamt ohne Fallen: " + v.get("distance"));
+    assertTrue(GameStats.parseStats("{\"stat.mobKills\":3}").isEmpty(), "altes Format (vor 1.13) wird übersprungen");
+    assertTrue(GameStats.countAdvancements(adv(4)) == 4, "Fortschritte ohne Rezepte und Unfertige");
+    assertTrue(GameStats.distance(250_000).equals("2,5 km") && GameStats.distance(4_550).equals("45 m")
         && GameStats.distance(123_456_789).equals("1.235 km"), "Strecken lesbar");
-    check(GameStats.format(GameStats.metric("mined"), 12345).equals("12.345"), "Tausenderpunkte");
-    check(GameStats.alias("kills").equals("mob_kills") && GameStats.alias("Fortschritte").equals("advancements"),
+    assertTrue(GameStats.format(GameStats.metric("mined"), 12345).equals("12.345"), "Tausenderpunkte");
+    assertTrue(GameStats.alias("kills").equals("mob_kills") && GameStats.alias("Fortschritte").equals("advancements"),
         "deutsche Kurzwörter");
-    check(SelfTest10.err(() -> GameStats.metric("quatsch")).contains("kills"), "unbekannter Wert nennt Möglichkeiten");
+    assertTrue(TestSupport.errorOf(() -> GameStats.metric("quatsch")).contains("kills"), "unbekannter Wert nennt Möglichkeiten");
     ZonedDateTime mon = ZonedDateTime.of(2026, 12, 14, 0, 30, 0, 0, ZoneId.of("Europe/Berlin"));
-    check(GameStats.weekId(mon).equals("2026-W51") && GameStats.weekId(mon.minusHours(1)).equals("2026-W50"),
+    assertTrue(GameStats.weekId(mon).equals("2026-W51") && GameStats.weekId(mon.minusHours(1)).equals("2026-W50"),
         "Woche wechselt Montag 0 Uhr");
 
     // ------------------------------------------------------------ Netzwerk aufsetzen
     Path local = Files.createTempDirectory("gs-servers");
     FakeDocker docker = new FakeDocker(local);
     Path data = Files.createTempDirectory("gs-data");
-    ProxyServer px = SelfTest10.proxy();
+    ProxyServer px = FakeVelocity.proxy();
     Settings cfg = Settings.fromMap(Map.of("VELOCITY_FORWARDING_SECRET", "geheim", "MCNET_HOST_SERVERS_DIR", "/opt/x",
         "MCNET_SERVERS_DIR", local.toString(), "MCNET_DOCKER_URL", docker.url(), "MCNET_ADMINS", "Florian",
         "MCNET_AUTO_OP", "false", "MCNET_MAX_RUNNING", "6", "MCNET_MAX_RAM", "8G"));
-    ServerManager mgr = new ServerManager(px, null, new SelfTest3.NullLogger(), cfg);
-    NetworkState st = NetworkState.load(data.resolve("state.json"), new SelfTest3.NullLogger());
+    ServerManager mgr = new ServerManager(px, null, TestSupport.LOG, cfg);
+    NetworkState st = NetworkState.load(data.resolve("state.json"), TestSupport.LOG);
     mgr.setNetworkState(st);
     mgr.sync();
     mgr.create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
@@ -121,12 +119,12 @@ public class SelfTest19 {
     write(local.resolve("neu/world/players/stats/" + FLO + ".json"), statsJson(5, 1, 20, 1, 10, 0, 10_000, 0, 0));
     write(local.resolve("neu/world/players/advancements/" + FLO + ".json"), adv(2));
 
-    PlaytimeStats play = new PlaytimeStats(data.resolve("stats.json"), new SelfTest3.NullLogger(), "Europe/Berlin");
+    PlaytimeStats play = new PlaytimeStats(data.resolve("stats.json"), TestSupport.LOG, "Europe/Berlin");
     AtomicLong now = new AtomicLong(mon.plusDays(2).toInstant().toEpochMilli()); // Mittwoch der Woche 51
     play.connected(FLO, "Florian", "survival", now.get() - 7200_000L);
     play.connected(FLO, "Florian", "neu", now.get() - 3600_000L);
     play.disconnected(FLO, now.get());
-    GameStats gs = new GameStats(mgr, play, data.resolve("gamestats.json"), new SelfTest3.NullLogger(), "Europe/Berlin");
+    GameStats gs = new GameStats(mgr, play, data.resolve("gamestats.json"), TestSupport.LOG, "Europe/Berlin");
     gs.clock = now::get;
     mgr.setGameStats(gs);
     gs.seen(FLO, "Florian");
@@ -134,16 +132,16 @@ public class SelfTest19 {
     // ------------------------------------------------------------ erster Lauf: alle Server lesen
     gs.tick();
     waitScan(gs, 0);
-    check(gs.lastScan() == now.get(), "erster Lauf liest alle Server (auch gestoppte)");
+    assertTrue(gs.lastScan() == now.get(), "erster Lauf liest alle Server (auch gestoppte)");
     List<GameStats.Row> kills = gs.top("mob_kills", null, false, 10);
-    check(rowValue(kills, "Mia") == 30 && rowValue(kills, "Florian") == 15, "Netzwerk: Florian 10 + 5 = 15, Mia 30");
-    check(kills.get(0).name().equals("Mia"), "Mia vorn");
-    check(rowValue(gs.top("mob_kills", "survival", false, 10), "Florian") == 10
+    assertTrue(rowValue(kills, "Mia") == 30 && rowValue(kills, "Florian") == 15, "Netzwerk: Florian 10 + 5 = 15, Mia 30");
+    assertTrue(kills.get(0).name().equals("Mia"), "Mia vorn");
+    assertTrue(rowValue(gs.top("mob_kills", "survival", false, 10), "Florian") == 10
         && rowValue(gs.top("mob_kills", "neu", false, 10), "Florian") == 5, "pro Server");
-    check(rowValue(gs.top("advancements", null, false, 10), "Florian") == 14, "Fortschritte aus beiden Layouts (12 + 2)");
-    check(rowValue(gs.top("playtime", null, false, 10), "Florian") == 2 * 3600, "Spielzeit vom Proxy: 2 h");
-    check(rowValue(gs.top("playtime", "neu", false, 10), "Florian") == 3600, "Spielzeit pro Server");
-    check(gs.top("mob_kills", null, true, 10).isEmpty(), "Woche, in der mcnet anfängt zu zählen: alles Vorherige zählt nicht");
+    assertTrue(rowValue(gs.top("advancements", null, false, 10), "Florian") == 14, "Fortschritte aus beiden Layouts (12 + 2)");
+    assertTrue(rowValue(gs.top("playtime", null, false, 10), "Florian") == 2 * 3600, "Spielzeit vom Proxy: 2 h");
+    assertTrue(rowValue(gs.top("playtime", "neu", false, 10), "Florian") == 3600, "Spielzeit pro Server");
+    assertTrue(gs.top("mob_kills", null, true, 10).isEmpty(), "Woche, in der mcnet anfängt zu zählen: alles Vorherige zählt nicht");
 
     // ------------------------------------------------------------ später in derselben Woche
     mgr.get("survival").running = true;
@@ -155,10 +153,10 @@ public class SelfTest19 {
     now.addAndGet(GameStats.SCAN_INTERVAL_MS + 1000);
     gs.tick();
     waitScan(gs, before);
-    check(rowValue(gs.top("mob_kills", null, true, 10), "Florian") == 8, "diese Woche: +8 Kills");
-    check(rowValue(gs.top("mob_kills", null, false, 10), "Florian") == 23, "gesamt: 23");
-    check(rowValue(gs.top("mined", null, true, 10), "Florian") == 60, "diese Woche: +60 Blöcke");
-    check(rowValue(gs.top("mob_kills", null, true, 10), "Tom") == 0 || rowValue(gs.top("mob_kills", null, true, 10), "Tom") == -1,
+    assertTrue(rowValue(gs.top("mob_kills", null, true, 10), "Florian") == 8, "diese Woche: +8 Kills");
+    assertTrue(rowValue(gs.top("mob_kills", null, false, 10), "Florian") == 23, "gesamt: 23");
+    assertTrue(rowValue(gs.top("mined", null, true, 10), "Florian") == 60, "diese Woche: +60 Blöcke");
+    assertTrue(rowValue(gs.top("mob_kills", null, true, 10), "Tom") == 0 || rowValue(gs.top("mob_kills", null, true, 10), "Tom") == -1,
         "neu in der Start-Woche zählt erst ab jetzt");
 
     // ------------------------------------------------------------ neue Woche
@@ -173,10 +171,10 @@ public class SelfTest19 {
     play.connected(FLO, "Florian", "survival", now.get());
     play.disconnected(FLO, now.get() + 1800_000L);
     List<GameStats.Row> wk = gs.top("mob_kills", null, true, 10);
-    check(rowValue(wk, "Florian") == 7, "neue Woche zählt ab Wochenstand (survival 18 → 25): " + rowValue(wk, "Florian"));
-    check(rowValue(wk, "Neuling") == 4, "neu in dieser Woche: alles zählt");
-    check(rowValue(gs.top("playtime", null, true, 10), "Florian") == 1800, "Spielzeit diese Woche: 30 min");
-    check(rowValue(gs.top("playtime", null, false, 10), "Florian") == 2 * 3600 + 1800, "Spielzeit gesamt läuft weiter");
+    assertTrue(rowValue(wk, "Florian") == 7, "neue Woche zählt ab Wochenstand (survival 18 → 25): " + rowValue(wk, "Florian"));
+    assertTrue(rowValue(wk, "Neuling") == 4, "neu in dieser Woche: alles zählt");
+    assertTrue(rowValue(gs.top("playtime", null, true, 10), "Florian") == 1800, "Spielzeit diese Woche: 30 min");
+    assertTrue(rowValue(gs.top("playtime", null, false, 10), "Florian") == 2 * 3600 + 1800, "Spielzeit gesamt läuft weiter");
 
     // Welt zurückgesetzt
     before = gs.lastScan();
@@ -184,36 +182,36 @@ public class SelfTest19 {
     now.addAndGet(GameStats.SCAN_INTERVAL_MS + 1000);
     gs.tick();
     waitScan(gs, before);
-    check(rowValue(gs.top("mob_kills", "survival", true, 10), "Florian") == 1, "Welt zurückgesetzt → Woche zählt neu");
+    assertTrue(rowValue(gs.top("mob_kills", "survival", true, 10), "Florian") == 1, "Welt zurückgesetzt → Woche zählt neu");
 
     // ------------------------------------------------------------ Profil
     Map<String, Object> prof = gs.profile("florian");
-    check(prof != null && prof.get("name").equals("Florian"), "Profil mit Schreibweise");
+    assertTrue(prof != null && prof.get("name").equals("Florian"), "Profil mit Schreibweise");
     Map<String, Object> mk = Json.arr(prof.get("metrics")).stream().map(Json::obj)
         .filter(m -> m.get("id").equals("mob_kills")).findFirst().orElseThrow();
-    check(mk.get("total").equals(6L) && mk.get("rank").equals(2), "Profil: Kills 1 + 5, Platz 2 hinter Mia: " + mk);
+    assertTrue(mk.get("total").equals(6L) && mk.get("rank").equals(2), "Profil: Kills 1 + 5, Platz 2 hinter Mia: " + mk);
     List<Object> srv = Json.arr(prof.get("servers"));
-    check(srv.size() == 2 && srv.stream().map(Json::obj).anyMatch(s -> s.get("server").equals("neu")), "Profil pro Server");
-    check(gs.profile("niemand") == null, "unbekannter Spieler");
+    assertTrue(srv.size() == 2 && srv.stream().map(Json::obj).anyMatch(s -> s.get("server").equals("neu")), "Profil pro Server");
+    assertTrue(gs.profile("niemand") == null, "unbekannter Spieler");
 
     // ------------------------------------------------------------ Web
     WebResponse r = gs.api("top", Map.of("metric", "kills", "server", "*", "period", "total"));
     Map<String, Object> top = Json.obj(Json.parse(new String(r.body, StandardCharsets.UTF_8)));
-    check(r.status == 200 && Json.arr(top.get("rows")).size() == 4, "API top (Kurzwort): " + top.get("rows"));
-    check(gs.api("top", Map.of("metric", "quatsch")).status == 400, "API: falscher Wert → 400");
-    check(gs.api("player", Map.of("name", "Mia")).status == 200 && gs.api("player", Map.of("name", "x")).status == 404, "API player");
+    assertTrue(r.status == 200 && Json.arr(top.get("rows")).size() == 4, "API top (Kurzwort): " + top.get("rows"));
+    assertTrue(gs.api("top", Map.of("metric", "quatsch")).status == 400, "API: falscher Wert → 400");
+    assertTrue(gs.api("player", Map.of("name", "Mia")).status == 200 && gs.api("player", Map.of("name", "x")).status == 404, "API player");
     Map<String, Object> meta = Json.obj(Json.parse(new String(gs.api("meta", Map.of()).body, StandardCharsets.UTF_8)));
-    check(Json.arr(meta.get("servers")).containsAll(List.of("survival", "neu")) && Json.arr(meta.get("metrics")).size() == 14
+    assertTrue(Json.arr(meta.get("servers")).containsAll(List.of("survival", "neu")) && Json.arr(meta.get("metrics")).size() == 14
         && Json.arr(meta.get("players")).contains("Mia"), "API meta");
-    check(Json.arr(Json.obj(Json.parse(new String(gs.api("highlights", Map.of()).body, StandardCharsets.UTF_8))).get("rows"))
+    assertTrue(Json.arr(Json.obj(Json.parse(new String(gs.api("highlights", Map.of()).body, StandardCharsets.UTF_8))).get("rows"))
         .stream().map(Json::obj).anyMatch(x -> x.get("id").equals("elytra") && x.get("name").equals("Mia")), "Spitzenreiter");
     WebResponse page = gs.servePublic("/stats/", Map.of());
-    check(page.status == 200 && new String(page.body, StandardCharsets.UTF_8).contains("stats.js"), "öffentliche Seite");
-    check(gs.servePublic("/stats/stats.js", Map.of()).status == 200 && gs.servePublic("/stats/../x", Map.of()).status == 404,
+    assertTrue(page.status == 200 && new String(page.body, StandardCharsets.UTF_8).contains("stats.js"), "öffentliche Seite");
+    assertTrue(gs.servePublic("/stats/stats.js", Map.of()).status == 200 && gs.servePublic("/stats/../x", Map.of()).status == 404,
         "Dateien der Seite, sonst nichts");
-    check(gs.servePublic("/stats", Map.of()).status == 302, "/stats → /stats/");
+    assertTrue(gs.servePublic("/stats", Map.of()).status == 302, "/stats → /stats/");
     gs.setPublicPage(false);
-    check(gs.servePublic("/stats/", Map.of()).status == 404 && gs.servePublic("/stats/api/meta", Map.of()).status == 404,
+    assertTrue(gs.servePublic("/stats/", Map.of()).status == 404 && gs.servePublic("/stats/api/meta", Map.of()).status == 404,
         "ausgeschaltet → 404");
     gs.setPublicPage(true);
 
@@ -221,47 +219,45 @@ public class SelfTest19 {
     Map<String, Object> b0 = gs.board(0);
     Map<String, Object> b1 = gs.board(1);
     Map<String, Object> b7 = gs.board(GameStats.BOARD.size());
-    check(b0.get("title").equals("Spielzeit im Netzwerk") && b1.get("title").equals("Mob-Kills im Netzwerk")
+    assertTrue(b0.get("title").equals("Spielzeit im Netzwerk") && b1.get("title").equals("Mob-Kills im Netzwerk")
         && b7.get("title").equals("Spielzeit – diese Woche"), "Bestenliste wechselt: " + b0.get("title") + " / " + b7.get("title"));
-    check(Json.obj(Json.arr(b1.get("top")).get(0)).get("text").equals("30"), "Bestenliste: Text");
+    assertTrue(Json.obj(Json.arr(b1.get("top")).get(0)).get("text").equals("30"), "Bestenliste: Text");
 
     // ------------------------------------------------------------ Befehle
     McCommand mc = new McCommand(px, mgr, st, cfg);
     mc.setStats(play);
-    Player flo = SelfTest10.player("Florian", FLO);
-    Player mia = SelfTest10.player("Mia", MIA);
+    Player flo = FakeVelocity.player("Florian", FLO);
+    Player mia = FakeVelocity.player("Mia", MIA);
     mc.dispatch(mia, new String[] {"stats", "top", "kills", "woche"});
-    String out = String.join("\n", SelfTest10.msgs.get("Mia"));
-    check(out.contains("Mob-Kills") && out.contains("diese Woche") && out.contains("Neuling"), "/stats top kills woche");
-    SelfTest10.msgs.get("Mia").clear();
+    String out = String.join("\n", FakeVelocity.msgs.get("Mia"));
+    assertTrue(out.contains("Mob-Kills") && out.contains("diese Woche") && out.contains("Neuling"), "/stats top kills woche");
+    FakeVelocity.msgs.get("Mia").clear();
     mc.dispatch(mia, new String[] {"stats", "top", "erze", "survival"});
-    out = String.join("\n", SelfTest10.msgs.get("Mia"));
-    check(out.contains("Erze abgebaut") && out.contains("survival"), "/stats top erze survival");
-    SelfTest10.msgs.get("Mia").clear();
+    out = String.join("\n", FakeVelocity.msgs.get("Mia"));
+    assertTrue(out.contains("Erze abgebaut") && out.contains("survival"), "/stats top erze survival");
+    FakeVelocity.msgs.get("Mia").clear();
     mc.dispatch(mia, new String[] {"stats", "Florian"});
-    out = String.join("\n", SelfTest10.msgs.get("Mia"));
-    check(out.contains("Florian") && out.contains("Abgebaute Blöcke") && out.contains("#"), "/stats Florian: " + out.replace('\n', '|'));
-    SelfTest10.msgs.get("Mia").clear();
+    out = String.join("\n", FakeVelocity.msgs.get("Mia"));
+    assertTrue(out.contains("Florian") && out.contains("Abgebaute Blöcke") && out.contains("#"), "/stats Florian: " + out.replace('\n', '|'));
+    FakeVelocity.msgs.get("Mia").clear();
     mc.dispatch(mia, new String[] {"stats", "public", "off"});
-    check(gs.publicPage() && String.join("", SelfTest10.msgs.get("Mia")).contains("Admins"), "public nur für Admins");
+    assertTrue(gs.publicPage() && String.join("", FakeVelocity.msgs.get("Mia")).contains("Admins"), "public nur für Admins");
     mc.dispatch(flo, new String[] {"stats", "public", "off"});
-    check(!gs.publicPage(), "Admin schaltet die Seite aus");
+    assertTrue(!gs.publicPage(), "Admin schaltet die Seite aus");
     mc.dispatch(flo, new String[] {"stats", "public", "on"});
-    check(mc.statsCommands().suggestStats(flo, new String[] {"stats", "top", "k"}).contains("kills")
+    assertTrue(mc.statsCommands().suggestStats(flo, new String[] {"stats", "top", "k"}).contains("kills")
         && mc.statsCommands().suggestStats(flo, new String[] {"stats", "top", "kills", "s"}).contains("survival"), "Tab-Vervollständigung");
 
     // ------------------------------------------------------------ Speichern, Löschen
     gs.save();
-    GameStats again = new GameStats(mgr, play, data.resolve("gamestats.json"), new SelfTest3.NullLogger(), "Europe/Berlin");
+    GameStats again = new GameStats(mgr, play, data.resolve("gamestats.json"), TestSupport.LOG, "Europe/Berlin");
     again.clock = now::get;
-    check(rowValue(again.top("mob_kills", null, true, 10), "Neuling") == 4
+    assertTrue(rowValue(again.top("mob_kills", null, true, 10), "Neuling") == 4
         && rowValue(again.top("mob_kills", null, false, 10), "Mia") == 30, "nach Neustart alles noch da");
     mgr.get("neu").running = false;
     mgr.delete("neu").get(30, TimeUnit.SECONDS);
-    check(rowValue(gs.top("advancements", null, false, 10), "Florian") == 12 && !gs.servers().contains("neu"),
+    assertTrue(rowValue(gs.top("advancements", null, false, 10), "Florian") == 12 && !gs.servers().contains("neu"),
         "Server gelöscht → seine Werte weg");
 
-    System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES");
-    System.exit(fails);
   }
 }

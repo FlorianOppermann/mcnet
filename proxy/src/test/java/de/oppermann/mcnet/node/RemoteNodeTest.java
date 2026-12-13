@@ -1,4 +1,6 @@
-package de.oppermann.mcnet;
+package de.oppermann.mcnet.node;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -7,12 +9,12 @@ import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.docker.DockerClient;
 import de.oppermann.mcnet.lobby.LobbyBridge;
-import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.server.Templates;
 import de.oppermann.mcnet.state.NetworkState;
+import de.oppermann.mcnet.testsupport.TestSupport;
 import de.oppermann.mcnet.util.Tar;
 import de.oppermann.mcnet.util.UserException;
 import de.oppermann.mcnet.web.Web;
@@ -25,11 +27,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
+import org.junit.jupiter.api.Test;
 
 /** Tar, Remote-Knoten (gegen eine nachgebaute Docker-API mit echtem tar/sh), Konten, Web-API. */
-public class SelfTest9 {
-  static int fails = 0;
-  static void check(boolean c, String m) { System.out.println((c ? "ok   " : "FAIL ") + m); if (!c) fails++; }
+class RemoteNodeTest {
   static String err(Callable<?> r) { try { r.call(); return null; } catch (UserException e) { return e.getMessage(); } catch (Exception e) { return "EX " + e; } }
 
   // ------------------------------------------------------------ Fake-Docker
@@ -138,7 +139,8 @@ public class SelfTest9 {
     }
   }
 
-  public static void main(String[] a) throws Exception {
+  @Test
+  void remoteNodesAccountsAndWebApi() throws Exception {
     // ============================================================ Tar
     Path src = Files.createTempDirectory("tarsrc");
     String longName = "config/" + "sehr-langer-ordnername-".repeat(6) + "/datei-mit-langem-namen.toml";
@@ -153,10 +155,10 @@ public class SelfTest9 {
     Path gx = Files.createTempDirectory("gnux");
     Process pr = new ProcessBuilder("tar", "-x", "-f", tarFile.toString(), "-C", gx.toString()).redirectErrorStream(true).start();
     String tout = new String(pr.getInputStream().readAllBytes()); int tcode = pr.waitFor();
-    check(tcode == 0 && Files.readString(gx.resolve("srv/" + longName)).equals("lang=ja\n") && Arrays.equals(Files.readAllBytes(gx.resolve("srv/plugins/x.jar")), big), "GNU tar liest unser Tar (inkl. PAX) " + tout);
+    assertTrue(tcode == 0 && Files.readString(gx.resolve("srv/" + longName)).equals("lang=ja\n") && Arrays.equals(Files.readAllBytes(gx.resolve("srv/plugins/x.jar")), big), "GNU tar liest unser Tar (inkl. PAX) " + tout);
     pr = new ProcessBuilder("tar", "--numeric-owner", "-tvf", tarFile.toString()).start();
     String listing = new String(pr.getInputStream().readAllBytes()); pr.waitFor();
-    check(listing.contains("1000/1000"), "uid/gid 1000 im Tar");
+    assertTrue(listing.contains("1000/1000"), "uid/gid 1000 im Tar");
     for (String fmt : new String[] {"gnu", "pax", "ustar"}) {
       Path t2 = Files.createTempFile("g", ".tar");
       String nameArg = fmt.equals("ustar") ? "plugins" : ".";
@@ -166,12 +168,12 @@ public class SelfTest9 {
       try (InputStream in = Files.newInputStream(t2)) { Tar.extract(in, out, null, null); }
       boolean ok = Arrays.equals(Files.readAllBytes(out.resolve("plugins/x.jar")), big)
           && (fmt.equals("ustar") || Files.readString(out.resolve(longName)).equals("lang=ja\n"));
-      check(ok, "wir lesen GNU-tar --format=" + fmt);
+      assertTrue(ok, "wir lesen GNU-tar --format=" + fmt);
     }
     Path evil = Files.createTempFile("evil", ".tar");
     try (Tar.Writer w = new Tar.Writer(Files.newOutputStream(evil))) { w.file("../../evil.txt", "x".getBytes()); }
     Path ex1 = Files.createTempDirectory("ex1");
-    check(err(() -> { try (InputStream in = Files.newInputStream(evil)) { return Tar.extract(in, ex1, null, null); } }) != null
+    assertTrue(err(() -> { try (InputStream in = Files.newInputStream(evil)) { return Tar.extract(in, ex1, null, null); } }) != null
         && !Files.exists(ex1.getParent().resolve("evil.txt")), "Tar-Slip blockiert");
 
     // ============================================================ Remote-Knoten
@@ -187,37 +189,37 @@ public class SelfTest9 {
     Files.writeString(backing.resolve("alpha/world/level.dat"), "L");
     Files.createDirectories(backing.resolve("alpha/logs"));
     Files.writeString(backing.resolve("alpha/logs/latest.log"), "Starting minecraft server version 1.21.4\n");
-    check(rf.exists("alpha/server.properties") && !rf.exists("alpha/nope"), "remote exists (HEAD)");
+    assertTrue(rf.exists("alpha/server.properties") && !rf.exists("alpha/nope"), "remote exists (HEAD)");
     List<ServerFiles.FileInfo> li = rf.list("alpha");
-    check(li.size() == 4 && li.get(0).dir() && li.stream().anyMatch(f -> f.name().equals("server.properties") && f.size() == 4), "remote list " + li);
-    check(rf.list("gibtsnicht").isEmpty(), "remote list leer");
-    check(new String(rf.read("alpha/server.properties", 100)).equals("x=1\n") && rf.read("alpha/nope", 10) == null, "remote read");
+    assertTrue(li.size() == 4 && li.get(0).dir() && li.stream().anyMatch(f -> f.name().equals("server.properties") && f.size() == 4), "remote list " + li);
+    assertTrue(rf.list("gibtsnicht").isEmpty(), "remote list leer");
+    assertTrue(new String(rf.read("alpha/server.properties", 100)).equals("x=1\n") && rf.read("alpha/nope", 10) == null, "remote read");
     rf.write("alpha/config/neu.yml", new ByteArrayInputStream("neu: ja\n".getBytes()), 8);
-    check(Files.readString(backing.resolve("alpha/config/neu.yml")).equals("neu: ja\n"), "remote write (mit Ordner)");
+    assertTrue(Files.readString(backing.resolve("alpha/config/neu.yml")).equals("neu: ja\n"), "remote write (mit Ordner)");
     Path stage = Files.createTempDirectory("stage");
     Files.createDirectories(stage.resolve("mods")); Files.writeString(stage.resolve("mods/m.jar"), "M");
     rf.push(stage, "beta");
-    check(Files.readString(backing.resolve("beta/mods/m.jar")).equals("M"), "remote push in neuen Ordner");
+    assertTrue(Files.readString(backing.resolve("beta/mods/m.jar")).equals("M"), "remote push in neuen Ordner");
     Path pulled = Files.createTempDirectory("pulled");
     rf.pull("alpha", pulled, r -> !r.startsWith("world"));
-    check(Files.exists(pulled.resolve("plugins/a.jar")) && !Files.exists(pulled.resolve("world")), "remote pull mit Filter");
+    assertTrue(Files.exists(pulled.resolve("plugins/a.jar")) && !Files.exists(pulled.resolve("world")), "remote pull mit Filter");
     rf.copyServer("alpha", "gamma");
-    check(Files.exists(backing.resolve("gamma/world/level.dat")) && !Files.exists(backing.resolve("gamma/logs")), "remote copyServer ohne logs");
+    assertTrue(Files.exists(backing.resolve("gamma/world/level.dat")) && !Files.exists(backing.resolve("gamma/logs")), "remote copyServer ohne logs");
     rf.move("gamma/world", "gamma/world.old-1");
-    check(Files.exists(backing.resolve("gamma/world.old-1/level.dat")), "remote move");
+    assertTrue(Files.exists(backing.resolve("gamma/world.old-1/level.dat")), "remote move");
     rf.delete("gamma");
-    check(!Files.exists(backing.resolve("gamma")), "remote delete");
-    check(err(() -> { rf.delete("../etc"); return null; }) != null, "remote Pfad-Schutz");
-    check(containers.keySet().stream().noneMatch(n -> n.startsWith("mcnet-job-")), "Hilfscontainer aufgeräumt");
-    check(containers.containsKey("mcnet-files"), "Datei-Helfer angelegt");
+    assertTrue(!Files.exists(backing.resolve("gamma")), "remote delete");
+    assertTrue(err(() -> { rf.delete("../etc"); return null; }) != null, "remote Pfad-Schutz");
+    assertTrue(containers.keySet().stream().noneMatch(n -> n.startsWith("mcnet-job-")), "Hilfscontainer aufgeräumt");
+    assertTrue(containers.containsKey("mcnet-files"), "Datei-Helfer angelegt");
 
     // ============================================================ Manager mit Homelab-Knoten
     com.velocitypowered.api.proxy.server.RegisteredServer rs = (com.velocitypowered.api.proxy.server.RegisteredServer) java.lang.reflect.Proxy.newProxyInstance(
-        SelfTest9.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.proxy.server.RegisteredServer.class},
+        RemoteNodeTest.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.proxy.server.RegisteredServer.class},
         (o, mm, args) -> switch (mm.getName()) { case "ping" -> CompletableFuture.completedFuture(null); case "getPlayersConnected" -> List.of(); default -> null; });
     List<Object> registered = new ArrayList<>();
     com.velocitypowered.api.proxy.ProxyServer px = (com.velocitypowered.api.proxy.ProxyServer) java.lang.reflect.Proxy.newProxyInstance(
-        SelfTest9.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.proxy.ProxyServer.class},
+        RemoteNodeTest.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.proxy.ProxyServer.class},
         (o, mm, args) -> switch (mm.getName()) { case "getServer" -> Optional.empty(); case "getAllPlayers" -> List.of();
           case "registerServer" -> { registered.add(args[0]); yield rs; } default -> null; });
     HttpServer localDocker = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -228,75 +230,75 @@ public class SelfTest9 {
     Path data = Files.createTempDirectory("plugindata");
     Settings cfg = Settings.fromMap(Map.of("VELOCITY_FORWARDING_SECRET", "geheim", "MCNET_HOST_SERVERS_DIR", "/opt/x",
         "MCNET_SERVERS_DIR", localServers.toString(), "MCNET_DOCKER_URL", "http://127.0.0.1:" + localDocker.getAddress().getPort(), "MCNET_ADMINS", "Florian", "MCNET_AUTO_OP", "false"));
-    ServerManager mgr = new ServerManager(px, null, new SelfTest3.NullLogger(), cfg);
+    ServerManager mgr = new ServerManager(px, null, TestSupport.LOG, cfg);
     Files.writeString(data.resolve("nodes.properties"), "homelab.docker=" + dockerUrl + "\nhomelab.address=100.64.1.2\nhomelab.dir=/opt/mcnet-node/servers\nhomelab.maxram=5G\nhomelab.ports=25600-25603\n");
     String nl = mgr.loadNodes(data.resolve("nodes.properties"));
-    check(nl.contains("homelab") && mgr.nodes().get("homelab") != null && mgr.nodes().get("homelab").maxRamMb == 5120, "nodes.properties geladen: " + nl);
-    check(err(() -> { mgr.validate(new ServerManager.CreateRequest("x", ServerType.PAPER, "1.21.4", "2G", "o", Map.of("node", "mond"))); return null; }).contains("mond"), "unbekannter Knoten abgelehnt");
+    assertTrue(nl.contains("homelab") && mgr.nodes().get("homelab") != null && mgr.nodes().get("homelab").maxRamMb == 5120, "nodes.properties geladen: " + nl);
+    assertTrue(err(() -> { mgr.validate(new ServerManager.CreateRequest("x", ServerType.PAPER, "1.21.4", "2G", "o", Map.of("node", "mond"))); return null; }).contains("mond"), "unbekannter Knoten abgelehnt");
     String version = "1.21.4";
     RegisteredServerHolder h = new RegisteredServerHolder();
     mgr.create(new ServerManager.CreateRequest("heim", ServerType.PAPER, version, "2G", "Florian", Map.of("node", "homelab", "mode", "creative")), m -> {}).get(60, TimeUnit.SECONDS);
     Map<String, Object> spec = containers.get("mcnet-heim");
     String js = Json.write(spec);
-    check(spec != null && js.contains("\"HostIp\":\"100.64.1.2\"") && js.contains("\"HostPort\":\"25600\"") && js.contains("\"HostPort\":\"25601\""), "Ports nur auf Tailscale-IP: " + js.substring(0, Math.min(js.length(), 0)));
-    check(js.contains("/opt/mcnet-node/servers/heim:/data") && js.contains("\"mcnet.node\":\"homelab\"") && js.contains("\"mcnet.port\":\"25600\"") && js.contains("\"NetworkMode\":\"bridge\""), "Bind + Labels für Knoten");
-    check(!js.contains("\"node\":"), "node nicht in Optionen doppelt");
-    check(Files.readString(backing.resolve("heim/config/paper-global.yml")).contains("geheim"), "Proxy-Config zum Knoten übertragen");
-    check(registered.stream().anyMatch(o -> o.toString().contains("100.64.1.2") && o.toString().contains("25600")), "Velocity kennt Server unter Tailscale-IP:Port " + registered);
+    assertTrue(spec != null && js.contains("\"HostIp\":\"100.64.1.2\"") && js.contains("\"HostPort\":\"25600\"") && js.contains("\"HostPort\":\"25601\""), "Ports nur auf Tailscale-IP: " + js.substring(0, Math.min(js.length(), 0)));
+    assertTrue(js.contains("/opt/mcnet-node/servers/heim:/data") && js.contains("\"mcnet.node\":\"homelab\"") && js.contains("\"mcnet.port\":\"25600\"") && js.contains("\"NetworkMode\":\"bridge\""), "Bind + Labels für Knoten");
+    assertTrue(!js.contains("\"node\":"), "node nicht in Optionen doppelt");
+    assertTrue(Files.readString(backing.resolve("heim/config/paper-global.yml")).contains("geheim"), "Proxy-Config zum Knoten übertragen");
+    assertTrue(registered.stream().anyMatch(o -> o.toString().contains("100.64.1.2") && o.toString().contains("25600")), "Velocity kennt Server unter Tailscale-IP:Port " + registered);
     ManagedServer heim = mgr.get("heim");
-    check(heim != null && heim.remote() && heim.running, "Server läuft auf Knoten");
+    assertTrue(heim != null && heim.remote() && heim.running, "Server läuft auf Knoten");
     // zweiter Server: Ports 25602/25603, dritter → keine Ports mehr; RAM-Budget 5G
-    check(err(() -> mgr.create(new ServerManager.CreateRequest("heim2", ServerType.PAPER, version, "5G", "Florian", Map.of("node", "homelab")), m -> {}).get(30, TimeUnit.SECONDS)).contains("RAM"), "RAM-Budget des Knotens greift");
+    assertTrue(err(() -> mgr.create(new ServerManager.CreateRequest("heim2", ServerType.PAPER, version, "5G", "Florian", Map.of("node", "homelab")), m -> {}).get(30, TimeUnit.SECONDS)).contains("RAM"), "RAM-Budget des Knotens greift");
     mgr.stop("heim", "test").get(30, TimeUnit.SECONDS);
     mgr.sync();
-    check(mgr.get("heim") != null && mgr.get("heim").node.equals("homelab") && mgr.get("heim").port == 25600, "sync liest Knoten-Server zurück");
-    check(mgr.plugins().installedPlugins("heim").isEmpty(), "Plugin-Liste über Knoten");
+    assertTrue(mgr.get("heim") != null && mgr.get("heim").node.equals("homelab") && mgr.get("heim").port == 25600, "sync liest Knoten-Server zurück");
+    assertTrue(mgr.plugins().installedPlugins("heim").isEmpty(), "Plugin-Liste über Knoten");
     mgr.access().writeFile("heim", "plugins/test.jar", new ByteArrayInputStream("J".getBytes()), 1);
-    check(mgr.plugins().installedPlugins("heim").equals(List.of("test.jar")) && mgr.plugins().removePlugin("heim", "test.jar") && mgr.plugins().installedPlugins("heim").isEmpty(), "Plugin hinzufügen/entfernen über Knoten");
+    assertTrue(mgr.plugins().installedPlugins("heim").equals(List.of("test.jar")) && mgr.plugins().removePlugin("heim", "test.jar") && mgr.plugins().installedPlugins("heim").isEmpty(), "Plugin hinzufügen/entfernen über Knoten");
     Path zip = Files.createTempFile("w", ".zip");
     try (java.util.zip.ZipOutputStream zo = new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
       zo.putNextEntry(new java.util.zip.ZipEntry("MeineWelt/level.dat")); zo.write("NEU".getBytes()); zo.closeEntry(); }
     Files.createDirectories(backing.resolve("heim/world")); Files.writeString(backing.resolve("heim/world/level.dat"), "ALT");
     mgr.worlds().installWorldZip("heim", zip).get(30, TimeUnit.SECONDS);
     boolean oldKept; try (var st = Files.list(backing.resolve("heim"))) { oldKept = st.anyMatch(pp -> pp.getFileName().toString().startsWith("world.old-")); }
-    check(Files.readString(backing.resolve("heim/world/level.dat")).equals("NEU") && oldKept, "Welt-Upload auf Knoten (alte Welt aufgehoben)");
+    assertTrue(Files.readString(backing.resolve("heim/world/level.dat")).equals("NEU") && oldKept, "Welt-Upload auf Knoten (alte Welt aufgehoben)");
     mgr.cloneServer("heim", "heimkopie", "Florian", m -> {}).get(60, TimeUnit.SECONDS);
-    check(Files.readString(backing.resolve("heimkopie/world/level.dat")).equals("NEU") && Json.write(containers.get("mcnet-heimkopie")).contains("\"HostPort\":\"25602\""), "Klonen auf demselben Knoten");
+    assertTrue(Files.readString(backing.resolve("heimkopie/world/level.dat")).equals("NEU") && Json.write(containers.get("mcnet-heimkopie")).contains("\"HostPort\":\"25602\""), "Klonen auf demselben Knoten");
     mgr.stop("heimkopie", "test").get(30, TimeUnit.SECONDS);
     mgr.worlds().reset("heimkopie", m -> {}).get(30, TimeUnit.SECONDS);
-    check(!Files.exists(backing.resolve("heimkopie/world")), "Zurücksetzen auf Knoten");
+    assertTrue(!Files.exists(backing.resolve("heimkopie/world")), "Zurücksetzen auf Knoten");
     mgr.delete("heimkopie").get(30, TimeUnit.SECONDS);
-    check(!Files.exists(backing.resolve("heimkopie")) && !containers.containsKey("mcnet-heimkopie"), "Löschen auf Knoten");
+    assertTrue(!Files.exists(backing.resolve("heimkopie")) && !containers.containsKey("mcnet-heimkopie"), "Löschen auf Knoten");
     Templates tp = new Templates(data);
     mgr.setTemplates(tp);
     tp.save(new Templates.Template("heimvorlage", "paper", version, "2G", Map.of(), true, false, "heim", 1));
     mgr.worlds().snapshotTemplate("heim", "heimvorlage", false).get(30, TimeUnit.SECONDS);
-    check(Files.exists(tp.filesDir("heimvorlage").resolve("server.properties")) || Files.exists(tp.filesDir("heimvorlage").resolve("config/paper-global.yml")), "Vorlage aus Knoten-Server");
-    check(!Files.exists(tp.filesDir("heimvorlage").resolve("world")), "Vorlage ohne Welt");
+    assertTrue(Files.exists(tp.filesDir("heimvorlage").resolve("server.properties")) || Files.exists(tp.filesDir("heimvorlage").resolve("config/paper-global.yml")), "Vorlage aus Knoten-Server");
+    assertTrue(!Files.exists(tp.filesDir("heimvorlage").resolve("world")), "Vorlage ohne Welt");
     // Knoten fällt aus → Server bleiben bekannt
     hs.stop(0);
     mgr.nodes().get("homelab").online = true;
-    try { mgr.sync(); } catch (RuntimeException e) { check(false, "sync darf bei totem Knoten nicht werfen: " + e); }
-    check(mgr.get("heim") != null && !mgr.nodes().get("homelab").online, "Knoten offline: Server bleibt bekannt");
-    check(err(() -> mgr.ensureRunning("heim").get(10, TimeUnit.SECONDS)) != null, "Start bei totem Knoten → Fehler");
+    try { mgr.sync(); } catch (RuntimeException e) { assertTrue(false, "sync darf bei totem Knoten nicht werfen: " + e); }
+    assertTrue(mgr.get("heim") != null && !mgr.nodes().get("homelab").online, "Knoten offline: Server bleibt bekannt");
+    assertTrue(err(() -> mgr.ensureRunning("heim").get(10, TimeUnit.SECONDS)) != null, "Start bei totem Knoten → Fehler");
 
     // ============================================================ Konten
     WebAccounts acc = new WebAccounts(data.resolve("web-accounts.json"));
     String code = acc.createCode("Florian");
-    check(code.matches("[A-Z2-9]{4}-[A-Z2-9]{4}"), "Code-Format " + code);
-    check(err(() -> acc.register(code, "kurz")) != null, "zu kurzes Passwort");
+    assertTrue(code.matches("[A-Z2-9]{4}-[A-Z2-9]{4}"), "Code-Format " + code);
+    assertTrue(err(() -> acc.register(code, "kurz")) != null, "zu kurzes Passwort");
     String code2 = acc.createCode("Florian");
-    check(err(() -> acc.register(code, "langespasswort")) != null, "alter Code ungültig nach neuem");
-    check("Florian".equals(acc.register(code2.replace("-", "").toLowerCase(), "langespasswort")), "Registrierung (Code ohne Strich, klein)");
-    check(err(() -> acc.register(code2, "langespasswort")) != null, "Code nur einmal");
+    assertTrue(err(() -> acc.register(code, "langespasswort")) != null, "alter Code ungültig nach neuem");
+    assertTrue("Florian".equals(acc.register(code2.replace("-", "").toLowerCase(), "langespasswort")), "Registrierung (Code ohne Strich, klein)");
+    assertTrue(err(() -> acc.register(code2, "langespasswort")) != null, "Code nur einmal");
     String tok = acc.login("florian", "langespasswort", "1.2.3.4");
-    check("Florian".equals(acc.session(tok)), "Login + Sitzung");
-    check(err(() -> acc.login("Florian", "falsch!!!", "1.2.3.4")) != null, "falsches Passwort");
+    assertTrue("Florian".equals(acc.session(tok)), "Login + Sitzung");
+    assertTrue(err(() -> acc.login("Florian", "falsch!!!", "1.2.3.4")) != null, "falsches Passwort");
     WebAccounts acc2 = new WebAccounts(data.resolve("web-accounts.json"));
-    check(acc2.names().equals(List.of("Florian")) && acc2.session(tok) == null, "Konten gespeichert, Sitzungen nicht");
-    check(!Files.readString(data.resolve("web-accounts.json")).contains("langespasswort"), "Passwort nicht im Klartext");
+    assertTrue(acc2.names().equals(List.of("Florian")) && acc2.session(tok) == null, "Konten gespeichert, Sitzungen nicht");
+    assertTrue(!Files.readString(data.resolve("web-accounts.json")).contains("langespasswort"), "Passwort nicht im Klartext");
     for (int i = 0; i < 10; i++) { int n = i; err(() -> acc2.login("Florian", "falsch" + n, "9.9.9.9")); }
-    check(err(() -> acc2.login("Florian", "langespasswort", "9.9.9.9")).contains("Fehlversuche"), "Bremse nach 10 Fehlversuchen");
+    assertTrue(err(() -> acc2.login("Florian", "langespasswort", "9.9.9.9")).contains("Fehlversuche"), "Bremse nach 10 Fehlversuchen");
 
     // ============================================================ Web-API
     Path localSrv = Files.createDirectories(localServers.resolve("lokal"));
@@ -304,14 +306,14 @@ public class SelfTest9 {
     ManagedServer lokal = new ManagedServer("lokal", ServerType.PAPER, version, "2G", "Florian", 1);
     java.lang.reflect.Field f = ServerManager.class.getDeclaredField("servers"); f.setAccessible(true);
     ((Map<String, ManagedServer>) f.get(mgr)).put("lokal", lokal);
-    NetworkState st = NetworkState.load(data.resolve("state.json"), new SelfTest3.NullLogger());
+    NetworkState st = NetworkState.load(data.resolve("state.json"), TestSupport.LOG);
     McCommand mc = new McCommand(px, mgr, st, cfg);
-    LobbyBridge bridge = new LobbyBridge(mgr, mc, st, new SelfTest3.NullLogger());
+    LobbyBridge bridge = new LobbyBridge(mgr, mc, st, TestSupport.LOG);
     WebAccounts wacc = new WebAccounts(data.resolve("web2.json"));
     mc.setWeb(wacc, "https://test.ts.net");
     int port;
     try (java.net.ServerSocket s0 = new java.net.ServerSocket(0)) { port = s0.getLocalPort(); }
-    Web web = new Web(port, wacc, mgr, mc, bridge, new SelfTest3.NullLogger());
+    Web web = new Web(port, wacc, mgr, mc, bridge, TestSupport.LOG);
     web.start();
     HttpClient hc = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
     String base = "http://127.0.0.1:" + port;
@@ -319,57 +321,56 @@ public class SelfTest9 {
       try { HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path)); if (cookie != null) b.header("Cookie", cookie);
         return hc.send(b.build(), HttpResponse.BodyHandlers.ofString()); } catch (Exception e) { throw new RuntimeException(e); } };
     HttpResponse<String> r = get.apply("/", null);
-    check(r.statusCode() == 200 && r.body().contains("/app.js") && r.headers().firstValue("content-security-policy").orElse("").contains("default-src 'self'"), "Startseite + CSP");
-    check(get.apply("/app.js", null).body().contains("mcnet Dashboard"), "app.js ausgeliefert");
-    check(get.apply("/../etc/passwd", null).statusCode() == 404, "keine beliebigen Dateien");
-    check(get.apply("/api/me", null).statusCode() == 401, "ohne Login 401");
+    assertTrue(r.statusCode() == 200 && r.body().contains("/app.js") && r.headers().firstValue("content-security-policy").orElse("").contains("default-src 'self'"), "Startseite + CSP");
+    assertTrue(get.apply("/app.js", null).body().contains("mcnet Dashboard"), "app.js ausgeliefert");
+    assertTrue(get.apply("/../etc/passwd", null).statusCode() == 404, "keine beliebigen Dateien");
+    assertTrue(get.apply("/api/me", null).statusCode() == 401, "ohne Login 401");
     HttpResponse<String> nr = hc.send(HttpRequest.newBuilder(URI.create(base + "/api/register")).POST(HttpRequest.BodyPublishers.ofString("{}")).build(), HttpResponse.BodyHandlers.ofString());
-    check(nr.statusCode() == 403, "POST ohne X-Mcnet → 403");
+    assertTrue(nr.statusCode() == 403, "POST ohne X-Mcnet → 403");
     java.util.function.BiFunction<String, String, HttpResponse<String>> post = (path, json) -> {
       try { return hc.send(HttpRequest.newBuilder(URI.create(base + path)).header("X-Mcnet", "1").header("Content-Type", "application/json")
           .POST(HttpRequest.BodyPublishers.ofString(json)).build(), HttpResponse.BodyHandlers.ofString()); } catch (Exception e) { throw new RuntimeException(e); } };
     String nc = wacc.createCode("Gast");
     HttpResponse<String> gr = post.apply("/api/register", "{\"code\":\"" + nc + "\",\"password\":\"gastgast123\"}");
-    check(gr.statusCode() == 403 && wacc.names().isEmpty(), "Nicht-Admin bekommt kein Konto");
+    assertTrue(gr.statusCode() == 403 && wacc.names().isEmpty(), "Nicht-Admin bekommt kein Konto");
     String fc = wacc.createCode("Florian");
     HttpResponse<String> rr = post.apply("/api/register", "{\"code\":\"" + fc + "\",\"password\":\"geheimespw\"}");
     String setCookie = rr.headers().firstValue("set-cookie").orElse("");
-    check(rr.statusCode() == 200 && setCookie.contains("HttpOnly") && setCookie.contains("SameSite=Strict"), "Registrierung setzt sicheres Cookie");
+    assertTrue(rr.statusCode() == 200 && setCookie.contains("HttpOnly") && setCookie.contains("SameSite=Strict"), "Registrierung setzt sicheres Cookie");
     String cookie = setCookie.split(";")[0];
-    check(get.apply("/api/me", cookie).body().contains("Florian"), "/api/me mit Cookie");
+    assertTrue(get.apply("/api/me", cookie).body().contains("Florian"), "/api/me mit Cookie");
     java.util.function.BiFunction<String, String, HttpResponse<String>> postC = (path, json) -> {
       try { return hc.send(HttpRequest.newBuilder(URI.create(base + path)).header("X-Mcnet", "1").header("Cookie", cookie)
           .POST(HttpRequest.BodyPublishers.ofString(json)).build(), HttpResponse.BodyHandlers.ofString()); } catch (Exception e) { throw new RuntimeException(e); } };
     HttpResponse<String> ar = postC.apply("/api/action", "{\"action\":\"settings\"}");
-    check(ar.statusCode() == 200 && ar.body().contains("\"maxrunning\""), "Aktion settings");
+    assertTrue(ar.statusCode() == 200 && ar.body().contains("\"maxrunning\""), "Aktion settings");
     HttpResponse<String> sr = postC.apply("/api/action", "{\"action\":\"servers\"}");
-    check(sr.body().contains("\"heim\"") && sr.body().contains("\"node\":\"homelab\""), "Serverliste mit Knoten");
+    assertTrue(sr.body().contains("\"heim\"") && sr.body().contains("\"node\":\"homelab\""), "Serverliste mit Knoten");
     postC.apply("/api/action", "{\"action\":\"cmd\",\"args\":[\"set\",\"idle\",\"17\"]}");
     Thread.sleep(200);
     HttpResponse<String> fr = get.apply("/api/feed?after=0", cookie);
-    check(fr.body().contains("idle") && mgr.settings().idleMinutes() == 17, "Befehl über Web + Feed: " + fr.body());
+    assertTrue(fr.body().contains("idle") && mgr.settings().idleMinutes() == 17, "Befehl über Web + Feed: " + fr.body());
     HttpResponse<String> fl = get.apply("/api/files?server=lokal&path=", cookie);
-    check(fl.body().contains("server.properties"), "Dateiliste");
+    assertTrue(fl.body().contains("server.properties"), "Dateiliste");
     HttpResponse<String> up = hc.send(HttpRequest.newBuilder(URI.create(base + "/api/file?server=lokal&path=plugins/neu.jar")).header("X-Mcnet", "1").header("Cookie", cookie)
         .PUT(HttpRequest.BodyPublishers.ofByteArray(big)).build(), HttpResponse.BodyHandlers.ofString());
-    check(up.statusCode() == 200 && Arrays.equals(Files.readAllBytes(localSrv.resolve("plugins/neu.jar")), big), "Upload");
+    assertTrue(up.statusCode() == 200 && Arrays.equals(Files.readAllBytes(localSrv.resolve("plugins/neu.jar")), big), "Upload");
     // chunked Upload (Größe unbekannt)
     HttpResponse<String> upc = hc.send(HttpRequest.newBuilder(URI.create(base + "/api/file?server=lokal&path=config/c.yml")).header("X-Mcnet", "1").header("Cookie", cookie)
         .PUT(HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream("chunk: ja\n".getBytes()))).build(), HttpResponse.BodyHandlers.ofString());
-    check(upc.statusCode() == 200 && Files.readString(localSrv.resolve("config/c.yml")).equals("chunk: ja\n"), "chunked Upload " + upc.body());
-    check(get.apply("/api/file?server=lokal&path=server.properties", cookie).body().contains("motd=a"), "Datei lesen");
-    check(get.apply("/api/file?server=lokal&path=../../etc/passwd", cookie).statusCode() == 400, "Pfad-Schutz in der API");
+    assertTrue(upc.statusCode() == 200 && Files.readString(localSrv.resolve("config/c.yml")).equals("chunk: ja\n"), "chunked Upload " + upc.body());
+    assertTrue(get.apply("/api/file?server=lokal&path=server.properties", cookie).body().contains("motd=a"), "Datei lesen");
+    assertTrue(get.apply("/api/file?server=lokal&path=../../etc/passwd", cookie).statusCode() == 400, "Pfad-Schutz in der API");
     HttpResponse<String> del = hc.send(HttpRequest.newBuilder(URI.create(base + "/api/file?server=lokal&path=plugins/neu.jar")).header("X-Mcnet", "1").header("Cookie", cookie).DELETE().build(), HttpResponse.BodyHandlers.ofString());
-    check(del.statusCode() == 200 && !Files.exists(localSrv.resolve("plugins/neu.jar")), "Datei löschen");
+    assertTrue(del.statusCode() == 200 && !Files.exists(localSrv.resolve("plugins/neu.jar")), "Datei löschen");
     HttpResponse<String> nodesR = get.apply("/api/nodes", cookie);
-    check(nodesR.body().contains("\"homelab\"") && nodesR.body().contains("\"online\":false"), "Knotenliste");
+    assertTrue(nodesR.body().contains("\"homelab\"") && nodesR.body().contains("\"online\":false"), "Knotenliste");
     st.removeAdmin("Florian");
     Settings noAdmin = Settings.fromMap(Map.of("VELOCITY_FORWARDING_SECRET", "geheim", "MCNET_HOST_SERVERS_DIR", "/opt/x", "MCNET_ADMINS", "Jemand"));
     mgr.applySettings(noAdmin);
-    check(get.apply("/api/me", cookie).statusCode() == 403, "Admin-Rechte weg → Zugriff weg");
+    assertTrue(get.apply("/api/me", cookie).statusCode() == 403, "Admin-Rechte weg → Zugriff weg");
     web.stop();
 
-    System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES"); System.exit(fails);
   }
 
   static final class RegisteredServerHolder { }

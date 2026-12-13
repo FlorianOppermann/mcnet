@@ -1,4 +1,4 @@
-package de.oppermann.mcnet;
+package de.oppermann.mcnet.testsupport;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -19,11 +19,11 @@ import java.util.concurrent.Executors;
 /** Nachgebaute Docker-API (eine Instanz = ein Rechner). Dateien über echtes tar, Jobs über echtes sh. */
 public final class FakeDocker {
   final Path backing;               // entspricht /servers auf diesem Rechner
-  final Map<String, Map<String, Object>> containers = new ConcurrentHashMap<>();
+  public final Map<String, Map<String, Object>> containers = new ConcurrentHashMap<>();
   final Map<String, String> jobOut = new ConcurrentHashMap<>();
   final Map<String, Integer> jobCode = new ConcurrentHashMap<>();
-  volatile boolean down;
-  final HttpServer hs;
+  public volatile boolean down;
+  public final HttpServer hs;
 
   public FakeDocker(Path backing) throws IOException {
     this.backing = backing;

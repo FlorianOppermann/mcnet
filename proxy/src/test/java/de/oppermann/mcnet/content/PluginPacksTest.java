@@ -1,13 +1,17 @@
-package de.oppermann.mcnet;
+package de.oppermann.mcnet.content;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.velocitypowered.api.proxy.ProxyServer;
 import de.oppermann.mcnet.command.McCommand;
 import de.oppermann.mcnet.config.Settings;
-import de.oppermann.mcnet.content.PluginPacks;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.state.NetworkState;
+import de.oppermann.mcnet.testsupport.FakeDocker;
+import de.oppermann.mcnet.testsupport.FakeVelocity;
+import de.oppermann.mcnet.testsupport.TestSupport;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -19,17 +23,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
 
 /** 0.19: Plugin-/Mod-Pakete (Katalog, eigene Pakete, Abgleich beim Start, Zwischenspeicher). */
-public class SelfTest17 {
-  static int fails = 0;
+public class PluginPacksTest {
 
-  static void check(boolean c, String m) {
-    System.out.println((c ? "ok   " : "FAIL ") + m);
-    if (!c) {
-      fails++;
-    }
-  }
 
   /** Modrinth-Attrappe: jedes Projekt gibt es in Version "ver" für alle Loader; ledger braucht fabric-language-kotlin. */
   public static final class Fake implements PluginPacks.Source {
@@ -74,27 +72,28 @@ public class SelfTest17 {
     }
   }
 
-  public static void main(String[] a) throws Exception {
+  @Test
+  void syncsPacksOnStart() throws Exception {
     // ------------------------------------------------------------ Katalog & eigene Pakete
     Path data = Files.createTempDirectory("data");
-    PluginPacks pk = new PluginPacks(data, new SelfTest3.NullLogger());
+    PluginPacks pk = new PluginPacks(data, TestSupport.LOG);
     Fake fake = new Fake();
     pk.source = fake;
-    check(pk.all().stream().map(PluginPacks.Pack::id).toList().equals(List.of("performance", "komfort", "bauen")), "eingebaute Pakete");
-    check(PluginPacks.normalizeSlugs(List.of("Chunky, https://modrinth.com/plugin/simple-voice-chat/versions\nlithium lithium"))
+    assertTrue(pk.all().stream().map(PluginPacks.Pack::id).toList().equals(List.of("performance", "komfort", "bauen")), "eingebaute Pakete");
+    assertTrue(PluginPacks.normalizeSlugs(List.of("Chunky, https://modrinth.com/plugin/simple-voice-chat/versions\nlithium lithium"))
         .equals(List.of("chunky", "simple-voice-chat", "lithium")), "Namen und Links, doppelte raus");
-    check(SelfTest10.err(() -> PluginPacks.normalizeSlugs(List.of("rm -rf /"))) != null, "Unsinn abgelehnt");
-    check(PluginPacks.idFor("Survival Bäsis!").equals("survival-baesis"), "ID aus dem Namen: " + PluginPacks.idFor("Survival Bäsis!"));
+    assertTrue(TestSupport.errorOf(() -> PluginPacks.normalizeSlugs(List.of("rm -rf /"))) != null, "Unsinn abgelehnt");
+    assertTrue(PluginPacks.idFor("Survival Bäsis!").equals("survival-baesis"), "ID aus dem Namen: " + PluginPacks.idFor("Survival Bäsis!"));
     PluginPacks.Pack own = pk.saveCustom("Survival Basis", "Voice + Sitzen", List.of("simple-voice-chat", "gsit"), null);
-    check(own.id().equals("survival-basis") && !own.builtin(), "eigenes Paket angelegt");
-    check(SelfTest10.err(() -> pk.saveCustom("Survival Basis", "", List.of("x1"), null)) != null, "gleicher Name abgelehnt");
-    check(SelfTest10.err(() -> pk.saveCustom("Neu", "", List.of(), null)) != null, "leeres Paket abgelehnt");
-    check(SelfTest10.err(() -> { pk.deleteCustom("komfort"); return null; }) != null, "eingebautes nicht löschbar");
-    PluginPacks again = new PluginPacks(data, new SelfTest3.NullLogger());
-    check(again.get("survival-basis") != null && again.get("survival-basis").items().get("any").equals(List.of("simple-voice-chat", "gsit")),
+    assertTrue(own.id().equals("survival-basis") && !own.builtin(), "eigenes Paket angelegt");
+    assertTrue(TestSupport.errorOf(() -> pk.saveCustom("Survival Basis", "", List.of("x1"), null)) != null, "gleicher Name abgelehnt");
+    assertTrue(TestSupport.errorOf(() -> pk.saveCustom("Neu", "", List.of(), null)) != null, "leeres Paket abgelehnt");
+    assertTrue(TestSupport.errorOf(() -> { pk.deleteCustom("komfort"); return null; }) != null, "eingebautes nicht löschbar");
+    PluginPacks again = new PluginPacks(data, TestSupport.LOG);
+    assertTrue(again.get("survival-basis") != null && again.get("survival-basis").items().get("any").equals(List.of("simple-voice-chat", "gsit")),
         "eigene Pakete gespeichert");
     pk.saveCustom("Survival Basis", "neu", List.of("simple-voice-chat"), "survival-basis");
-    check(pk.get("survival-basis").items().get("any").equals(List.of("simple-voice-chat")), "eigenes Paket geändert");
+    assertTrue(pk.get("survival-basis").items().get("any").equals(List.of("simple-voice-chat")), "eigenes Paket geändert");
 
     // ------------------------------------------------------------ Plattformen
     ManagedServer paper = new ManagedServer("x", ServerType.PAPER, "1.21.4", "2G", "F", 1);
@@ -104,39 +103,39 @@ public class SelfTest17 {
     ManagedServer van = new ManagedServer("v", ServerType.CUSTOM, "26.4", "2G", "F", 1);
     van.options.put("jarkind", "direct");
     van.options.put("jarsoftware", "Vanilla");
-    check("plugin".equals(PluginPacks.platform(paper)) && "fabric".equals(PluginPacks.platform(fabric)) && "neoforge".equals(PluginPacks.platform(neo))
+    assertTrue("plugin".equals(PluginPacks.platform(paper)) && "fabric".equals(PluginPacks.platform(fabric)) && "neoforge".equals(PluginPacks.platform(neo))
         && PluginPacks.platform(van) == null, "Plattform je Server-Typ");
-    check(PluginPacks.itemsFor(PluginPacks.builtin("komfort"), paper).contains("essentialsx")
+    assertTrue(PluginPacks.itemsFor(PluginPacks.builtin("komfort"), paper).contains("essentialsx")
         && PluginPacks.itemsFor(PluginPacks.builtin("komfort"), fabric).contains("essential-commands")
         && PluginPacks.itemsFor(PluginPacks.builtin("performance"), paper).isEmpty()
         && PluginPacks.itemsFor(PluginPacks.builtin("performance"), fabric).contains("lithium"), "Paket-Inhalt je Plattform");
-    check(PluginPacks.itemsFor(pk.get("survival-basis"), neo).equals(List.of("simple-voice-chat")), "eigene Pakete überall gleich");
+    assertTrue(PluginPacks.itemsFor(pk.get("survival-basis"), neo).equals(List.of("simple-voice-chat")), "eigene Pakete überall gleich");
 
     // ------------------------------------------------------------ Abgleich über den Manager
     Path localServers = Files.createTempDirectory("local");
     FakeDocker docker = new FakeDocker(localServers);
-    ProxyServer px = SelfTest10.proxy();
+    ProxyServer px = FakeVelocity.proxy();
     Settings cfg = Settings.fromMap(Map.of("VELOCITY_FORWARDING_SECRET", "geheim", "MCNET_HOST_SERVERS_DIR", "/opt/x",
         "MCNET_SERVERS_DIR", localServers.toString(), "MCNET_DOCKER_URL", docker.url(), "MCNET_ADMINS", "Florian",
         "MCNET_AUTO_OP", "false", "MCNET_MAX_RUNNING", "6", "MCNET_MAX_RAM", "8G"));
-    ServerManager mgr = new ServerManager(px, null, new SelfTest3.NullLogger(), cfg);
-    NetworkState st = NetworkState.load(data.resolve("state.json"), new SelfTest3.NullLogger());
+    ServerManager mgr = new ServerManager(px, null, TestSupport.LOG, cfg);
+    NetworkState st = NetworkState.load(data.resolve("state.json"), TestSupport.LOG);
     mgr.setNetworkState(st);
     mgr.setEvents((t, l) -> { });
     mgr.setPacks(pk);
     mgr.sync();
 
-    String bad = SelfTest10.err(() -> { mgr.validate(new ServerManager.CreateRequest("q", ServerType.PAPER, "1.21.4", "2G", "F",
+    String bad = TestSupport.errorOf(() -> { mgr.validate(new ServerManager.CreateRequest("q", ServerType.PAPER, "1.21.4", "2G", "F",
         Map.of("packs", "komfort,gibtsnicht"))); return null; });
-    check(bad != null && bad.contains("gibtsnicht"), "unbekanntes Paket beim Erstellen abgelehnt");
+    assertTrue(bad != null && bad.contains("gibtsnicht"), "unbekanntes Paket beim Erstellen abgelehnt");
     mgr.create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian",
         Map.of("packs", "komfort")), m -> { }).get(60, TimeUnit.SECONDS);
     Path plugins = localServers.resolve("survival/plugins");
-    check(files(plugins).equals(Set.of("essentialsx-1.0.jar", "luckperms-1.0.jar", "tab-was-taken-1.0.jar")),
+    assertTrue(files(plugins).equals(Set.of("essentialsx-1.0.jar", "luckperms-1.0.jar", "tab-was-taken-1.0.jar")),
         "packs=komfort beim Erstellen: " + files(plugins));
-    check(st.serverPacks("survival").equals(Set.of("komfort")) && st.packFiles("survival").size() == 3
+    assertTrue(st.serverPacks("survival").equals(Set.of("komfort")) && st.packFiles("survival").size() == 3
         && !mgr.get("survival").options.containsKey("packs"), "Zustand gemerkt, nicht im Container-Label");
-    check(Files.readString(plugins.resolve("luckperms-1.0.jar")).equals("jar:luckperms-1.0.jar"), "Datei aus dem Zwischenspeicher");
+    assertTrue(Files.readString(plugins.resolve("luckperms-1.0.jar")).equals("jar:luckperms-1.0.jar"), "Datei aus dem Zwischenspeicher");
     int dl = fake.downloads.get();
 
     // zweiter Server mit fremdem LuckPerms: wird nicht doppelt gelegt und nicht gelöscht
@@ -146,34 +145,34 @@ public class SelfTest17 {
     Files.createDirectories(p2);
     Files.writeString(p2.resolve("LuckPerms-Bukkit-5.4.jar"), "eigen");
     PluginPacks.Report r = mgr.plugins().setPack("kreativ", "komfort", true, m -> { }).get(30, TimeUnit.SECONDS);
-    check(files(p2).equals(Set.of("LuckPerms-Bukkit-5.4.jar", "essentialsx-1.0.jar", "tab-was-taken-1.0.jar")),
+    assertTrue(files(p2).equals(Set.of("LuckPerms-Bukkit-5.4.jar", "essentialsx-1.0.jar", "tab-was-taken-1.0.jar")),
         "vorhandenes LuckPerms nicht doppelt: " + files(p2));
-    check(fake.downloads.get() == dl, "zweiter Server nutzt den Zwischenspeicher (keine neuen Downloads)");
-    check(r.added().size() == 2, "Bericht: " + r.text());
+    assertTrue(fake.downloads.get() == dl, "zweiter Server nutzt den Zwischenspeicher (keine neuen Downloads)");
+    assertTrue(r.added().size() == 2, "Bericht: " + r.text());
     mgr.plugins().setPack("kreativ", "komfort", false, m -> { }).get(30, TimeUnit.SECONDS);
-    check(files(p2).equals(Set.of("LuckPerms-Bukkit-5.4.jar")), "ausgeschaltet: nur eigene Dateien entfernt " + files(p2));
-    check(SelfTest10.err(() -> mgr.plugins().setPack("kreativ", "komfort", false, m -> { })) != null, "schon aus → Hinweis");
+    assertTrue(files(p2).equals(Set.of("LuckPerms-Bukkit-5.4.jar")), "ausgeschaltet: nur eigene Dateien entfernt " + files(p2));
+    assertTrue(TestSupport.errorOf(() -> mgr.plugins().setPack("kreativ", "komfort", false, m -> { })) != null, "schon aus → Hinweis");
 
     // Update beim nächsten Start
     fake.ver = "1.1";
     pk.clearResolveCache();
     mgr.stop("survival", "test").get(30, TimeUnit.SECONDS);
     mgr.ensureRunning("survival").get(60, TimeUnit.SECONDS);
-    check(files(plugins).equals(Set.of("essentialsx-1.1.jar", "luckperms-1.1.jar", "tab-was-taken-1.1.jar")),
+    assertTrue(files(plugins).equals(Set.of("essentialsx-1.1.jar", "luckperms-1.1.jar", "tab-was-taken-1.1.jar")),
         "beim Start auf die neueste Version: " + files(plugins));
 
     // offline: nichts wird entfernt
     fake.offline.set(true);
     pk.clearResolveCache();
     PluginPacks.Report off = mgr.plugins().syncPacks(mgr.get("survival"), m -> { });
-    check(files(plugins).size() == 3 && off != null && !off.changed(), "Modrinth weg: alles bleibt liegen");
+    assertTrue(files(plugins).size() == 3 && off != null && !off.changed(), "Modrinth weg: alles bleibt liegen");
     fake.offline.set(false);
 
     // keine Version für diese Minecraft-Version
     fake.missing.add("tab-was-taken");
     pk.clearResolveCache();
     PluginPacks.Report miss = mgr.plugins().syncPacks(mgr.get("survival"), m -> { });
-    check(miss.skipped().stream().anyMatch(x -> x.startsWith("tab-was-taken")) && files(plugins).contains("tab-was-taken-1.1.jar"),
+    assertTrue(miss.skipped().stream().anyMatch(x -> x.startsWith("tab-was-taken")) && files(plugins).contains("tab-was-taken-1.1.jar"),
         "ohne passende Version übersprungen, alte Datei bleibt: " + miss.text());
     fake.missing.clear();
 
@@ -181,27 +180,25 @@ public class SelfTest17 {
     mgr.create(new ServerManager.CreateRequest("modded", ServerType.FABRIC, "1.21.4", "2G", "Florian",
         Map.of("packs", "bauen")), m -> { }).get(60, TimeUnit.SECONDS);
     Set<String> mods = files(localServers.resolve("modded/mods"));
-    check(mods.containsAll(Set.of("worldedit-1.1.jar", "ledger-1.1.jar", "flan-1.1.jar", "fabric-language-kotlin-1.1.jar")),
+    assertTrue(mods.containsAll(Set.of("worldedit-1.1.jar", "ledger-1.1.jar", "flan-1.1.jar", "fabric-language-kotlin-1.1.jar")),
         "Fabric-Paket samt Abhängigkeit: " + mods);
     mgr.plugins().setPack("modded", "bauen", false, m -> { }).get(30, TimeUnit.SECONDS);
-    check(files(localServers.resolve("modded/mods")).stream().noneMatch(f -> f.startsWith("ledger") || f.startsWith("fabric-language")),
+    assertTrue(files(localServers.resolve("modded/mods")).stream().noneMatch(f -> f.startsWith("ledger") || f.startsWith("fabric-language")),
         "Abhängigkeit wird mit entfernt");
 
     // Klonen übernimmt Pakete
     mgr.stop("survival", "test").get(30, TimeUnit.SECONDS);
     mgr.cloneServer("survival", "survival2", "Florian", m -> { }).get(60, TimeUnit.SECONDS);
-    check(st.serverPacks("survival2").equals(Set.of("komfort")) && st.packFiles("survival2").size() == 3
+    assertTrue(st.serverPacks("survival2").equals(Set.of("komfort")) && st.packFiles("survival2").size() == 3
         && files(localServers.resolve("survival2/plugins")).size() == 3, "Klon übernimmt Pakete ohne Doppelte");
 
     // Vanilla-Jar kann nichts laden
-    check(PluginPacks.itemsFor(PluginPacks.builtin("komfort"), van).isEmpty(), "Vanilla-Jar bekommt nichts");
+    assertTrue(PluginPacks.itemsFor(PluginPacks.builtin("komfort"), van).isEmpty(), "Vanilla-Jar bekommt nichts");
 
     // Audit
     String[] au = McCommand.auditEntry("packs", new String[] {"packs", "survival", "on", "komfort"});
-    check(au != null && au[0].equals("packs on") && au[1].equals("survival") && au[2].equals("komfort"), "Audit: an");
-    check(McCommand.auditEntry("packs", new String[] {"packs", "survival"}) == null, "Audit: nur Anzeige zählt nicht");
+    assertTrue(au != null && au[0].equals("packs on") && au[1].equals("survival") && au[2].equals("komfort"), "Audit: an");
+    assertTrue(McCommand.auditEntry("packs", new String[] {"packs", "survival"}) == null, "Audit: nur Anzeige zählt nicht");
 
-    System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES");
-    System.exit(fails);
   }
 }

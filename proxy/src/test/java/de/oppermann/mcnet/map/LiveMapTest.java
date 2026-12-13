@@ -1,4 +1,6 @@
-package de.oppermann.mcnet;
+package de.oppermann.mcnet.map;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
@@ -6,16 +8,16 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import de.oppermann.mcnet.command.McCommand;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.config.Settings;
-import de.oppermann.mcnet.map.BlockColors;
-import de.oppermann.mcnet.map.LiveMap;
-import de.oppermann.mcnet.map.RegionRenderer;
 import de.oppermann.mcnet.moderation.AuditLog;
 import de.oppermann.mcnet.moderation.ModerationService;
 import de.oppermann.mcnet.moderation.ModerationStore;
+import de.oppermann.mcnet.moderation.ModerationTest;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.state.NetworkState;
+import de.oppermann.mcnet.testsupport.FakeDocker;
+import de.oppermann.mcnet.testsupport.TestSupport;
 import de.oppermann.mcnet.util.UserException;
 import de.oppermann.mcnet.web.Web;
 import de.oppermann.mcnet.web.WebRequest;
@@ -37,11 +39,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPOutputStream;
+import org.junit.jupiter.api.Test;
 
 /** Etappe 5: Live-Karte – Region-Dateien lesen, malen, Kacheln, Knoten, HTTP, Befehle. */
-public class SelfTest12 {
-  static int fails = 0;
-  static void check(boolean c, String m) { System.out.println((c ? "ok   " : "FAIL ") + m); if (!c) fails++; }
+public class LiveMapTest {
 
   // ============================================================ NBT schreiben (nur für den Test)
 
@@ -326,10 +327,10 @@ public class SelfTest12 {
 
   static byte[] overworld() throws IOException {
     Map<Integer, Object[]> ch = new LinkedHashMap<>();
-    ch.put(0, new Object[] {2, nbt(chunk(SelfTest12::land, (x, z) -> z >= 8 ? "minecraft:swamp" : "minecraft:plains", true, "minecraft:full"))});
+    ch.put(0, new Object[] {2, nbt(chunk(LiveMapTest::land, (x, z) -> z >= 8 ? "minecraft:swamp" : "minecraft:plains", true, "minecraft:full"))});
     Map<String, Object> old = new LinkedHashMap<>(Map.of("DataVersion", 1343, "Level", new LinkedHashMap<>(Map.of("xPos", 1))));
     ch.put(1, new Object[] {2, nbt(old)});
-    ch.put(2, new Object[] {2, nbt(chunk(SelfTest12::land, (x, z) -> "minecraft:plains", true, "minecraft:features"))});
+    ch.put(2, new Object[] {2, nbt(chunk(LiveMapTest::land, (x, z) -> "minecraft:plains", true, "minecraft:features"))});
     ch.put(3, new Object[] {2, "kaputt kaputt kaputt".getBytes()});
     ch.put(32, new Object[] {1, nbt(chunk((x, y, z) -> y < 64 ? "minecraft:dirt" : y == 64 ? "minecraft:grass_block" : null, (x, z) -> "minecraft:plains", false, "full"))});
     return region(ch);
@@ -337,7 +338,7 @@ public class SelfTest12 {
 
   static byte[] netherRegion() throws IOException {
     Map<Integer, Object[]> ch = new LinkedHashMap<>();
-    ch.put(0, new Object[] {2, nbt(chunk(SelfTest12::nether, (x, z) -> "minecraft:crimson_forest", false, "minecraft:full"))});
+    ch.put(0, new Object[] {2, nbt(chunk(LiveMapTest::nether, (x, z) -> "minecraft:crimson_forest", false, "minecraft:full"))});
     return region(ch);
   }
 
@@ -349,14 +350,14 @@ public class SelfTest12 {
   static Player player(String name, String server) {
     UUID id = UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
     List<String> box = msgs.computeIfAbsent(name, k -> new java.util.concurrent.CopyOnWriteArrayList<>());
-    Player p = (Player) Proxy.newProxyInstance(SelfTest12.class.getClassLoader(), new Class<?>[]{Player.class},
+    Player p = (Player) Proxy.newProxyInstance(LiveMapTest.class.getClassLoader(), new Class<?>[]{Player.class},
         (o, m, a) -> switch (m.getName()) {
           case "getUsername" -> name;
           case "getUniqueId" -> id;
           case "sendRichMessage" -> { box.add(String.valueOf(a[0])); yield null; }
           case "hasPermission" -> false;
           case "getCurrentServer" -> Optional.of((com.velocitypowered.api.proxy.ServerConnection) Proxy.newProxyInstance(
-              SelfTest12.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.proxy.ServerConnection.class},
+              LiveMapTest.class.getClassLoader(), new Class<?>[]{com.velocitypowered.api.proxy.ServerConnection.class},
               (o2, m2, a2) -> m2.getName().equals("getServerInfo")
                   ? new com.velocitypowered.api.proxy.server.ServerInfo(server, java.net.InetSocketAddress.createUnresolved(server, 1)) : null));
           case "hashCode" -> id.hashCode(); case "equals" -> o == a[0]; case "toString" -> "Player " + name;
@@ -366,7 +367,7 @@ public class SelfTest12 {
   }
 
   static SimpleCommand.Invocation inv(com.velocitypowered.api.command.CommandSource src, String... args) {
-    return (SimpleCommand.Invocation) Proxy.newProxyInstance(SelfTest12.class.getClassLoader(), new Class<?>[]{SimpleCommand.Invocation.class},
+    return (SimpleCommand.Invocation) Proxy.newProxyInstance(LiveMapTest.class.getClassLoader(), new Class<?>[]{SimpleCommand.Invocation.class},
         (o, m, a) -> switch (m.getName()) { case "source" -> src; case "arguments" -> args; default -> null; });
   }
 
@@ -382,86 +383,81 @@ public class SelfTest12 {
     return r;
   }
 
-  public static void main(String[] args) {
-    try { run(); } catch (Throwable t) { t.printStackTrace(); fails++; }
-    System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES");
-    System.exit(fails);
-  }
-
-  static void run() throws Exception {
+  @Test
+  void rendersRegionsAndServesTiles() throws Exception {
     // ============================================================ Farben
     BlockColors.Info grass = BlockColors.of("minecraft:grass_block");
-    check((grass.flags() & BlockColors.TINT_GRASS) != 0 && grass.rgb() == 0x939393, "Farbtabelle (MCA Selector) geladen: Gras = Graustufe + Tönung");
-    check(BlockColors.of("minecraft:torch").invisible() && BlockColors.of("minecraft:poppy").invisible()
+    assertTrue((grass.flags() & BlockColors.TINT_GRASS) != 0 && grass.rgb() == 0x939393, "Farbtabelle (MCA Selector) geladen: Gras = Graustufe + Tönung");
+    assertTrue(BlockColors.of("minecraft:torch").invisible() && BlockColors.of("minecraft:poppy").invisible()
         && BlockColors.of("minecraft:air").invisible() && BlockColors.of("minecraft:glass").invisible(), "Fackel, Blume, Luft, Glas: durchsichtig");
-    check(BlockColors.of("minecraft:kelp").water() && BlockColors.of("minecraft:seagrass").water(), "Seetang zählt als Wasser");
-    check(BlockColors.of("minecraft:cherry_planks").rgb() == 0xE2B2AC && BlockColors.of("minecraft:blue_wool").rgb() == 0x35399D, "Echte Blockfarben");
-    check(BlockColors.of("minecraft:some_new_block_2027").rgb() != 0, "Unbekannter Vanilla-Block bekommt eine Farbe");
-    check(BlockColors.of("create:andesite_casing").rgb() == 0x9C9E91 && BlockColors.of("biomesoplenty:fir_log").rgb() == 0x6B5332
+    assertTrue(BlockColors.of("minecraft:kelp").water() && BlockColors.of("minecraft:seagrass").water(), "Seetang zählt als Wasser");
+    assertTrue(BlockColors.of("minecraft:cherry_planks").rgb() == 0xE2B2AC && BlockColors.of("minecraft:blue_wool").rgb() == 0x35399D, "Echte Blockfarben");
+    assertTrue(BlockColors.of("minecraft:some_new_block_2027").rgb() != 0, "Unbekannter Vanilla-Block bekommt eine Farbe");
+    assertTrue(BlockColors.of("create:andesite_casing").rgb() == 0x9C9E91 && BlockColors.of("biomesoplenty:fir_log").rgb() == 0x6B5332
         && (BlockColors.of("biomesoplenty:fir_leaves").flags() & BlockColors.TINT_FOLIAGE) == 0, "Mod-Blöcke nach Namen geschätzt");
-    check(BlockColors.biome("minecraft:swamp").grass() != BlockColors.biome("minecraft:plains").grass()
+    assertTrue(BlockColors.biome("minecraft:swamp").grass() != BlockColors.biome("minecraft:plains").grass()
         && BlockColors.biome("terralith:snowy_maple_forest").water() == BlockColors.biome("minecraft:snowy_plains").water(), "Biome inkl. Mod-Biome");
-    check(BlockColors.tint(0x808080, 0xFF0000) == 0x7F0000, "Tönung wie in Minecraft (abgerundet)");
+    assertTrue(BlockColors.tint(0x808080, 0xFF0000) == 0x7F0000, "Tönung wie in Minecraft (abgerundet)");
 
     // ============================================================ Region malen
     byte[] mca = overworld();
     long t0 = System.nanoTime();
     RegionRenderer.Result r = RegionRenderer.renderRegion(mca, RegionRenderer.Kind.SURFACE);
     long ms = (System.nanoTime() - t0) / 1_000_000;
-    check(r.chunks() == 2 && r.skippedOld() == 1 && r.errors() == 1, "2 Chunks gemalt, 1 alter übersprungen, 1 kaputter ignoriert: " + r);
+    assertTrue(r.chunks() == 2 && r.skippedOld() == 1 && r.errors() == 1, "2 Chunks gemalt, 1 alter übersprungen, 1 kaputter ignoriert: " + r);
     int[] a = r.argb();
     BlockColors.Biome plains = BlockColors.biome("minecraft:plains");
     BlockColors.Biome swamp = BlockColors.biome("minecraft:swamp");
     int plainsGrass = 0xFF000000 | BlockColors.tint(grass.rgb(), plains.grass());
     int swampGrass = 0xFF000000 | BlockColors.tint(grass.rgb(), swamp.grass());
-    check(px(a, 5, 3) == plainsGrass, "Gras in der Ebene: " + Integer.toHexString(px(a, 5, 3)) + " = " + Integer.toHexString(plainsGrass));
-    check(px(a, 5, 12) == swampGrass, "Gras im Sumpf (Biom-Tönung)");
-    check(px(a, 8, 8) == swampGrass, "Fackel ist unsichtbar – man sieht das Gras darunter");
+    assertTrue(px(a, 5, 3) == plainsGrass, "Gras in der Ebene: " + Integer.toHexString(px(a, 5, 3)) + " = " + Integer.toHexString(plainsGrass));
+    assertTrue(px(a, 5, 12) == swampGrass, "Gras im Sumpf (Biom-Tönung)");
+    assertTrue(px(a, 8, 8) == swampGrass, "Fackel ist unsichtbar – man sieht das Gras darunter");
     int leaves = 0xFF000000 | BlockColors.tint(BlockColors.of("minecraft:oak_leaves").rgb(), plains.foliage());
-    check(px(a, 10, 5) == leaves, "Laub mit Biom-Tönung");
-    check(px(a, 12, 5) == (0xFF000000 | 0x9C9E91), "Mod-Block (Create-Gehäuse)");
+    assertTrue(px(a, 10, 5) == leaves, "Laub mit Biom-Tönung");
+    assertTrue(px(a, 12, 5) == (0xFF000000 | 0x9C9E91), "Mod-Block (Create-Gehäuse)");
     int w = px(a, 2, 5);
-    check((w >>> 24) == 255 && (w & 255) > ((w >> 16) & 255) && (w & 255) > ((w >> 8) & 255), "Wasser über Sand ist blau: " + Integer.toHexString(w));
-    check(bright(px(a, 14, 8)) > bright(px(a, 14, 9)) && bright(px(a, 14, 7)) == bright(px(a, 5, 7)), "Höhen-Schattierung an der Stufe");
-    check(px(a, 5, 16 + 5) == plainsGrass, "Chunk ohne Heightmap (GZIP) wird von oben gesucht");
-    check(px(a, 16 + 5, 5) == 0 && px(a, 32 + 5, 5) == 0 && px(a, 300, 300) == 0, "Alte, unfertige und fehlende Chunks bleiben durchsichtig");
-    check(ms < 5000, "Region gemalt in " + ms + " ms");
+    assertTrue((w >>> 24) == 255 && (w & 255) > ((w >> 16) & 255) && (w & 255) > ((w >> 8) & 255), "Wasser über Sand ist blau: " + Integer.toHexString(w));
+    assertTrue(bright(px(a, 14, 8)) > bright(px(a, 14, 9)) && bright(px(a, 14, 7)) == bright(px(a, 5, 7)), "Höhen-Schattierung an der Stufe");
+    assertTrue(px(a, 5, 16 + 5) == plainsGrass, "Chunk ohne Heightmap (GZIP) wird von oben gesucht");
+    assertTrue(px(a, 16 + 5, 5) == 0 && px(a, 32 + 5, 5) == 0 && px(a, 300, 300) == 0, "Alte, unfertige und fehlende Chunks bleiben durchsichtig");
+    assertTrue(ms < 5000, "Region gemalt in " + ms + " ms");
     Map<Integer, Object[]> neu = new LinkedHashMap<>();
-    neu.put(0, new Object[] {2, nbt(as26_3(chunk(SelfTest12::land, (x, z) -> z >= 8 ? "minecraft:swamp" : "minecraft:plains", true, "minecraft:full")))});
+    neu.put(0, new Object[] {2, nbt(as26_3(chunk(LiveMapTest::land, (x, z) -> z >= 8 ? "minecraft:swamp" : "minecraft:plains", true, "minecraft:full")))});
     RegionRenderer.Result r26 = RegionRenderer.renderRegion(region(neu), RegionRenderer.Kind.SURFACE);
     boolean same = r26.chunks() == 1 && r26.dataVersion() == 5009;
     for (int z = 0; z < 16 && same; z++) for (int x = 0; x < 16; x++) same &= px(r26.argb(), x, z) == px(a, x, z);
-    check(same, "Format ab Minecraft 26.3 (Byte-Arrays) sieht genauso aus: " + r26.chunks() + " Chunks, DV " + r26.dataVersion());
-    Map<String, Object> wl = as26_3(chunk(SelfTest12::land, (x, z) -> "minecraft:forest", true, "minecraft:full"));
+    assertTrue(same, "Format ab Minecraft 26.3 (Byte-Arrays) sieht genauso aus: " + r26.chunks() + " Chunks, DV " + r26.dataVersion());
+    Map<String, Object> wl = as26_3(chunk(LiveMapTest::land, (x, z) -> "minecraft:forest", true, "minecraft:full"));
     String pals = String.valueOf(((Map<?, ?>) ((Map<?, ?>) ((List<?>) wl.get("sections")).get(8)).get("block_states")).get("palette"));
-    check(pals.contains("minecraft:stone") && !pals.contains("Name"), "Test-Chunk hat das neue Paletten-Format: " + pals);
+    assertTrue(pals.contains("minecraft:stone") && !pals.contains("Name"), "Test-Chunk hat das neue Paletten-Format: " + pals);
     String pals2 = String.valueOf(((Map<?, ?>) ((Map<?, ?>) ((List<?>) wl.get("sections")).get(9)).get("block_states")).get("palette"));
-    check(pals.contains("id=minecraft:oak_leaves") && pals.contains("{=minecraft:stone}") || pals2.contains("id=minecraft:oak_leaves"), "… auch gemischt");
-    check(RegionRenderer.paletteEntry("minecraft:grass_block").rgb() == BlockColors.of("minecraft:grass_block").rgb()
+    assertTrue(pals.contains("id=minecraft:oak_leaves") && pals.contains("{=minecraft:stone}") || pals2.contains("id=minecraft:oak_leaves"), "… auch gemischt");
+    assertTrue(RegionRenderer.paletteEntry("minecraft:grass_block").rgb() == BlockColors.of("minecraft:grass_block").rgb()
         && RegionRenderer.paletteEntry(new LinkedHashMap<>(Map.of("", "minecraft:oak_stairs", "properties", Map.of("waterlogged", "true")))).rgb()
             == BlockColors.of("minecraft:oak_stairs").rgb()
         && RegionRenderer.paletteEntry(new LinkedHashMap<>(Map.of("", "minecraft:kelp_plant"))).water()
         && RegionRenderer.paletteEntry(new LinkedHashMap<>(Map.of("Name", "minecraft:short_grass", "Properties", Map.of("waterlogged", "true")))).water(),
         "Paletten-Einträge alt und neu (Text, {\"\": Name}, waterlogged)");
     // LZ4 (region-file-compression=lz4)
-    byte[] big = nbt(chunk(SelfTest12::land, (x, z) -> "minecraft:plains", true, "minecraft:full"));
+    byte[] big = nbt(chunk(LiveMapTest::land, (x, z) -> "minecraft:plains", true, "minecraft:full"));
     Map<Integer, Object[]> lz = new LinkedHashMap<>();
     lz.put(0, new Object[] {4, big});
-    lz.put(1, new Object[] {4, nbt(as26_3(chunk(SelfTest12::land, (x, z) -> "minecraft:plains", true, "minecraft:full")))});
+    lz.put(1, new Object[] {4, nbt(as26_3(chunk(LiveMapTest::land, (x, z) -> "minecraft:plains", true, "minecraft:full")))});
     RegionRenderer.Result rl = RegionRenderer.renderRegion(region(lz), RegionRenderer.Kind.SURFACE);
     boolean lzSame = rl.chunks() == 2 && rl.errors() == 0;
     for (int z = 0; z < 16 && lzSame; z++) for (int x = 0; x < 16; x++) lzSame &= px(rl.argb(), x, z) == px(rl.argb(), x + 16, z);
-    check(lzSame && Arrays.equals(RegionRenderer.lz4Block(lz4Block(big), 0, lz4Block(big).length), big),
+    assertTrue(lzSame && Arrays.equals(RegionRenderer.lz4Block(lz4Block(big), 0, lz4Block(big).length), big),
         "LZ4-komprimierte Regionen: " + rl.chunks() + " Chunks, " + rl.errors() + " Fehler");
     // Übersprungene Chunks werden für die Diagnose gezählt
     Map<Integer, Object[]> part = new LinkedHashMap<>();
-    part.put(0, new Object[] {2, nbt(chunk(SelfTest12::land, (x, z) -> "minecraft:plains", true, "minecraft:noise"))});
-    part.put(1, new Object[] {2, nbt(chunk(SelfTest12::land, (x, z) -> "minecraft:plains", true, "minecraft:noise"))});
-    part.put(2, new Object[] {2, nbt(chunk(SelfTest12::land, (x, z) -> "minecraft:plains", true, "minecraft:structure_starts"))});
+    part.put(0, new Object[] {2, nbt(chunk(LiveMapTest::land, (x, z) -> "minecraft:plains", true, "minecraft:noise"))});
+    part.put(1, new Object[] {2, nbt(chunk(LiveMapTest::land, (x, z) -> "minecraft:plains", true, "minecraft:noise"))});
+    part.put(2, new Object[] {2, nbt(chunk(LiveMapTest::land, (x, z) -> "minecraft:plains", true, "minecraft:structure_starts"))});
     RegionRenderer.Result rp = RegionRenderer.renderRegion(region(part), RegionRenderer.Kind.SURFACE);
-    check(rp.parsed() == 0 && rp.skippedText().equals("noise 2, structure_starts 1"), "Diagnose zählt unfertige Chunks: " + rp.skippedText());
+    assertTrue(rp.parsed() == 0 && rp.skippedText().equals("noise 2, structure_starts 1"), "Diagnose zählt unfertige Chunks: " + rp.skippedText());
     // Höhenkarte im neuen Format wird nicht benutzt (falsche Werte stören nicht)
-    Map<String, Object> badHm = as26_3(chunk(SelfTest12::land, (x, z) -> z >= 8 ? "minecraft:swamp" : "minecraft:plains", false, "minecraft:full"));
+    Map<String, Object> badHm = as26_3(chunk(LiveMapTest::land, (x, z) -> z >= 8 ? "minecraft:swamp" : "minecraft:plains", false, "minecraft:full"));
     ByteBuffer zero = ByteBuffer.allocate(37 * 8);
     badHm.put("Heightmaps", new LinkedHashMap<>(Map.of("WORLD_SURFACE", zero.array())));
     Map<Integer, Object[]> hmr = new LinkedHashMap<>();
@@ -469,30 +465,30 @@ public class SelfTest12 {
     int[] hmA = RegionRenderer.renderRegion(region(hmr), RegionRenderer.Kind.SURFACE).argb();
     boolean hmSame = true;
     for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) hmSame &= px(hmA, x, z) == px(a, x, z);
-    check(hmSame, "Höhenkarte ab 26.3 wird ignoriert – Oberfläche trotzdem richtig");
-    check(RegionRenderer.bitsFor(4096, 256, 4) == 4 && RegionRenderer.bitsFor(4096, 820, 12) == 12 && RegionRenderer.bitsFor(4096, 820, 4) == 11
+    assertTrue(hmSame, "Höhenkarte ab 26.3 wird ignoriert – Oberfläche trotzdem richtig");
+    assertTrue(RegionRenderer.bitsFor(4096, 256, 4) == 4 && RegionRenderer.bitsFor(4096, 820, 12) == 12 && RegionRenderer.bitsFor(4096, 820, 4) == 11
         && RegionRenderer.bitsFor(64, 4, 4) == 4 && RegionRenderer.bitsFor(64, 4, 3) == 3, "Bit-Breite aus der Datenlänge");
     int[] n = RegionRenderer.renderRegion(netherRegion(), RegionRenderer.Kind.CEILING).argb();
     int nylium = 0xFF000000 | BlockColors.of("minecraft:crimson_nylium").rgb();
-    check(px(n, 4, 4) == nylium, "Nether: unter der Bedrock-Decke gemalt (Nylium statt Grundgestein)");
+    assertTrue(px(n, 4, 4) == nylium, "Nether: unter der Bedrock-Decke gemalt (Nylium statt Grundgestein)");
     int[] nTop = RegionRenderer.renderRegion(netherRegion(), RegionRenderer.Kind.SURFACE).argb();
-    check(px(nTop, 4, 4) == (0xFF000000 | BlockColors.of("minecraft:bedrock").rgb()), "… von oben sähe man nur die Decke");
-    check(RegionRenderer.renderRegion(new byte[100], RegionRenderer.Kind.SURFACE).chunks() == 0, "Zu kurze Datei: leer statt Fehler");
+    assertTrue(px(nTop, 4, 4) == (0xFF000000 | BlockColors.of("minecraft:bedrock").rgb()), "… von oben sähe man nur die Decke");
+    assertTrue(RegionRenderer.renderRegion(new byte[100], RegionRenderer.Kind.SURFACE).chunks() == 0, "Zu kurze Datei: leer statt Fehler");
 
     // PNG & Verkleinern
     byte[] png = RegionRenderer.png(a, 512, 512);
-    check(Arrays.equals(RegionRenderer.unpng(png, 512, 512), a) && png.length < 200_000, "PNG hin und zurück (" + png.length + " Bytes)");
+    assertTrue(Arrays.equals(RegionRenderer.unpng(png, 512, 512), a) && png.length < 200_000, "PNG hin und zurück (" + png.length + " Bytes)");
     int[] q = RegionRenderer.downscale(a, null, null, a);
-    check(q[(2 / 2) * 512 + 10 / 2] == avg(a, 10, 2) && q[300 * 512 + 300] == 0 && q[(256 + 2) * 512 + 256 + 5] == avg(a, 10, 4), "Übersicht aus vier Kacheln");
+    assertTrue(q[(2 / 2) * 512 + 10 / 2] == avg(a, 10, 2) && q[300 * 512 + 300] == 0 && q[(256 + 2) * 512 + 256 + 5] == avg(a, 10, 4), "Übersicht aus vier Kacheln");
 
     // ============================================================ Positionen
     LiveMap.Pos p1 = LiveMap.parse("Florian", "Florian has the following entity data: [12.5d, 64.0d, -3.25d]",
         "Florian has the following entity data: \"minecraft:the_nether\"", 5);
-    check(p1 != null && p1.x() == 12.5 && p1.z() == -3.25 && p1.dim().equals("nether"), "RCON-Antwort gelesen: " + p1);
+    assertTrue(p1 != null && p1.x() == 12.5 && p1.z() == -3.25 && p1.dim().equals("nether"), "RCON-Antwort gelesen: " + p1);
     LiveMap.Pos p2 = LiveMap.parse(".Steve", "§e.Steve§r has the following entity data: [1.0E-4d, 70.0d, 300.0d]",
         "\"twilightforest:twilight_forest\"", 5);
-    check(p2 != null && p2.dim().equals("twilightforest~twilight_forest") && p2.z() == 300, "Bedrock-Name, Farbcodes, Mod-Dimension");
-    check(LiveMap.parse("x", "No entity was found", "", 5) == null, "Unbekannter Spieler → keine Position");
+    assertTrue(p2 != null && p2.dim().equals("twilightforest~twilight_forest") && p2.z() == 300, "Bedrock-Name, Farbcodes, Mod-Dimension");
+    assertTrue(LiveMap.parse("x", "No entity was found", "", 5) == null, "Unbekannter Spieler → keine Position");
 
     // ============================================================ Netzwerk mit lokalem Server und Homelab-Knoten
     Path servers = Files.createTempDirectory("srv");
@@ -500,26 +496,26 @@ public class SelfTest12 {
     Path nodeServers = Files.createTempDirectory("node");
     FakeDocker node = new FakeDocker(nodeServers);
     Path data = Files.createTempDirectory("data");
-    ProxyServer px = (ProxyServer) Proxy.newProxyInstance(SelfTest12.class.getClassLoader(), new Class<?>[]{ProxyServer.class},
+    ProxyServer px = (ProxyServer) Proxy.newProxyInstance(LiveMapTest.class.getClassLoader(), new Class<?>[]{ProxyServer.class},
         (o, m, args2) -> switch (m.getName()) {
           case "getPlayer" -> Optional.ofNullable(players.get(String.valueOf(args2[0]).toLowerCase()));
           case "getAllPlayers" -> List.copyOf(players.values());
           case "getServer" -> Optional.empty();
-          case "registerServer" -> SelfTest11.rs((com.velocitypowered.api.proxy.server.ServerInfo) args2[0]);
+          case "registerServer" -> ModerationTest.rs((com.velocitypowered.api.proxy.server.ServerInfo) args2[0]);
           default -> null; });
     Settings cfg = Settings.fromMap(Map.of("VELOCITY_FORWARDING_SECRET", "geheim", "MCNET_HOST_SERVERS_DIR", "/opt/x",
         "MCNET_SERVERS_DIR", servers.toString(), "MCNET_DOCKER_URL", local.url(), "MCNET_ADMINS", "Florian",
         "MCNET_AUTO_OP", "false", "MCNET_MAX_RUNNING", "5", "MCNET_MAX_RAM", "8G"));
-    ServerManager mgr = new ServerManager(px, null, new SelfTest3.NullLogger(), cfg);
-    NetworkState st = NetworkState.load(data.resolve("state.json"), new SelfTest3.NullLogger());
+    ServerManager mgr = new ServerManager(px, null, TestSupport.LOG, cfg);
+    NetworkState st = NetworkState.load(data.resolve("state.json"), TestSupport.LOG);
     mgr.setNetworkState(st);
     Files.writeString(data.resolve("nodes.properties"), "homelab.docker=" + node.url() + "\nhomelab.address=100.64.1.2\nhomelab.dir=/opt/mcnet-node/servers\nhomelab.maxram=5G\nhomelab.ports=25600-25609\n");
     mgr.loadNodes(data.resolve("nodes.properties"));
     mgr.sync();
     McCommand mc = new McCommand(px, mgr, st, cfg);
-    AuditLog audit = new AuditLog(data.resolve("audit.log"), new SelfTest3.NullLogger(), 90);
-    mc.setTools(new ModerationService(px, mgr, st, mc, new ModerationStore(data.resolve("mod.json"), new SelfTest3.NullLogger()), audit));
-    LiveMap map = new LiveMap(mgr, st, data.resolve("map-cache"), new SelfTest3.NullLogger());
+    AuditLog audit = new AuditLog(data.resolve("audit.log"), TestSupport.LOG, 90);
+    mc.setTools(new ModerationService(px, mgr, st, mc, new ModerationStore(data.resolve("mod.json"), TestSupport.LOG), audit));
+    LiveMap map = new LiveMap(mgr, st, data.resolve("map-cache"), TestSupport.LOG);
     map.setOnline(() -> List.copyOf(players.values()));
     map.setPublicUrl("", 8100);
     mc.setMap(map);
@@ -539,75 +535,75 @@ public class SelfTest12 {
       Files.write(nodeServers.resolve("heim/" + dir + "/r.0.0.mca"), dir.contains("DIM-1") ? netherRegion() : mca);
     }
     List<ServerFiles.FileInfo> li = mgr.filesOf(mgr.get("heim")).list("heim/mondwelt/region");
-    check(li.size() == 1 && li.get(0).mtime() > 0 && mgr.filesOf(mgr.get("survival")).list("survival/world/region").get(0).mtime() > 0, "Dateilisten mit Änderungszeit (Knoten und lokal)");
+    assertTrue(li.size() == 1 && li.get(0).mtime() > 0 && mgr.filesOf(mgr.get("survival")).list("survival/world/region").get(0).mtime() > 0, "Dateilisten mit Änderungszeit (Knoten und lokal)");
 
     Player florian = player("Florian", "lobby");
     Player tom = player("Tom", "survival");
     st.setAddress("mc.example.de");
 
     // ============================================================ Ein-/Ausschalten
-    check(!map.enabled("survival") && map.servers().isEmpty(), "Ohne Einschalten keine Karte");
+    assertTrue(!map.enabled("survival") && map.servers().isEmpty(), "Ohne Einschalten keine Karte");
     mc.dispatch(tom, new String[] {"livemap", "survival", "on"});
-    check(!st.hasLiveMap("survival") && last("Tom").contains("nur Admins"), "Nur Admins schalten Karten ein");
+    assertTrue(!st.hasLiveMap("survival") && last("Tom").contains("nur Admins"), "Nur Admins schalten Karten ein");
     mc.dispatch(florian, new String[] {"livemap", "survival", "on"});
     mc.dispatch(florian, new String[] {"livemap", "heim", "on"});
-    check(st.hasLiveMap("survival") && st.hasLiveMap("heim") && got("Florian", "im Hintergrund gemalt"), "Karte für survival und heim an");
-    check(audit.query("livemap", null, 0, 5).size() == 2, "Ein-/Ausschalten im Protokoll");
+    assertTrue(st.hasLiveMap("survival") && st.hasLiveMap("heim") && got("Florian", "im Hintergrund gemalt"), "Karte für survival und heim an");
+    assertTrue(audit.query("livemap", null, 0, 5).size() == 2, "Ein-/Ausschalten im Protokoll");
     for (int i = 0; i < 300 && msgs.get("Florian").stream().filter(x -> x.contains("Karte fertig")).count() < 2; i++) Thread.sleep(100);
-    check(msgs.get("Florian").stream().filter(x -> x.contains("Karte fertig")).count() == 2, "Vorrendern fertig gemeldet: " + msgs.get("Florian"));
+    assertTrue(msgs.get("Florian").stream().filter(x -> x.contains("Karte fertig")).count() == 2, "Vorrendern fertig gemeldet: " + msgs.get("Florian"));
     Path cache = data.resolve("map-cache");
-    check(Files.exists(cache.resolve("survival/overworld/0/0_0.png")) && Files.exists(cache.resolve("survival/overworld/0/-1_0.png"))
+    assertTrue(Files.exists(cache.resolve("survival/overworld/0/0_0.png")) && Files.exists(cache.resolve("survival/overworld/0/-1_0.png"))
         && Files.exists(cache.resolve("survival/overworld/-1/-1_0.png")) && Files.exists(cache.resolve("survival/overworld/-5/0_0.png"))
         && Files.exists(cache.resolve("survival/nether/0/0_0.png")), "Kacheln aller Zoomstufen im Cache");
 
     // Diagnose
     List<String> diag = map.diagnose(mgr.get("survival"));
-    check(diag.stream().anyMatch(x -> x.contains("Oberwelt") && x.contains("2 Regionen") && x.contains("2 gemalt") && x.contains("DataVersion 4325"))
+    assertTrue(diag.stream().anyMatch(x -> x.contains("Oberwelt") && x.contains("2 Regionen") && x.contains("2 gemalt") && x.contains("DataVersion 4325"))
         && diag.stream().anyMatch(x -> x.contains("Kacheln im Zwischenspeicher")), "Diagnose: " + diag);
     // neuer Renderer → alter Cache wird verworfen und neu gemalt
     java.util.Set<String> pngsBefore = pngs(cache);
     Files.writeString(cache.resolve("version.txt"), "1");
-    LiveMap map2 = new LiveMap(mgr, st, cache, new SelfTest3.NullLogger());
-    check(!Files.exists(cache.resolve("survival")) && Files.readString(cache.resolve("version.txt")).equals(String.valueOf(RegionRenderer.VERSION)),
+    LiveMap map2 = new LiveMap(mgr, st, cache, TestSupport.LOG);
+    assertTrue(!Files.exists(cache.resolve("survival")) && Files.readString(cache.resolve("version.txt")).equals(String.valueOf(RegionRenderer.VERSION)),
         "Renderer-Update: alter Kachel-Cache verworfen");
     map2.rebuildIfNeeded();
     for (int i = 0; i < 600 && !pngs(cache).containsAll(pngsBefore); i++) Thread.sleep(100);
-    check(pngs(cache).containsAll(pngsBefore) && Files.exists(cache.resolve("heim/overworld/0/0_0.png")),
+    assertTrue(pngs(cache).containsAll(pngsBefore) && Files.exists(cache.resolve("heim/overworld/0/0_0.png")),
         "… und automatisch neu gemalt (" + pngs(cache).size() + "/" + pngsBefore.size() + " Kacheln)");
-    LiveMap map3 = new LiveMap(mgr, st, cache, new SelfTest3.NullLogger());
-    check(Files.exists(cache.resolve("survival/overworld/0/0_0.png")), "Gleiche Version: Cache bleibt");
+    LiveMap map3 = new LiveMap(mgr, st, cache, TestSupport.LOG);
+    assertTrue(Files.exists(cache.resolve("survival/overworld/0/0_0.png")), "Gleiche Version: Cache bleibt");
     map2.stop();
     map3.stop();
 
     // ============================================================ Dimensionen & Regionen
     List<LiveMap.Dim> dl = map.dims(mgr.get("survival"));
-    check(dl.size() == 2 && dl.get(0).id().equals("overworld") && dl.get(1).dir().equals("world_nether/DIM-1/region")
+    assertTrue(dl.size() == 2 && dl.get(0).id().equals("overworld") && dl.get(1).dir().equals("world_nether/DIM-1/region")
         && dl.get(1).kind() == RegionRenderer.Kind.CEILING, "Paper-Layout: Oberwelt + Nether: " + dl);
     List<LiveMap.Dim> dh = map.dims(mgr.get("heim"));
-    check(dh.size() == 3 && dh.get(0).dir().equals("mondwelt/region") && dh.get(1).dir().equals("mondwelt/DIM-1/region")
+    assertTrue(dh.size() == 3 && dh.get(0).dir().equals("mondwelt/region") && dh.get(1).dir().equals("mondwelt/DIM-1/region")
         && dh.get(2).id().equals("twilightforest~twilight_forest") && dh.get(2).label().equals("Twilight forest"),
         "Knoten: level-name, Vanilla-Layout und Mod-Dimension: " + dh);
     Map<String, Object> rg = Json.obj(Json.parse(new String(map.handle(get("/map/api/regions", "server", "survival", "dim", "overworld"), true).body, StandardCharsets.UTF_8)));
-    check(Json.arr(rg.get("regions")).size() == 2 && Boolean.FALSE.equals(rg.get("sleeping")), "Regionen-Liste (zu kleine Datei ignoriert): " + rg);
+    assertTrue(Json.arr(rg.get("regions")).size() == 2 && Boolean.FALSE.equals(rg.get("sleeping")), "Regionen-Liste (zu kleine Datei ignoriert): " + rg);
     Map<String, Object> sv = Json.obj(Json.parse(new String(map.handle(get("/map/api/servers"), true).body, StandardCharsets.UTF_8)));
-    check(Json.arr(sv.get("servers")).size() == 2 && Json.write(sv).contains("\"label\":\"Nether\""), "Server-Liste mit Dimensionen");
+    assertTrue(Json.arr(sv.get("servers")).size() == 2 && Json.write(sv).contains("\"label\":\"Nether\""), "Server-Liste mit Dimensionen");
 
     // ============================================================ Kacheln
     WebResponse t = map.handle(get("/map/tile/survival/overworld/0/0_0.png", "v", "1"), true);
-    check(t.status == 200 && t.type.equals("image/png") && t.headers.get("Cache-Control").contains("immutable")
+    assertTrue(t.status == 200 && t.type.equals("image/png") && t.headers.get("Cache-Control").contains("immutable")
         && Arrays.equals(RegionRenderer.unpng(t.body, 512, 512), a), "Kachel = gemalte Region, darf gecacht werden");
     WebResponse th = map.handle(get("/map/tile/heim/twilightforest~twilight_forest/0/0_0.png"), true);
-    check(th.status == 200 && Arrays.equals(RegionRenderer.unpng(th.body, 512, 512), a) && th.headers.get("Cache-Control").equals("no-cache"),
+    assertTrue(th.status == 200 && Arrays.equals(RegionRenderer.unpng(th.body, 512, 512), a) && th.headers.get("Cache-Control").equals("no-cache"),
         "Kachel vom Homelab-Knoten (Mod-Dimension)");
     int[] zo = RegionRenderer.unpng(map.handle(get("/map/tile/survival/overworld/-1/-1_0.png"), true).body, 512, 512);
-    check(zo[(2 / 2) * 512 + 256 + 10 / 2] == avg(a, 10, 2) && zo[2 * 512 + 2] == 0, "Übersicht -1: Region -1|0 in der rechten Hälfte");
-    check(map.handle(get("/map/tile/survival/overworld/0/7_7.png"), true).status == 404, "Leere Gegend → 404");
-    check(map.handle(get("/map/tile/survival/end/0/0_0.png"), true).status == 404, "Fehlende Dimension → 404");
-    check(map.handle(get("/map/tile/survival/overworld/1/0_0.png"), true).status == 404, "Ungültiger Zoom → 404");
-    check(map.handle(get("/map/tile/../etc/0/0_0.png"), true).status == 404, "Pfad-Tricks → 404");
+    assertTrue(zo[(2 / 2) * 512 + 256 + 10 / 2] == avg(a, 10, 2) && zo[2 * 512 + 2] == 0, "Übersicht -1: Region -1|0 in der rechten Hälfte");
+    assertTrue(map.handle(get("/map/tile/survival/overworld/0/7_7.png"), true).status == 404, "Leere Gegend → 404");
+    assertTrue(map.handle(get("/map/tile/survival/end/0/0_0.png"), true).status == 404, "Fehlende Dimension → 404");
+    assertTrue(map.handle(get("/map/tile/survival/overworld/1/0_0.png"), true).status == 404, "Ungültiger Zoom → 404");
+    assertTrue(map.handle(get("/map/tile/../etc/0/0_0.png"), true).status == 404, "Pfad-Tricks → 404");
     String err = null;
     try { map.handle(get("/map/api/regions", "server", "lobby", "dim", "overworld"), true); } catch (UserException e) { err = e.getMessage(); }
-    check(err != null, "Server ohne Karte → Fehler");
+    assertTrue(err != null, "Server ohne Karte → Fehler");
 
     // Region ändert sich → Kachel und Übersichten werden neu gemalt, unveränderte nicht
     Path tile0 = cache.resolve("survival/overworld/0/0_0.png");
@@ -620,41 +616,41 @@ public class SelfTest12 {
     Files.setLastModifiedTime(servers.resolve("survival/world/region/r.0.0.mca"), FileTime.fromMillis(System.currentTimeMillis()));
     map.refresh("survival");
     int[] fresh = RegionRenderer.unpng(map.handle(get("/map/tile/survival/overworld/0/0_0.png"), true).body, 512, 512);
-    check(fresh[5 * 512 + 5] == (0xFF000000 | BlockColors.of("minecraft:snow_block").rgb()) && Files.getLastModifiedTime(tile0).toMillis() > before0,
+    assertTrue(fresh[5 * 512 + 5] == (0xFF000000 | BlockColors.of("minecraft:snow_block").rgb()) && Files.getLastModifiedTime(tile0).toMillis() > before0,
         "Geänderte Region wird neu gemalt (Schnee statt Gras)");
-    check(Files.getLastModifiedTime(tileM1).toMillis() == beforeM1, "Unveränderte Region bleibt aus dem Cache");
+    assertTrue(Files.getLastModifiedTime(tileM1).toMillis() == beforeM1, "Unveränderte Region bleibt aus dem Cache");
     int[] ov = RegionRenderer.unpng(map.handle(get("/map/tile/survival/overworld/-2/0_0.png"), true).body, 512, 512);
-    check(ov[(5 / 4) * 512 + 5 / 4] == (0xFF000000 | BlockColors.of("minecraft:snow_block").rgb()), "Übersichtskarte zieht nach");
+    assertTrue(ov[(5 / 4) * 512 + 5 / 4] == (0xFF000000 | BlockColors.of("minecraft:snow_block").rgb()), "Übersichtskarte zieht nach");
 
     // Knoten schläft: alter Stand aus dem Cache, nichts Neues malen, nicht aufwecken
     mgr.nodes().get("homelab").online = false;
     map.refresh("heim");
     Map<String, Object> rh = Json.obj(Json.parse(new String(map.handle(get("/map/api/regions", "server", "heim", "dim", "overworld"), true).body, StandardCharsets.UTF_8)));
-    check(Boolean.TRUE.equals(rh.get("sleeping")) && Json.arr(rh.get("regions")).size() == 1, "Knoten schläft: Regionen aus dem Cache");
-    check(map.handle(get("/map/tile/heim/overworld/0/0_0.png"), true).status == 200, "… und die Kacheln auch");
-    check(map.dims(mgr.get("heim")).size() == 3, "… Dimensionen bleiben bekannt");
+    assertTrue(Boolean.TRUE.equals(rh.get("sleeping")) && Json.arr(rh.get("regions")).size() == 1, "Knoten schläft: Regionen aus dem Cache");
+    assertTrue(map.handle(get("/map/tile/heim/overworld/0/0_0.png"), true).status == 200, "… und die Kacheln auch");
+    assertTrue(map.dims(mgr.get("heim")).size() == 3, "… Dimensionen bleiben bekannt");
     mgr.nodes().get("homelab").online = true;
 
     // ============================================================ Spieler
     map.updatePositions("survival", Map.of("Tom", new LiveMap.Pos("Tom", 10.5, 64, -20.25, "overworld", System.currentTimeMillis()),
         "Alt", new LiveMap.Pos("Alt", 0, 0, 0, "overworld", System.currentTimeMillis() - 60_000)));
     String pj = new String(map.handle(get("/map/api/players", "server", "survival"), true).body, StandardCharsets.UTF_8);
-    check(pj.contains("\"name\":\"Tom\"") && pj.contains("-20.2") && !pj.contains("Alt"), "Spielerpositionen (veraltete fallen weg): " + pj);
+    assertTrue(pj.contains("\"name\":\"Tom\"") && pj.contains("-20.2") && !pj.contains("Alt"), "Spielerpositionen (veraltete fallen weg): " + pj);
     SimpleCommand mapCmd = mc.mapCommands().mapCommand();
     mapCmd.execute(inv(tom, "hide"));
-    check(st.mapHidden("tom") && !new String(map.handle(get("/map/api/players", "server", "survival"), true).body, StandardCharsets.UTF_8).contains("Tom"),
+    assertTrue(st.mapHidden("tom") && !new String(map.handle(get("/map/api/players", "server", "survival"), true).body, StandardCharsets.UTF_8).contains("Tom"),
         "/map hide versteckt sofort");
     mapCmd.execute(inv(tom));
-    check(last("Tom").contains("versteckt") && got("Tom", "http://mc.example.de:8100/map/#survival"), "/map zeigt den Link (mit Server) und den Status");
+    assertTrue(last("Tom").contains("versteckt") && got("Tom", "http://mc.example.de:8100/map/#survival"), "/map zeigt den Link (mit Server) und den Status");
     mapCmd.execute(inv(tom, "show"));
-    check(!st.mapHidden("Tom"), "/map show");
+    assertTrue(!st.mapHidden("Tom"), "/map show");
     map.setPublicUrl("https://karte.example.de", 8100);
-    check(map.url().equals("https://karte.example.de/"), "MCNET_MAP_URL überschreibt die Adresse");
+    assertTrue(map.url().equals("https://karte.example.de/"), "MCNET_MAP_URL überschreibt die Adresse");
 
     // ============================================================ Öffentlicher Webserver
     int port;
     try (java.net.ServerSocket s = new java.net.ServerSocket(0)) { port = s.getLocalPort(); }
-    Web pub = Web.publicMap(port, map, new SelfTest3.NullLogger());
+    Web pub = Web.publicMap(port, map, TestSupport.LOG);
     pub.start();
     HttpClient hc = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
     String base = "http://127.0.0.1:" + port;
@@ -665,21 +661,21 @@ public class SelfTest12 {
     HttpResponse<String> app = hc.send(HttpRequest.newBuilder(URI.create(base + "/app.js")).build(), HttpResponse.BodyHandlers.ofString());
     HttpResponse<String> post = hc.send(HttpRequest.newBuilder(URI.create(base + "/map/api/servers")).POST(HttpRequest.BodyPublishers.ofString("x")).build(), HttpResponse.BodyHandlers.ofString());
     HttpResponse<byte[]> img = hc.send(HttpRequest.newBuilder(URI.create(base + "/map/tile/survival/nether/0/0_0.png?v=1")).build(), HttpResponse.BodyHandlers.ofByteArray());
-    check(root.statusCode() == 302 && root.headers().firstValue("location").orElse("").equals("/map/"), "Öffentlich: / leitet zur Karte");
-    check(html.statusCode() == 200 && html.body().contains("Live-Karte") && js.body().contains("/map/tile/")
+    assertTrue(root.statusCode() == 302 && root.headers().firstValue("location").orElse("").equals("/map/"), "Öffentlich: / leitet zur Karte");
+    assertTrue(html.statusCode() == 200 && html.body().contains("Live-Karte") && js.body().contains("/map/tile/")
         && html.headers().firstValue("content-security-policy").orElse("").contains("default-src 'self'"), "Öffentlich: Seite und Skript mit strenger CSP");
-    check(dash.statusCode() == 404 && app.statusCode() == 404, "Öffentlich: kein Dashboard erreichbar");
-    check(post.statusCode() == 405, "Öffentlich: nur lesen");
-    check(img.statusCode() == 200 && img.headers().firstValue("cache-control").orElse("").contains("max-age")
+    assertTrue(dash.statusCode() == 404 && app.statusCode() == 404, "Öffentlich: kein Dashboard erreichbar");
+    assertTrue(post.statusCode() == 405, "Öffentlich: nur lesen");
+    assertTrue(img.statusCode() == 200 && img.headers().firstValue("cache-control").orElse("").contains("max-age")
         && RegionRenderer.unpng(img.body(), 512, 512)[4 * 512 + 4] == nylium, "Öffentlich: Nether-Kachel mit Cache-Header");
     pub.stop();
 
     // ============================================================ Ausschalten & Löschen
     mc.dispatch(florian, new String[] {"livemap", "heim", "off"});
-    check(!st.hasLiveMap("heim") && !Files.exists(cache.resolve("heim")), "Karte aus → Cache gelöscht");
+    assertTrue(!st.hasLiveMap("heim") && !Files.exists(cache.resolve("heim")), "Karte aus → Cache gelöscht");
     mgr.delete("survival").get(30, TimeUnit.SECONDS);
     map.cleanup();
-    check(!st.hasLiveMap("survival") && !Files.exists(cache.resolve("survival")), "Server gelöscht → Karte und Cache weg");
+    assertTrue(!st.hasLiveMap("survival") && !Files.exists(cache.resolve("survival")), "Server gelöscht → Karte und Cache weg");
     map.stop();
   }
 

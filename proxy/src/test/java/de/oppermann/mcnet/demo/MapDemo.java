@@ -1,15 +1,15 @@
 package de.oppermann.mcnet.demo;
 
 import com.velocitypowered.api.proxy.ProxyServer;
-import de.oppermann.mcnet.FakeDocker;
-import de.oppermann.mcnet.SelfTest11;
-import de.oppermann.mcnet.SelfTest12;
-import de.oppermann.mcnet.SelfTest3;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.map.LiveMap;
+import de.oppermann.mcnet.map.LiveMapTest;
+import de.oppermann.mcnet.moderation.ModerationTest;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.state.NetworkState;
+import de.oppermann.mcnet.testsupport.FakeDocker;
+import de.oppermann.mcnet.testsupport.TestSupport;
 import de.oppermann.mcnet.web.Web;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -88,12 +88,12 @@ public class MapDemo {
         (o, m, args) -> switch (m.getName()) {
           case "getPlayer", "getServer" -> Optional.empty();
           case "getAllPlayers" -> List.of();
-          case "registerServer" -> SelfTest11.rs((com.velocitypowered.api.proxy.server.ServerInfo) args[0]);
+          case "registerServer" -> ModerationTest.rs((com.velocitypowered.api.proxy.server.ServerInfo) args[0]);
           default -> null; });
     Settings cfg = Settings.fromMap(Map.of("VELOCITY_FORWARDING_SECRET", "x", "MCNET_HOST_SERVERS_DIR", "/opt/x",
         "MCNET_SERVERS_DIR", servers.toString(), "MCNET_DOCKER_URL", docker.url(), "MCNET_ADMINS", "PixHD", "MCNET_AUTO_OP", "false"));
-    ServerManager mgr = new ServerManager(px, null, new SelfTest3.NullLogger(), cfg);
-    NetworkState st = NetworkState.load(data.resolve("state.json"), new SelfTest3.NullLogger());
+    ServerManager mgr = new ServerManager(px, null, TestSupport.LOG, cfg);
+    NetworkState st = NetworkState.load(data.resolve("state.json"), TestSupport.LOG);
     mgr.setNetworkState(st);
     mgr.loadNodes(data.resolve("nodes.properties"));
     mgr.sync();
@@ -109,16 +109,16 @@ public class MapDemo {
           for (int cx = 0; cx < 32; cx++) {
             int bx = rx * 512 + cx * 16, bz = rz * 512 + cz * 16;
             if (Math.hypot(bx + 8, bz + 8) > 700) continue; // runde Welt-Grenze wie bei echten Welten
-            ch.put(cz * 32 + cx, new Object[] {2, SelfTest12.nbt(SelfTest12.chunk((x, y, z) -> y > 130 ? null : block(bx + x, y, bz + z),
+            ch.put(cz * 32 + cx, new Object[] {2, LiveMapTest.nbt(LiveMapTest.chunk((x, y, z) -> y > 130 ? null : block(bx + x, y, bz + z),
                 (x, z) -> biome(bx + x, bz + z), true, "minecraft:full"))});
           }
         }
-        Files.write(region.resolve("r." + rx + "." + rz + ".mca"), SelfTest12.region(ch));
+        Files.write(region.resolve("r." + rx + "." + rz + ".mca"), LiveMapTest.region(ch));
       }
     }
     System.out.println("Welt erzeugt in " + (System.currentTimeMillis() - t0) + " ms");
     st.setLiveMap("survival", true);
-    LiveMap map = new LiveMap(mgr, st, data.resolve("map-cache"), new SelfTest3.NullLogger());
+    LiveMap map = new LiveMap(mgr, st, data.resolve("map-cache"), TestSupport.LOG);
     long now = System.currentTimeMillis();
     Map<String, LiveMap.Pos> pos = new LinkedHashMap<>();
     pos.put("PixHD", new LiveMap.Pos("PixHD", 40, 70, -25, "overworld", now));
@@ -139,7 +139,7 @@ public class MapDemo {
     });
     keep.setDaemon(true);
     keep.start();
-    Web w = Web.publicMap(port, map, new SelfTest3.NullLogger());
+    Web w = Web.publicMap(port, map, TestSupport.LOG);
     w.start();
     System.out.println("MAP http://127.0.0.1:" + port + "/map/");
     Thread.sleep(Long.MAX_VALUE);

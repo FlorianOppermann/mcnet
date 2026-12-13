@@ -130,7 +130,7 @@ public final class Parkour {
     }
   }
 
-  private final LobbyPlugin plugin;
+  private final ParkourHost host;
   private final File file;
   private final Logger log;
   public final Map<String, Course> courses = new LinkedHashMap<>();
@@ -139,8 +139,8 @@ public final class Parkour {
   private final Map<String, TextDisplay> holos = new HashMap<>();
   private final Set<UUID> ownTeleport = ConcurrentHashMap.newKeySet();
 
-  public Parkour(LobbyPlugin plugin, File file, Logger log) {
-    this.plugin = plugin;
+  public Parkour(ParkourHost host, File file, Logger log) {
+    this.host = host;
     this.file = file;
     this.log = log;
     load();
@@ -148,8 +148,8 @@ public final class Parkour {
   }
 
   public void start() {
-    Bukkit.getScheduler().runTaskTimer(plugin, this::showTimers, 20L, 2L);
-    Bukkit.getScheduler().runTaskTimer(plugin, this::maintain, 40L, 40L);
+    Bukkit.getScheduler().runTaskTimer(host.plugin(), this::showTimers, 20L, 2L);
+    Bukkit.getScheduler().runTaskTimer(host.plugin(), this::maintain, 40L, 40L);
   }
 
   // ================================================================ Zeit & Texte
@@ -237,7 +237,7 @@ public final class Parkour {
       return;
     }
     Point pt = points.get(key(to));
-    if (pt == null || plugin.isBuilder(p)) {
+    if (pt == null || host.isBuilder(p)) {
       return;
     }
     Course c = courses.get(pt.course());
@@ -280,7 +280,7 @@ public final class Parkour {
     p.setFlying(false);
     p.setAllowFlight(false);
     if (old == null || !restart) {
-      giveRunItems(p);
+      host.giveRunItems(p);
       p.sendRichMessage(Text.PREFIX + "<green>Parkour „<white>" + Text.esc(c.name) + "</white>“ gestartet!</green> <gray>"
           + (c.checkpoints.isEmpty() ? "" : c.checkpoints.size() + " Checkpoints · ")
           + "Uhr läuft. Rechtsklick auf die Gegenstände unten: Checkpoint, Neustart, Aufgeben.");
@@ -354,7 +354,7 @@ public final class Parkour {
       params.put("course", c.name);
       params.put("ms", ms);
       params.put("record", true);
-      plugin.bridge().request(p, "parkour", params, null);
+      host.sendToProxy(p, "parkour", params);
     }
   }
 
@@ -408,7 +408,7 @@ public final class Parkour {
 
   private void end(Player p) {
     runs.remove(p.getUniqueId());
-    plugin.restoreItems(p);
+    host.restoreItems(p);
   }
 
   public void forget(UUID id) {
@@ -419,7 +419,7 @@ public final class Parkour {
   /** Teleport von außen (Portal, /warp, Void …) beendet den Versuch. */
   public void onTeleport(Player p) {
     if (!ownTeleport.contains(p.getUniqueId()) && isRunning(p)) {
-      plugin.later(() -> abort(p, "du hast dich wegteleportiert."), 1L);
+      host.later(() -> abort(p, "du hast dich wegteleportiert."), 1L);
     }
   }
 
@@ -460,13 +460,6 @@ public final class Parkour {
       return false;
     }
     return true;
-  }
-
-  private void giveRunItems(Player p) {
-    PlayerInventory inv = p.getInventory();
-    inv.setItem(SLOT_CHECKPOINT, Text.item(ITEM_CHECKPOINT, "<aqua><b>Zum Checkpoint", "Rechtsklick: zurück zum letzten Checkpoint"));
-    inv.setItem(SLOT_RESTART, Text.item(ITEM_RESTART, "<yellow><b>Neu starten", "Rechtsklick: zurück zum Start"));
-    inv.setItem(SLOT_QUIT, Text.item(ITEM_QUIT, "<red><b>Aufgeben", "Rechtsklick: Parkour beenden"));
   }
 
   private static void sound(Player p, Sound s, float pitch) {

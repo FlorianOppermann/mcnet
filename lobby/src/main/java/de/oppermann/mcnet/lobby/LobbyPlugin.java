@@ -2,6 +2,7 @@ package de.oppermann.mcnet.lobby;
 
 import de.oppermann.mcnet.lobby.bridge.ProxyBridge;
 import de.oppermann.mcnet.lobby.parkour.Parkour;
+import de.oppermann.mcnet.lobby.parkour.ParkourHost;
 import de.oppermann.mcnet.lobby.ui.Dialogs;
 import de.oppermann.mcnet.lobby.ui.Gui;
 import de.oppermann.mcnet.lobby.ui.Hud;
@@ -56,6 +57,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.plugin.messaging.Messenger;
 import org.bukkit.plugin.messaging.PluginMessageListener;
@@ -64,7 +66,7 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
  * mcnet-Lobby: Server-Kompass, Spawn & Schutz, Doppelsprung, Admin-Menü und
  * Setup-Dialog. Spricht über "mcnet:main" mit dem mcnet-Plugin auf Velocity.
  */
-public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMessageListener {
+public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMessageListener, ParkourHost {
 
   public static final String CHANNEL = "mcnet:main";
   static final int COMPASS_SLOT = 4;
@@ -350,10 +352,22 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     return v == null ? null : String.valueOf(v);
   }
 
+  @Override
+  public Plugin plugin() {
+    return this;
+  }
+
+  @Override
+  public void sendToProxy(Player p, String action, Map<String, Object> params) {
+    bridge().request(p, action, params, null);
+  }
+
+  @Override
   public boolean isBuilder(Player p) {
     return builders.contains(p.getUniqueId());
   }
 
+  @Override
   public void later(Runnable r, long ticks) {
     Bukkit.getScheduler().runTaskLater(this, r, ticks);
   }
@@ -435,6 +449,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
   // ---------------------------------------------------------------- Join / Items
 
   /** Normale Lobby-Gegenstände (nach dem Parkour). */
+  @Override
   public void restoreItems(Player p) {
     if (p.isOnline() && !isBuilder(p)) {
       giveItems(p);
