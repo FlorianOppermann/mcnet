@@ -73,7 +73,6 @@ public final class ServerManager {
 
   final PregenService pregen = new PregenService(this);
 
-
   public static final Pattern NAME = Pattern.compile("[a-z0-9][a-z0-9-]{0,23}");
   static final Set<String> RESERVED = Set.of("lobby", "hub", "velocity", "docker-proxy", "all");
   public static final Pattern OPTION_VALUE = Pattern.compile("[A-Za-z0-9_.,:\\-]{1,100}");
@@ -1351,7 +1350,7 @@ public final class ServerManager {
     this.addressSupplier = s;
   }
 
-  // ---------------------------------------------------------------- Client neuer als die Lobby
+  // ---------------------------------------------------------------- Zeitplan
 
   /** Alle 30 s: Zustand abgleichen und leere Server schlafen legen. */
   public void idleTick() {
@@ -1403,8 +1402,6 @@ public final class ServerManager {
       }
     }
   }
-
-  // ---------------------------------------------------------------- Zeitpläne
 
   // ---------------------------------------------------------------- Klonen, Zurücksetzen, Map, Plugins
 
@@ -1474,18 +1471,7 @@ public final class ServerManager {
     docker.create(s.container(), containers.buildSpec(s, image, s.options), image);
   }
 
-  // ---------------------------------------------------------------- Dateien (Dashboard)
-
-  // ---------------------------------------------------------------- Strom (Proxmox)
-
-  // ---------------------------------------------------------------- Umzug
-
-  /** Passendes Image für den aktuellen Stand des Servers (Java-Version). */
-  // ---------------------------------------------------------------- Vorgenerierung (Chunky)
-
-  // ---------------------------------------------------------------- Updates
-
-  // ---------------------------------------------------------------- Überwachung
+  // ---------------------------------------------------------------- Herunterfahren
 
   public void shutdown() {
     if (cfg.stopOnShutdown()) {

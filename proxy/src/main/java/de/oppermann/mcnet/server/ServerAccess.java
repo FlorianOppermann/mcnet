@@ -80,7 +80,6 @@ public final class ServerAccess {
     mgr.filesOf(s).delete(rel(s, sub));
   }
 
-  /** Mehrere RCON-Befehle über eine Verbindung (z. B. Spielerpositionen für die Live-Karte). */
   /** Für Tests: RCON ersetzen. */
   public interface RconFn {
     List<String> run(ManagedServer s, List<String> commands) throws IOException;
@@ -88,6 +87,7 @@ public final class ServerAccess {
 
   public volatile RconFn rconHook;
 
+  /** Mehrere RCON-Befehle über eine Verbindung (z. B. Spielerpositionen für die Live-Karte). */
   public List<String> rcon(ManagedServer s, List<String> commands) throws IOException {
     RconFn hook = rconHook;
     if (hook != null) {

@@ -209,7 +209,6 @@ public class SelfTest12 {
     return chunk;
   }
 
-  /** Region-Datei: index → (Kompression, Daten). */
   /** Einfacher LZ4-Packer (gierig, Hash über 4 Bytes) im LZ4Block-Format von lz4-java, in 64-KB-Blöcken. */
   static byte[] lz4Block(byte[] raw) {
     ByteArrayOutputStream out = new ByteArrayOutputStream();

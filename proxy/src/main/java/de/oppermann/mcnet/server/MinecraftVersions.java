@@ -100,7 +100,6 @@ public final class MinecraftVersions {
     return m.group(2).toLowerCase(Locale.ROOT).equals("g") ? n * 1024 : n;
   }
 
-  /** Container-Limit = Heap + JVM-Overhead (mind. 512 MB oder 25 %). */
   /** Start-Heap bei dynamischem Heap: ein Viertel, mindestens 512 MB, höchstens 2 GB. */
   public static int initHeapMb(int heapMb) {
     return Math.min(heapMb, Math.max(512, Math.min(2048, heapMb / 4)));

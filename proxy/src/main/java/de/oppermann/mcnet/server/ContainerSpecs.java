@@ -223,6 +223,7 @@ public final class ContainerSpecs {
     return mgr.cfg.dynamicHeap() ? fixed && !dynamic : dynamic && !fixed;
   }
 
+  /** Passendes Image für den aktuellen Stand des Servers (Java-Version). */
   String imageFor(ManagedServer s) {
     String java = s.options.get("java");
     return mgr.cfg.image() + ":" + (java != null ? "java" + java

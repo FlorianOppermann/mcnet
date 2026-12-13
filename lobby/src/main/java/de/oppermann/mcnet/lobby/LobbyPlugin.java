@@ -683,6 +683,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
   // ---------------------------------------------------------------- Void & Doppelsprung
 
   @EventHandler
+  @SuppressWarnings("deprecation") // isOnGround() meldet der Client – für den Doppelsprung reicht das
   public void onMove(PlayerMoveEvent e) {
     Player p = e.getPlayer();
     Location to = e.getTo();
