@@ -1,24 +1,14 @@
 package de.oppermann.mcnet.command;
 
 import com.velocitypowered.api.command.CommandSource;
-import com.velocitypowered.api.command.SimpleCommand;
-import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ProxyServer;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.oppermann.mcnet.backup.BackupService;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 /** /mc backup und /mc backups: Sicherungen anlegen, auflisten, zurückspielen, Zeitplan und Backup-Knoten. */
@@ -27,6 +17,9 @@ final class BackupCommands {
   private final McCommand mc;
   private final ServerManager mgr;
   private final NetworkState state;
+
+  private static final java.time.format.DateTimeFormatter BACKUP_TIME =
+      java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm");
 
   BackupCommands(McCommand mc) {
     this.mc = mc;
@@ -41,9 +34,6 @@ final class BackupCommands {
     }
     return b;
   }
-
-  private static final java.time.format.DateTimeFormatter BACKUP_TIME =
-      java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm");
 
   String backupLabel(BackupService.Entry e) {
     String when = java.time.Instant.ofEpochMilli(e.time()).atZone(java.time.ZoneId.of(mgr.settings().timezone()))

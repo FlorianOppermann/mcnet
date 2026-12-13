@@ -1,22 +1,13 @@
 package de.oppermann.mcnet.command;
 
 import com.velocitypowered.api.command.CommandSource;
-import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ProxyServer;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.oppermann.mcnet.util.UserException;
 import de.oppermann.mcnet.web.WebCommandSource;
-import java.text.SimpleDateFormat;
-import java.util.ArrayList;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
 /** Kleine Helfer für Befehle: Argumente lesen, Optionen parsen, Zeilen senden, Vorschläge filtern. */
 final class CommandSupport {

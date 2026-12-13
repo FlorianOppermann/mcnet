@@ -67,6 +67,22 @@ public final class McNetPlugin {
   private volatile NetworkChat chat;
   private volatile DiscordBot discord;
 
+  private volatile Web web;
+
+  private volatile PerformanceMonitor monitor;
+
+  private volatile Web mapWeb;
+
+  private volatile LiveMap liveMap;
+
+  private volatile PlaytimeStats stats;
+
+  private volatile GameStats gameStats;
+
+  private volatile Party party;
+
+  private volatile ModerationService tools;
+
   @Inject
   public McNetPlugin(ProxyServer proxy, Logger log, @DataDirectory Path dataDir) {
     this.proxy = proxy;
@@ -194,11 +210,6 @@ public final class McNetPlugin {
     proxy.getScheduler().buildTask(this, () -> java.util.concurrent.CompletableFuture.runAsync(mgr.updater()::checkUpdates))
         .delay(2, TimeUnit.MINUTES).schedule();
   }
-
-  private volatile Web web;
-  private volatile PerformanceMonitor monitor;
-  private volatile Web mapWeb;
-  private volatile LiveMap liveMap;
 
   /**
    * Live-Karte: öffentlicher Server auf MCNET_MAP_PORT (Standard 8100, 0 = aus) und unter /map im Dashboard.
@@ -403,11 +414,6 @@ public final class McNetPlugin {
       }
     }).delay(2, TimeUnit.SECONDS).schedule();
   }
-
-  private volatile PlaytimeStats stats;
-  private volatile GameStats gameStats;
-  private volatile Party party;
-  private volatile ModerationService tools;
 
   @Subscribe
   public void onServerConnected(ServerConnectedEvent e) {

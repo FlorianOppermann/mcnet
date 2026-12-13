@@ -1,7 +1,6 @@
 package de.oppermann.mcnet.command;
 
 import com.velocitypowered.api.command.CommandSource;
-import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
@@ -23,10 +22,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-/** Server finden, beitreten, anlegen, starten, stoppen, löschen; Logs; eigene Server von Spielern (Zugang, Freischaltung). */
+/**
+ * Server finden, beitreten, anlegen, starten, stoppen, löschen; Logs; eigene Server von Spielern (Zugang,
+ * Freischaltung).
+ */
 final class ServerCommands {
 
   private final McCommand mc;

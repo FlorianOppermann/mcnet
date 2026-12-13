@@ -3,7 +3,6 @@ package de.oppermann.mcnet.social;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.velocitypowered.api.proxy.*;
-import com.velocitypowered.api.proxy.server.ServerInfo;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.testsupport.TestSupport;
 import java.lang.reflect.Proxy;

@@ -1,51 +1,27 @@
 package de.oppermann.mcnet.server;
 
-import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ProxyServer;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
-import com.velocitypowered.api.proxy.server.ServerInfo;
-import com.velocitypowered.api.proxy.server.ServerPing;
-import com.velocitypowered.api.scheduler.ScheduledTask;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import org.slf4j.Logger;
 
 /** Chunk-Vorgenerierung mit Chunky: installieren, starten, Fortschritt verfolgen, Server bis zum Ende sperren. */
 public final class PregenService {
 
   private final ServerManager mgr;
-
-  PregenService(ServerManager mgr) {
-    this.mgr = mgr;
-  }
 
   static final Pattern CHUNKY_PROGRESS = Pattern.compile(
       "Task (running|finished) for \\S+? Processed: (\\d+) chunks \\(([\\d.,]+)%\\)(?:, ETA: ([\\d:]+))?");
@@ -53,6 +29,12 @@ public final class PregenService {
   private final Map<String, Set<java.util.UUID>> pregenWaiters = new ConcurrentHashMap<>();
 
   private final Map<String, Integer> pregenRetries = new ConcurrentHashMap<>();
+
+  public volatile ModDownload modDownload = ModpackInstaller::downloadMod;
+
+  PregenService(ServerManager mgr) {
+    this.mgr = mgr;
+  }
 
   public NetworkState.Pregen pregenOf(String name) {
     NetworkState st = mgr.netState;
@@ -81,8 +63,6 @@ public final class PregenService {
   public interface ModDownload {
     String get(String slug, List<String> loaders, String gameVersion, Path dir) throws IOException, InterruptedException;
   }
-
-  public volatile ModDownload modDownload = ModpackInstaller::downloadMod;
 
   /** Chunky für Server, bei denen es nicht über MODRINTH_PROJECTS kommt (Mod-Server, eigene Jars). */
   void installChunky(ManagedServer s, Path dir, Consumer<String> progress) throws IOException {

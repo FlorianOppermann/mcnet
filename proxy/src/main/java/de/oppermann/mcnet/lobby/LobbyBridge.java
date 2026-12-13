@@ -53,6 +53,16 @@ public final class LobbyBridge {
   private final NetworkState state;
   private final Logger log;
 
+  private volatile PlaytimeStats stats;
+
+  private final java.util.concurrent.atomic.AtomicInteger boardCounter = new java.util.concurrent.atomic.AtomicInteger();
+
+  private volatile ModerationService tools;
+
+  private volatile LiveMap map;
+
+  private volatile SetupAssistant setup;
+
   public LobbyBridge(ServerManager mgr, McCommand mc, NetworkState state, Logger log) {
     this.mgr = mgr;
     this.mc = mc;
@@ -481,10 +491,6 @@ public final class LobbyBridge {
     }
   }
 
-  private volatile PlaytimeStats stats;
-
-  private final java.util.concurrent.atomic.AtomicInteger boardCounter = new java.util.concurrent.atomic.AtomicInteger();
-
   public void setStats(PlaytimeStats s) {
     this.stats = s;
   }
@@ -492,9 +498,6 @@ public final class LobbyBridge {
   private int onlineCount() {
     return mgr.onlinePlayers();
   }
-
-  private volatile ModerationService tools;
-  private volatile LiveMap map;
 
   public void setMap(LiveMap m) {
     this.map = m;
@@ -651,8 +654,6 @@ public final class LobbyBridge {
     out.put("entries", entries);
     return out;
   }
-
-  private volatile SetupAssistant setup;
 
   public void setSetup(SetupAssistant s) {
     this.setup = s;

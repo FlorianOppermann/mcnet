@@ -44,12 +44,12 @@ public final class Party {
   /** Eingeladener → (Einladender, gültig bis). */
   private final Map<UUID, Map.Entry<UUID, Long>> invites = new ConcurrentHashMap<>();
 
+  private volatile java.util.function.Function<Player, String> muteCheck = p -> null;
+
   public Party(ProxyServer proxy, ServerManager mgr) {
     this.proxy = proxy;
     this.mgr = mgr;
   }
-
-  private volatile java.util.function.Function<Player, String> muteCheck = p -> null;
 
   public void setMuteCheck(java.util.function.Function<Player, String> check) {
     this.muteCheck = check;

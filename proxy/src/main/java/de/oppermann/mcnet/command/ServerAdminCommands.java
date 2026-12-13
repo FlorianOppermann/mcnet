@@ -1,9 +1,7 @@
 package de.oppermann.mcnet.command;
 
 import com.velocitypowered.api.command.CommandSource;
-import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.oppermann.mcnet.content.PluginBrowser;
 import de.oppermann.mcnet.content.PluginPacks;
@@ -16,18 +14,18 @@ import de.oppermann.mcnet.server.UpdateChecker;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-/** Verwaltung bestehender Server: klonen, zurücksetzen, Karte, Plugins und Pakete, Vorgenerierung, Umzug, Updates, Vorlagen, Neustarts, Dauerbetrieb. */
+/**
+ * Verwaltung bestehender Server: klonen, zurücksetzen, Karte, Plugins und Pakete, Vorgenerierung, Umzug, Updates,
+ * Vorlagen, Neustarts, Dauerbetrieb.
+ */
 final class ServerAdminCommands {
 
   private final McCommand mc;
@@ -324,7 +322,10 @@ final class ServerAdminCommands {
             + "<click:run_command:'/mc pregen " + name + " stop'><red>[abbrechen]</red></click>"));
   }
 
-  /** /mc packs · /mc packs &lt;server&gt; [on|off &lt;paket&gt;] · /mc packs create &lt;name&gt; &lt;projekte&gt; · delete &lt;id&gt;. */
+  /**
+   * /mc packs · /mc packs &lt;server&gt; [on|off &lt;paket&gt;] · /mc packs create &lt;name&gt; &lt;projekte&gt; ·
+   * delete &lt;id&gt;.
+   */
   void packs(CommandSource src, String[] a) {
     PluginPacks pk = mgr.packs();
     if (pk == null) {

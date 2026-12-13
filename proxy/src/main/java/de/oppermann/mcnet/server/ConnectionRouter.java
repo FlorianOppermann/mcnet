@@ -2,58 +2,49 @@ package de.oppermann.mcnet.server;
 
 import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
-import com.velocitypowered.api.proxy.server.ServerInfo;
 import com.velocitypowered.api.proxy.server.ServerPing;
 import com.velocitypowered.api.scheduler.ScheduledTask;
 import de.oppermann.mcnet.util.Msg;
 import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.function.Consumer;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
-import org.slf4j.Logger;
 
-/** Wer darf wohin: Zugangsprüfung beim Verbinden, Aufwecken schlafender Server, Direktverbindungen und Clients, die neuer sind als die Lobby. */
+/**
+ * Wer darf wohin: Zugangsprüfung beim Verbinden, Aufwecken schlafender Server, Direktverbindungen und Clients, die
+ * neuer sind als die Lobby.
+ */
 public final class ConnectionRouter {
 
   private final ServerManager mgr;
+
+  /** Spieler will auf einen gestoppten Server (z. B. per /server name) → erst starten. */
+  private volatile java.util.function.BiPredicate<Player, String> accessCheck;
+
+  /** Wartung einzelner Server: liefert die Ablehnung (MiniMessage) oder null. */
+  private volatile java.util.function.BiFunction<Player, String, String> joinGate = (p, s) -> null;
+
+  /** Protokoll/Version der Lobby (alle 30 s per Ping), 0/null = unbekannt. */
+  public volatile int lobbyProtocol;
+
+  public volatile String lobbyVersion;
+
+  private final Map<java.util.UUID, String> newerRoute = new ConcurrentHashMap<>();
 
   ConnectionRouter(ServerManager mgr) {
     this.mgr = mgr;
   }
 
-  /** Spieler will auf einen gestoppten Server (z. B. per /server name) → erst starten. */
-  private volatile java.util.function.BiPredicate<Player, String> accessCheck;
-
   public void setAccessCheck(java.util.function.BiPredicate<Player, String> check) {
     this.accessCheck = check;
   }
-
-  /** Wartung einzelner Server: liefert die Ablehnung (MiniMessage) oder null. */
-  private volatile java.util.function.BiFunction<Player, String, String> joinGate = (p, s) -> null;
 
   public void setJoinGate(java.util.function.BiFunction<Player, String, String> gate) {
     this.joinGate = gate;
@@ -230,13 +221,6 @@ public final class ConnectionRouter {
     return s.name + (already ? " startet noch" : " wird gestartet") + " – verbinde dich in " + wait
         + " nochmal.";
   }
-
-  /** Protokoll/Version der Lobby (alle 30 s per Ping), 0/null = unbekannt. */
-  public volatile int lobbyProtocol;
-
-  public volatile String lobbyVersion;
-
-  private final Map<java.util.UUID, String> newerRoute = new ConcurrentHashMap<>();
 
   void refreshLobbyVersion() {
     try {

@@ -7,7 +7,6 @@ import de.oppermann.mcnet.lobby.bridge.ProxyBridge;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -23,8 +22,9 @@ public final class Menus {
 
   final ServerMenus serverMenus = new ServerMenus(this);
 
-
   final LobbyPlugin plugin;
+
+  static final List<String> DURATIONS = List.of("30m", "1h", "6h", "1d", "3d", "7d", "30d", "dauerhaft");
 
   public Menus(LobbyPlugin plugin) {
     this.plugin = plugin;
@@ -295,12 +295,9 @@ public final class Menus {
 
   // ---------------------------------------------------------------- Moderation
 
-  static final List<String> DURATIONS = List.of("30m", "1h", "6h", "1d", "3d", "7d", "30d", "dauerhaft");
-
   // ---------------------------------------------------------------- Parkour (Spieler)
 
   // ---------------------------------------------------------------- Parkour (Admin)
-
 
   public ServerMenus serverMenus() {
     return serverMenus;

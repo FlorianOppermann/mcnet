@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Test;
 /** 0.16: Chunk-Vorgenerierung mit Chunky beim Erstellen. */
 class PregenServiceTest {
 
-
   static String validate(ServerManager mgr, ServerType t, String v, Map<String, String> opts) {
     return TestSupport.errorOf(() -> {
       mgr.validate(new ServerManager.CreateRequest("x", t, v, "2G", "F", opts));

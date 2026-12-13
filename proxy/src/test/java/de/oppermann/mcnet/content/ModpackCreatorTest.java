@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 /** 0.20: Modpack-Ersteller (Fabric/NeoForge/Forge, Client-Pack als .mrpack). */
 public class ModpackCreatorTest {
 
-
   static String sha(String algo, String s) throws Exception {
     return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance(algo).digest(s.getBytes(StandardCharsets.UTF_8)));
   }

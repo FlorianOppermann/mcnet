@@ -19,7 +19,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -28,8 +27,9 @@ import org.junit.jupiter.api.Test;
 /** 0.19: Plugin-/Mod-Pakete (Katalog, eigene Pakete, Abgleich beim Start, Zwischenspeicher). */
 public class PluginPacksTest {
 
-
-  /** Modrinth-Attrappe: jedes Projekt gibt es in Version "ver" für alle Loader; ledger braucht fabric-language-kotlin. */
+  /**
+   * Modrinth-Attrappe: jedes Projekt gibt es in Version "ver" für alle Loader; ledger braucht fabric-language-kotlin.
+   */
   public static final class Fake implements PluginPacks.Source {
     volatile String ver = "1.0";
     final AtomicBoolean offline = new AtomicBoolean();

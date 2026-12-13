@@ -114,31 +114,48 @@ All features are described in [README.de.md](README.de.md).
 
 ## Build from source
 
-Only a JDK 21 is needed – no Gradle or Maven. Both plugins compile against small hand-written API
-stubs (`plugin/stubs`, `lobby/stubs`) that are not packaged; at runtime Velocity and Paper provide
-the real classes.
+The project is a Gradle multi-project build. JDK 25 is required (Velocity 4 and Paper 26 run on
+Java 25); the Gradle wrapper downloads everything else.
 
 ```bash
-./plugin/build.sh      # → plugin/build/mcnet-velocity.jar
-./lobby/build.sh       # → lobby/build/mcnet-lobby.jar
-./package.sh           # both + install bundle → dist/mcnet.zip
-bash test/run-all.sh   # all self-tests (no Docker or network needed)
+./gradlew build    # compile + all tests
+./gradlew dist     # → build/dist/mcnet.zip (install bundle), plus
+                   #   proxy/build/libs/mcnet-velocity.jar and lobby/build/libs/mcnet-lobby.jar
+./gradlew :proxy:dashboardDemo   # dashboard with sample data on http://localhost:8099
 ```
 
-The tests run against an in-process fake Docker API, fake RCON and fake HTTP servers and cover the
-server lifecycle, nodes, the dashboard API, moderation, the live map renderer and the performance
-monitor.
+The version lives in `gradle.properties`. The tests (JUnit 5) run against an in-process fake Docker
+API, fake RCON/HTTP servers and Velocity/Bukkit fakes, and cover the server lifecycle, nodes, the
+dashboard API, moderation, backups, plugin packs, the modpack creator, player statistics, the live
+map renderer, the performance monitor and the lobby parkour. No Docker or Minecraft server needed.
+Pushes and pull requests are built by GitHub Actions; *Actions → Release → Run workflow* publishes
+a release.
 
 ## Project layout
 
 | Path | Contents |
 |---|---|
-| `plugin/` | Velocity plugin: server manager, commands, dashboard, Discord, live map, monitor |
-| `plugin/src/main/resources/web`, `…/map` | Dashboard and map front-ends (plain JS, no build step) |
+| `common/` | Code shared by both plugins (JSON), embedded into both jars |
+| `proxy/` | Velocity plugin – the brain of mcnet (see packages below) |
+| `proxy/src/main/resources/web`, `…/map`, `…/stats` | Dashboard, live map and public statistics pages (plain JS, no build step) |
 | `lobby/` | Paper plugin for the lobby: menus, dialogs, NPCs, portals, parkour |
-| `get.sh` | One-line installer/updater (downloads the latest release) |
 | `deploy/` | `docker-compose.yml`, `install.sh`, the `mcnet` command, node/import/Bedrock scripts, Velocity config |
-| `test/` | Self-tests, lobby test, demo launchers |
+| `get.sh` | One-line installer/updater (downloads the latest release) |
+
+Packages of the Velocity plugin (`de.oppermann.mcnet.*`):
+
+| Package | Responsibility |
+|---|---|
+| (root) | `McNetPlugin` – wiring, events, scheduled ticks |
+| `server` | `ServerManager` (registry and lifecycle) and its parts: `ConnectionRouter`, `ServerScheduler`, `ContainerSpecs`, `WorldOperations`, `PluginOperations`, `PregenService`, `UpdateService`, `HealthWatch`, `ServerMover`, `ServerAccess` |
+| `command` | `/mc` and its command groups (`ServerCommands`, `ServerAdminCommands`, `BackupCommands`, `NetworkCommands`, `MapCommands`, `StatsCommands`) |
+| `web` | Small HTTP server (`HttpCodec`, `WebRequest`, `WebResponse`), dashboard routing (`Web`) and API groups |
+| `node` | Nodes (local, remote over Tailscale), Proxmox power control, file access |
+| `docker` | Docker Engine API client |
+| `backup`, `content` | Backups; plugin packs, modpack creator, plugin browser |
+| `map`, `stats`, `monitor` | Live map renderer, player statistics, performance monitor |
+| `moderation`, `social`, `discord`, `lobby` | Moderation and audit log, chat and parties, Discord bot, lobby bridge |
+| `state`, `config`, `util` | Persistent network state, settings and setup assistant, helpers |
 
 ## Security notes
 

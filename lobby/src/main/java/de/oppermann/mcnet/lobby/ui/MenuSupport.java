@@ -4,7 +4,6 @@ import de.oppermann.mcnet.common.Json;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 

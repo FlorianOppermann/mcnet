@@ -1,55 +1,27 @@
 package de.oppermann.mcnet.server;
 
-import com.velocitypowered.api.event.player.ServerPreConnectEvent;
-import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ProxyServer;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
-import com.velocitypowered.api.proxy.server.ServerInfo;
-import com.velocitypowered.api.proxy.server.ServerPing;
-import com.velocitypowered.api.scheduler.ScheduledTask;
 import de.oppermann.mcnet.discord.DiscordBot;
 import de.oppermann.mcnet.docker.DockerClient;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
-import org.slf4j.Logger;
 
 /** Updates: prüft regelmäßig auf neue Versionen (Paper, Purpur, Minecraft, Modpacks) und spielt sie auf Wunsch ein. */
 public final class UpdateService {
 
   private final ServerManager mgr;
 
-  UpdateService(ServerManager mgr) {
-    this.mgr = mgr;
-  }
-
   private final Map<String, UpdateChecker.Update> updates = new ConcurrentHashMap<>();
 
   private volatile String cfApiKey;
+
+  UpdateService(ServerManager mgr) {
+    this.mgr = mgr;
+  }
 
   public void setCurseForgeKey(String key) {
     this.cfApiKey = key == null || key.isBlank() ? null : key.trim();

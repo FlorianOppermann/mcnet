@@ -158,6 +158,9 @@ public final class ModerationStore {
   private int nextId = 1;
   private int nextReport = 1;
 
+  private static final Pattern DURATION = Pattern.compile(
+      "(?i)(\\d{1,5})\\s*(s|sek|m|min|h|std|d|t|tag|tage|w|wo|mo)");
+
   public ModerationStore(Path file, Logger log) {
     this.file = file;
     this.log = log;
@@ -493,9 +496,6 @@ public final class ModerationStore {
   }
 
   // ---------------------------------------------------------------- Zeit
-
-  private static final Pattern DURATION = Pattern.compile(
-      "(?i)(\\d{1,5})\\s*(s|sek|m|min|h|std|d|t|tag|tage|w|wo|mo)");
 
   /**
    * "30m", "2h", "3d", "1w", "1mo" → Millisekunden; "perm"/"dauerhaft"/"permanent" → 0;

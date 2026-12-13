@@ -95,6 +95,12 @@ public final class GameStats {
   /** Für Tests: Uhr. */
   public java.util.function.LongSupplier clock = System::currentTimeMillis;
 
+  /** Deutsche Kurzwörter für Befehle → Wert. */
+  static final Map<String, String> ALIAS_MAP = aliasMap();
+
+  public static final List<String> ALIASES = List.of("spielzeit", "kills", "pvp", "tode", "abgebaut", "erze", "platziert",
+      "strecke", "fuss", "schwimmen", "elytra", "boot", "reiten", "fortschritte");
+
   public GameStats(ServerManager mgr, PlaytimeStats play, Path file, Logger log, String timezone) {
     this.mgr = mgr;
     this.play = play;
@@ -506,11 +512,6 @@ public final class GameStats {
   }
 
   // ================================================================ Abfragen
-
-  /** Deutsche Kurzwörter für Befehle → Wert. */
-  static final Map<String, String> ALIAS_MAP = aliasMap();
-  public static final List<String> ALIASES = List.of("spielzeit", "kills", "pvp", "tode", "abgebaut", "erze", "platziert",
-      "strecke", "fuss", "schwimmen", "elytra", "boot", "reiten", "fortschritte");
 
   private static Map<String, String> aliasMap() {
     Map<String, String> m = new HashMap<>();

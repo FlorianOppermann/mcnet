@@ -1,12 +1,10 @@
 package de.oppermann.mcnet.server;
 
-import com.velocitypowered.api.event.player.ServerPreConnectEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.proxy.server.ServerInfo;
 import com.velocitypowered.api.proxy.server.ServerPing;
-import com.velocitypowered.api.scheduler.ScheduledTask;
 import de.oppermann.mcnet.backup.BackupService;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.config.Settings;
@@ -32,7 +30,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -120,6 +117,35 @@ public final class ServerManager {
   final Map<String, Long> emptySince = new ConcurrentHashMap<>();
   final Set<String> busy = ConcurrentHashMap.newKeySet();
 
+  private volatile Path nodesFile;
+
+  /** Liest nodes.properties (weitere Knoten wie das Homelab). */
+  private volatile long nodesMtime;
+
+  volatile PluginPacks packs;
+
+  private volatile ModpackCreator modpacks;
+
+  private volatile GameStats gameStats;
+
+  private volatile BackupService backups;
+
+  private volatile Path jarStage = Path.of(System.getProperty("java.io.tmpdir"), "mcnet-jars");
+
+  private static final java.util.regex.Pattern MC_VERSION = java.util.regex.Pattern.compile(
+      "(\\d{1,2}\\.\\d{1,2}(?:\\.\\d{1,2})?(?:-(?:pre|rc|snapshot)-?\\d+)?)", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+  volatile java.util.function.Supplier<String> addressSupplier = () -> null;
+
+  volatile Templates templates;
+
+  volatile NetworkState netState;
+
+  /** Ereignisse für Discord: (Text, optionaler Log-Auszug). */
+  private volatile java.util.function.BiConsumer<String, String> events = (a, b) -> { };
+
+  volatile PerformanceMonitor monitor;
+
   public ServerManager(ProxyServer proxy, Object plugin, Logger log, Settings cfg) {
     this.proxy = proxy;
     this.plugin = plugin;
@@ -133,11 +159,6 @@ public final class ServerManager {
     return new NodeRegistry.Node(NodeRegistry.LOCAL, docker, new ServerFiles.Local(cfg.serversDir()), null,
         cfg.hostServersDir(), 0, 0, 0);
   }
-
-  private volatile Path nodesFile;
-
-  /** Liest nodes.properties (weitere Knoten wie das Homelab). */
-  private volatile long nodesMtime;
 
   public String loadNodes(Path file) {
     this.nodesFile = file;
@@ -466,9 +487,6 @@ public final class ServerManager {
     }, executor);
   }
 
-  volatile PluginPacks packs;
-  private volatile ModpackCreator modpacks;
-
   public void setModpacks(ModpackCreator m) {
     this.modpacks = m;
   }
@@ -476,8 +494,6 @@ public final class ServerManager {
   public ModpackCreator modpacks() {
     return modpacks;
   }
-
-  private volatile GameStats gameStats;
 
   public void setGameStats(GameStats g) {
     this.gameStats = g;
@@ -499,8 +515,6 @@ public final class ServerManager {
   public void event(String text) {
     emit(text, null);
   }
-
-  private volatile BackupService backups;
 
   public void setBackups(BackupService b) {
     this.backups = b;
@@ -826,8 +840,6 @@ public final class ServerManager {
         + node.portTo + ").");
   }
 
-  private volatile Path jarStage = Path.of(System.getProperty("java.io.tmpdir"), "mcnet-jars");
-
   /** Ordner für hochgeladene Jars (Dashboard), bis der Server erstellt wird. */
   public Path jarStage() {
     return jarStage;
@@ -1139,9 +1151,6 @@ public final class ServerManager {
     return sb.toString();
   }
 
-  private static final java.util.regex.Pattern MC_VERSION = java.util.regex.Pattern.compile(
-      "(\\d{1,2}\\.\\d{1,2}(?:\\.\\d{1,2})?(?:-(?:pre|rc|snapshot)-?\\d+)?)", java.util.regex.Pattern.CASE_INSENSITIVE);
-
   /** "Paper 1.21.4" / "1.21.4" / "26.3" → Versionsnummer oder null. */
   public static String parseMcVersion(String pingName) {
     if (pingName == null) {
@@ -1287,10 +1296,6 @@ public final class ServerManager {
 
   // ---------------------------------------------------------------- Velocity hooks
 
-  volatile java.util.function.Supplier<String> addressSupplier = () -> null;
-  volatile Templates templates;
-  volatile NetworkState netState;
-
   public void setTemplates(Templates t) {
     this.templates = t;
   }
@@ -1307,14 +1312,10 @@ public final class ServerManager {
     NetworkState n = netState;
     return n != null && n.isAlwaysOn(name);
   }
-  /** Ereignisse für Discord: (Text, optionaler Log-Auszug). */
-  private volatile java.util.function.BiConsumer<String, String> events = (a, b) -> { };
 
   public void setEvents(java.util.function.BiConsumer<String, String> e) {
     this.events = e;
   }
-
-  volatile PerformanceMonitor monitor;
 
   /** Leistungsüberwachung übernimmt Lag-, RAM-, Platten- und Absturz-Warnungen. */
   public void setMonitor(PerformanceMonitor m) {

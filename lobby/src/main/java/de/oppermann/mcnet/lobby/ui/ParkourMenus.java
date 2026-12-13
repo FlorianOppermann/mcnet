@@ -1,10 +1,6 @@
 package de.oppermann.mcnet.lobby.ui;
 
 import de.oppermann.mcnet.lobby.parkour.Parkour;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 

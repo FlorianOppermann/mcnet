@@ -30,6 +30,12 @@ public final class UpdateChecker {
   private static final Pattern CURSEFORGE_URL =
       Pattern.compile("https://(?:www\\.)?curseforge\\.com/minecraft/modpacks/([A-Za-z0-9_\\-]+)");
 
+  private static final Pattern TPS_PAPER = Pattern.compile("TPS from last[^:]*:\\s*\\*?([0-9]+(?:\\.[0-9]+)?)");
+
+  private static final Pattern TPS_FORGE = Pattern.compile("Mean TPS:\\s*([0-9]+(?:\\.[0-9]+)?)");
+
+  private static final Pattern TPS_NEO = Pattern.compile("Overall\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)\\s*TPS");
+
   private UpdateChecker() {
   }
 
@@ -177,10 +183,6 @@ public final class UpdateChecker {
   }
 
   // ---------------------------------------------------------------- TPS
-
-  private static final Pattern TPS_PAPER = Pattern.compile("TPS from last[^:]*:\\s*\\*?([0-9]+(?:\\.[0-9]+)?)");
-  private static final Pattern TPS_FORGE = Pattern.compile("Mean TPS:\\s*([0-9]+(?:\\.[0-9]+)?)");
-  private static final Pattern TPS_NEO = Pattern.compile("Overall\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)\\s*TPS");
 
   /** TPS aus der Antwort von "tps" (Paper), "forge tps" oder "neoforge tps". */
   public static Double parseTps(String out) {

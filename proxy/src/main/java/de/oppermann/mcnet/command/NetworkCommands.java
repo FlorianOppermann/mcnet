@@ -1,10 +1,7 @@
 package de.oppermann.mcnet.command;
 
 import com.velocitypowered.api.command.CommandSource;
-import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ProxyServer;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
 import de.oppermann.mcnet.discord.DiscordBot;
@@ -17,18 +14,14 @@ import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
 import de.oppermann.mcnet.web.WebAccounts;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
-/** Netzwerkweite Einstellungen: Whitelist, Admins, Live-Einstellungen, MOTD, Discord, Chat, Knoten, Dashboard-Zugang, Einrichtung, Discord-Verknüpfung. */
+/**
+ * Netzwerkweite Einstellungen: Whitelist, Admins, Live-Einstellungen, MOTD, Discord, Chat, Knoten, Dashboard-Zugang,
+ * Einrichtung, Discord-Verknüpfung.
+ */
 final class NetworkCommands {
 
   private final McCommand mc;

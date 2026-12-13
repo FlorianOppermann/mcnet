@@ -29,7 +29,6 @@ import org.junit.jupiter.api.Test;
 /** 0.21: Spielerstatistik aus den Welten (Ranglisten pro Server/Netzwerk, gesamt/Woche). */
 public class GameStatsTest {
 
-
   static final UUID FLO = UUID.fromString("11111111-2222-3333-4444-555555555555");
   static final UUID MIA = UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
   static final UUID TOM = UUID.fromString("99999999-8888-7777-6666-555555555555");

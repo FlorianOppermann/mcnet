@@ -7,8 +7,6 @@ import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
-import com.velocitypowered.api.proxy.ServerConnection;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.proxy.server.ServerInfo;
 import de.oppermann.mcnet.command.McCommand;
 import de.oppermann.mcnet.common.Json;
@@ -24,7 +22,6 @@ import de.oppermann.mcnet.testsupport.TestSupport;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
 import java.io.*;
-import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
 import java.nio.file.*;
 import java.security.KeyStore;
@@ -39,10 +36,6 @@ import org.junit.jupiter.api.Test;
 class NetworkOperationsTest {
   static String err(Callable<?> r) { try { r.call(); return null; } catch (UserException e) { return e.getMessage(); }
     catch (ExecutionException e) { return Msg.unwrap(e).getMessage(); } catch (Exception e) { return "EX " + e; } }
-
-
-
-
 
   // ------------------------------------------------------------ Proxmox-Attrappe (HTTPS, selbstsigniert)
   static volatile String pveStatus = "running";

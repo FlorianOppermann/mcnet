@@ -39,6 +39,13 @@ public final class ModpackInstaller {
     }
   }
 
+  public static final HttpClient HTTP = HttpClient.newBuilder()
+      .followRedirects(HttpClient.Redirect.NORMAL)
+      .connectTimeout(Duration.ofSeconds(10))
+      .build();
+
+  public static final String UA = "mcnet/0.9 (Minecraft network manager; github.com/oppermann)";
+
   private ModpackInstaller() {
   }
 
@@ -128,12 +135,6 @@ public final class ModpackInstaller {
   }
 
   // ---------------------------------------------------------------- Modrinth-Download
-
-  public static final HttpClient HTTP = HttpClient.newBuilder()
-      .followRedirects(HttpClient.Redirect.NORMAL)
-      .connectTimeout(Duration.ofSeconds(10))
-      .build();
-  public static final String UA = "mcnet/0.9 (Minecraft network manager; github.com/oppermann)";
 
   /**
    * Lädt die neueste passende Version eines Modrinth-Projekts nach mods/.

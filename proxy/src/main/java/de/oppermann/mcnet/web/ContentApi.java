@@ -7,31 +7,12 @@ import de.oppermann.mcnet.content.PluginPacks;
 import de.oppermann.mcnet.map.LiveMap;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.stats.GameStats;
-import java.io.BufferedOutputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import org.slf4j.Logger;
 
 /** Dashboard-API für Inhalte: Backups, Plugin-Pakete, Modpack-Ersteller, Spielerstatistik. */
 final class ContentApi {

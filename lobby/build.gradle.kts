@@ -7,7 +7,7 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
 }
 
-val bundled: Configuration by configurations.creating
+val bundled: Configuration = configurations.create("bundled")
 
 /** Zugriff auf zipTree ohne Skript-Referenz (Configuration Cache). */
 interface Archives {

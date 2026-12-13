@@ -48,6 +48,8 @@ public final class RegionRenderer {
 
   private static final Set<String> KEEP = Set.of("sections", "Heightmaps", "yPos", "Status", "DataVersion");
 
+  private static final byte[] SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+
   private RegionRenderer() {
   }
 
@@ -528,8 +530,6 @@ public final class RegionRenderer {
   }
 
   // ================================================================ PNG (ohne java.desktop)
-
-  private static final byte[] SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 
   /** RGBA-PNG, Filter "Up" (gut für Karten). */
   public static byte[] png(int[] argb, int w, int h) {

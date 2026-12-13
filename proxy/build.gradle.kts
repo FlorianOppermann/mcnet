@@ -8,7 +8,7 @@ java {
 }
 
 /** Wird ins Plugin-Jar eingebettet (kein Shadow-Plugin nötig – common hat keine Abhängigkeiten). */
-val bundled: Configuration by configurations.creating
+val bundled: Configuration = configurations.create("bundled")
 
 /** Zugriff auf zipTree ohne Skript-Referenz (Configuration Cache). */
 interface Archives {
@@ -29,7 +29,7 @@ dependencies {
 }
 
 // Version aus gradle.properties als Konstante für @Plugin(version = …)
-val generateBuildConstants by tasks.registering {
+val generateBuildConstants = tasks.register("generateBuildConstants") {
     val outputDir = layout.buildDirectory.dir("generated/sources/buildConstants/java/main")
     val version = project.version.toString()
     inputs.property("version", version)

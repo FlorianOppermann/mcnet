@@ -1,7 +1,5 @@
 package de.oppermann.mcnet.testsupport;
 
-import com.sun.net.httpserver.HttpsConfigurator;
-import com.sun.net.httpserver.HttpsServer;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.ServerConnection;
@@ -11,14 +9,13 @@ import java.io.*;
 import java.lang.reflect.Proxy;
 import java.net.InetSocketAddress;
 import java.nio.file.*;
-import java.security.KeyStore;
-import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.*;
-import javax.net.ssl.KeyManagerFactory;
-import javax.net.ssl.SSLContext;
 
-/** Velocity-Attrappen aus dynamischen Proxys: Spieler, registrierte Server, Proxy mit Scheduler. Zustand ist statisch – jede Testklasse läuft in eigener JVM. */
+/**
+ * Velocity-Attrappen aus dynamischen Proxys: Spieler, registrierte Server, Proxy mit Scheduler. Zustand ist statisch –
+ * jede Testklasse läuft in eigener JVM.
+ */
 public final class FakeVelocity {
   public static final Map<String, Player> players = new ConcurrentHashMap<>();
   public static final Map<String, RegisteredServer> registered = new ConcurrentHashMap<>();

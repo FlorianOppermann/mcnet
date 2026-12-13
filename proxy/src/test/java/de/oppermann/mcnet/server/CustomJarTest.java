@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test;
 /** 0.16: eigene Server-Jars (Typ custom) und Paper-Experimental-Builds. */
 class CustomJarTest {
 
-
   static Path jar(Path dir, String name, Map<String, String> entries) throws IOException {
     Path p = dir.resolve(name);
     try (OutputStream o = Files.newOutputStream(p); ZipOutputStream z = new ZipOutputStream(o)) {

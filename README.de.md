@@ -822,6 +822,19 @@ Von Hand geht es weiterhin: neues `mcnet-velocity.jar` nach `velocity/plugins/`,
 - Beim ersten Server einer Java-Generation lädt Docker das Image (~300 MB). Das
   dauert einmalig etwas länger.
 
+## Selbst bauen
+
+Gradle-Mehrprojekt (`common`, `proxy`, `lobby`), benötigt JDK 25 – alles andere lädt der Wrapper:
+
+```bash
+./gradlew build    # kompilieren + alle Tests
+./gradlew dist     # build/dist/mcnet.zip (Installationspaket) und beide Plugin-Jars
+./gradlew :proxy:dashboardDemo   # Dashboard mit Beispieldaten auf http://localhost:8099
+```
+
+Die Version steht in `gradle.properties`. Aufbau und Packages: siehe [README.md](README.md#project-layout),
+Konventionen: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Sicherheit
 
 - Velocity spricht Docker nur über `docker-socket-proxy` an, und zwar in einem

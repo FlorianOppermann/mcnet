@@ -4,7 +4,6 @@ import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
 import de.oppermann.mcnet.content.ModpackCreator;
@@ -23,16 +22,11 @@ import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
 import de.oppermann.mcnet.web.WebAccounts;
 import de.oppermann.mcnet.web.WebCommandSource;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
 /** /mc – alle Befehle des Netzwerks. */
 public final class McCommand implements SimpleCommand {
@@ -65,6 +59,30 @@ public final class McCommand implements SimpleCommand {
   private final NetworkCommands network;
   private final MapCommands mapCommands;
   private final StatsCommands statsCommands;
+
+  volatile LiveMap mapRef;
+
+  /** Für Rechte-Prüfungen: wurde in diesem dispatch etwas verweigert? */
+  private static final ThreadLocal<boolean[]> DENIED = new ThreadLocal<>();
+
+  /** Herkunft für das Protokoll (z. B. "Lobby-Menü"), gesetzt von der LobbyBridge. */
+  public static final ThreadLocal<String> VIA = new ThreadLocal<>();
+
+  private volatile ModerationService toolsRef;
+
+  private volatile AuditLog auditRef;
+
+  volatile PlaytimeStats stats;
+
+  volatile WebAccounts webAccounts;
+
+  volatile String webUrl;
+
+  volatile SetupAssistant setup;
+
+  volatile LobbyBridge lobbyBridge;
+
+  volatile DiscordBot discordRef;
 
   public McCommand(ProxyServer proxy, ServerManager mgr, NetworkState state, Settings baseSettings) {
     this.proxy = proxy;
@@ -351,8 +369,6 @@ public final class McCommand implements SimpleCommand {
 
   // ---------------------------------------------------------------- Live-Karte
 
-  volatile LiveMap mapRef;
-
   public void setMap(LiveMap m) {
     this.mapRef = m;
   }
@@ -367,20 +383,12 @@ public final class McCommand implements SimpleCommand {
 
   // ---------------------------------------------------------------- Protokoll & Team
 
-  /** Für Rechte-Prüfungen: wurde in diesem dispatch etwas verweigert? */
-  private static final ThreadLocal<boolean[]> DENIED = new ThreadLocal<>();
-  /** Herkunft für das Protokoll (z. B. "Lobby-Menü"), gesetzt von der LobbyBridge. */
-  public static final ThreadLocal<String> VIA = new ThreadLocal<>();
-
   private static void markDenied() {
     boolean[] d = DENIED.get();
     if (d != null) {
       d[0] = true;
     }
   }
-
-  private volatile ModerationService toolsRef;
-  private volatile AuditLog auditRef;
 
   public void setTools(ModerationService t) {
     this.toolsRef = t;
@@ -696,21 +704,13 @@ public final class McCommand implements SimpleCommand {
 
   // ---------------------------------------------------------------- Klonen, Zurücksetzen, Map, Plugins, Neustart
 
-  volatile PlaytimeStats stats;
-
   public void setStats(PlaytimeStats s) {
     this.stats = s;
   }
 
-  volatile WebAccounts webAccounts;
-  volatile String webUrl;
-
   public String webUrl() {
     return webUrl;
   }
-
-  volatile SetupAssistant setup;
-  volatile LobbyBridge lobbyBridge;
 
   public void setSetup(SetupAssistant s, LobbyBridge bridge) {
     this.setup = s;
@@ -725,8 +725,6 @@ public final class McCommand implements SimpleCommand {
   // ---------------------------------------------------------------- whitelist / admins / settings
 
   // ---------------------------------------------------------------- Discord
-
-  volatile DiscordBot discordRef;
 
   public void setDiscord(DiscordBot d) {
     this.discordRef = d;

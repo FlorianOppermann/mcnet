@@ -87,6 +87,24 @@ public final class LiveMap {
   private volatile java.util.function.Supplier<List<Player>> online = List::of;
   private volatile String publicUrl;
 
+  private volatile boolean rebuild;
+
+  private volatile int publicPort = 8100;
+
+  private static final Pattern REGION = Pattern.compile("r\\.(-?\\d{1,6})\\.(-?\\d{1,6})\\.mca");
+
+  private static final Pattern POS = Pattern.compile(
+      "\\[\\s*(-?[0-9.]+(?:E-?[0-9]+)?)d?\\s*,\\s*(-?[0-9.]+(?:E-?[0-9]+)?)d?\\s*,\\s*(-?[0-9.]+(?:E-?[0-9]+)?)d?\\s*]");
+
+  private static final Pattern DIM = Pattern.compile("\"([a-z0-9_.\\-]+:[a-z0-9_./\\-]+)\"");
+
+  private static final Pattern TILE = Pattern.compile(
+      "/map/tile/([a-z0-9_\\-]{1,32})/([a-z0-9_.\\-~]{1,80})/(-?\\d)/(-?\\d{1,7})_(-?\\d{1,7})\\.png");
+
+  private final Map<String, int[]> rate = new ConcurrentHashMap<>();
+
+  private volatile long rateWindow;
+
   public LiveMap(ServerManager mgr, NetworkState state, Path cache, Logger log) {
     this.mgr = mgr;
     this.state = state;
@@ -94,8 +112,6 @@ public final class LiveMap {
     this.log = log;
     checkCacheVersion();
   }
-
-  private volatile boolean rebuild;
 
   /** Nach einem Renderer-Update alle eingeschalteten Karten im Hintergrund neu malen. */
   public void rebuildIfNeeded() {
@@ -138,8 +154,6 @@ public final class LiveMap {
   public void setOnline(java.util.function.Supplier<List<Player>> online) {
     this.online = online;
   }
-
-  private volatile int publicPort = 8100;
 
   /** MCNET_MAP_URL (leer = automatisch aus der Netzwerk-Adresse und dem öffentlichen Port). */
   public void setPublicUrl(String url, int port) {
@@ -316,8 +330,6 @@ public final class LiveMap {
   static long key(int x, int z) {
     return ((long) x << 32) | (z & 0xFFFFFFFFL);
   }
-
-  private static final Pattern REGION = Pattern.compile("r\\.(-?\\d{1,6})\\.(-?\\d{1,6})\\.mca");
 
   /** Region → Änderungszeit (ms). Höchstens alle 30 s neu gelesen. */
   Map<Long, Long> regions(ManagedServer s, Dim d) {
@@ -623,10 +635,6 @@ public final class LiveMap {
 
   // ================================================================ Spieler
 
-  private static final Pattern POS = Pattern.compile(
-      "\\[\\s*(-?[0-9.]+(?:E-?[0-9]+)?)d?\\s*,\\s*(-?[0-9.]+(?:E-?[0-9]+)?)d?\\s*,\\s*(-?[0-9.]+(?:E-?[0-9]+)?)d?\\s*]");
-  private static final Pattern DIM = Pattern.compile("\"([a-z0-9_.\\-]+:[a-z0-9_./\\-]+)\"");
-
   /** Positionen aller sichtbaren Spieler auf Servern mit Karte holen (alle 3 s). */
   public void pollPlayers() {
     Map<String, List<Player>> byServer = new LinkedHashMap<>();
@@ -726,11 +734,6 @@ public final class LiveMap {
   }
 
   // ================================================================ HTTP
-
-  private static final Pattern TILE = Pattern.compile(
-      "/map/tile/([a-z0-9_\\-]{1,32})/([a-z0-9_.\\-~]{1,80})/(-?\\d)/(-?\\d{1,7})_(-?\\d{1,7})\\.png");
-  private final Map<String, int[]> rate = new ConcurrentHashMap<>();
-  private volatile long rateWindow;
 
   /** Einfache Bremse pro IP (nur öffentlich): Anfragen und Mal-Aufträge pro Minute. */
   private boolean allowed(String ip, boolean renderCost) {

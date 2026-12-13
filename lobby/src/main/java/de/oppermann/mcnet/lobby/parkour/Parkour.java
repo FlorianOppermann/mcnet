@@ -1,7 +1,6 @@
 package de.oppermann.mcnet.lobby.parkour;
 
 import de.oppermann.mcnet.common.Json;
-import de.oppermann.mcnet.lobby.LobbyPlugin;
 import de.oppermann.mcnet.lobby.ui.Text;
 import de.oppermann.mcnet.lobby.world.LobbyObjects.Loc;
 import de.oppermann.mcnet.lobby.world.WorldObjects;
@@ -27,7 +26,6 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
-import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.util.Vector;
 
 /**

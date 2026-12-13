@@ -2,7 +2,7 @@
 //   ./gradlew build        kompilieren + alle Tests
 //   ./gradlew dist         Installationspaket bauen
 
-val writeVersion by tasks.registering {
+val writeVersion = tasks.register("writeVersion") {
     val versionFile = layout.buildDirectory.file("dist-version/VERSION")
     val version = project.version.toString()
     inputs.property("version", version)
@@ -10,7 +10,7 @@ val writeVersion by tasks.registering {
     doLast { versionFile.get().asFile.writeText("$version\n") }
 }
 
-val dist by tasks.registering(Zip::class) {
+tasks.register<Zip>("dist") {
     group = "distribution"
     description = "Baut das Installationspaket mcnet.zip (auf dem Server entpacken, ./install.sh <name>)."
     val proxyJar = project(":proxy").tasks.named<Jar>("jar")

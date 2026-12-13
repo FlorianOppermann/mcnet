@@ -6,31 +6,16 @@ import de.oppermann.mcnet.server.JarInstaller;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.util.Tar;
 import de.oppermann.mcnet.util.UserException;
-import java.io.BufferedOutputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.InetAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import org.slf4j.Logger;
 
 /** Dashboard-API rund um einen Server: Logs, Konsole, Dateien, Welt- und Jar-Uploads. */
 final class ServerApi {

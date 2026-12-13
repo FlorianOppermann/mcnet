@@ -889,5 +889,4 @@ public final class ModpackCreator {
       }
     }
   }
-
 }

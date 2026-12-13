@@ -16,30 +16,20 @@ import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.stats.GameStats;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
-import java.io.BufferedOutputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 
 /**
@@ -52,7 +42,6 @@ public final class Web {
   private final ContentApi contentApi = new ContentApi(this);
 
   final ServerApi serverApi = new ServerApi(this);
-
 
   static final long MAX_UPLOAD = 4L << 30; // 4 GB (Welten)
   static final int MAX_TEXT = 2 << 20;     // Editor: Dateien bis 2 MB
@@ -109,6 +98,11 @@ public final class Web {
   /** Nachrichten pro Admin (Rückmeldungen von /mc-Befehlen, auch zeitversetzte). */
   final Map<String, Deque<Object[]>> feeds = new ConcurrentHashMap<>();
   final java.util.concurrent.atomic.AtomicLong seq = new java.util.concurrent.atomic.AtomicLong();
+
+  private volatile PerformanceMonitor monitor;
+
+  private static final Map<String, String> STATIC = Map.of(
+      "/", "index.html", "/index.html", "index.html", "/app.js", "app.js", "/style.css", "style.css");
 
   public Web(int port, WebAccounts accounts, ServerManager mgr, McCommand mc, LobbyBridge bridge, Logger log) {
     this(port, accounts, mgr, mc, bridge, log, false);
@@ -288,8 +282,6 @@ public final class Web {
     };
   }
 
-  private volatile PerformanceMonitor monitor;
-
   public void setMonitor(PerformanceMonitor m) {
     this.monitor = m;
   }
@@ -363,9 +355,6 @@ public final class Web {
   }
 
   // ================================================================ statische Dateien
-
-  private static final Map<String, String> STATIC = Map.of(
-      "/", "index.html", "/index.html", "index.html", "/app.js", "app.js", "/style.css", "style.css");
 
   private WebResponse staticFile(String path) throws IOException {
     String f = STATIC.get(path);

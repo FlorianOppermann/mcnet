@@ -2,6 +2,7 @@ package de.oppermann.mcnet.lobby.parkour;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.oppermann.mcnet.common.Json;
 import java.io.File;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -66,6 +67,21 @@ class ParkourTest {
     }
   };
 
+  /** Antwort für nicht nachgebaute Methoden: null bzw. 0/false für primitive Rückgabetypen. */
+  static Object fallback(java.lang.reflect.Method m) {
+    Class<?> t = m.getReturnType();
+    if (t == boolean.class) {
+      return false;
+    }
+    if (t == int.class || t == long.class || t == short.class || t == byte.class) {
+      return t == long.class ? 0L : t == int.class ? 0 : t == short.class ? (short) 0 : (byte) 0;
+    }
+    if (t == double.class || t == float.class) {
+      return t == double.class ? 0d : 0f;
+    }
+    return null;
+  }
+
   @BeforeAll
   static void fakeServer() {
     world = (World) Proxy.newProxyInstance(ParkourTest.class.getClassLoader(), new Class<?>[] {World.class},
@@ -75,10 +91,10 @@ class ParkourTest {
               : block(new Location(world, (Integer) a[0], (Integer) a[1], (Integer) a[2]));
           case "hashCode" -> 1;
           case "equals" -> o == a[0];
-          default -> null;
+          default -> fallback(m);
         });
     BukkitScheduler scheduler = (BukkitScheduler) Proxy.newProxyInstance(ParkourTest.class.getClassLoader(),
-        new Class<?>[] {BukkitScheduler.class}, (o, m, a) -> null);
+        new Class<?>[] {BukkitScheduler.class}, (o, m, a) -> fallback(m));
     Server server = (Server) Proxy.newProxyInstance(ParkourTest.class.getClassLoader(), new Class<?>[] {Server.class},
         (o, m, a) -> switch (m.getName()) {
           case "getScheduler" -> scheduler;
@@ -88,7 +104,7 @@ class ParkourTest {
           case "getName", "getVersion", "getBukkitVersion" -> "test";
           case "hashCode" -> 2;
           case "equals" -> o == a[0];
-          default -> null;
+          default -> fallback(m);
         });
     // Bukkit.setServer() fragt nach Build-Infos eines echten Servers – den Server direkt eintragen
     try {
@@ -115,13 +131,13 @@ class ParkourTest {
           case "setType" -> { blocks.put(k, (Material) a[0]); yield null; }
           case "isEmpty" -> blocks.getOrDefault(k, Material.AIR) == Material.AIR;
           case "isLiquid" -> { Material t = blocks.getOrDefault(k, Material.AIR); yield t == Material.WATER || t == Material.LAVA; }
-          default -> null; });
+          default -> fallback(m); });
   }
 
   static Player player(String name, Location[] where, boolean[] flight) {
     UUID id = UUID.nameUUIDFromBytes(name.getBytes());
     org.bukkit.inventory.PlayerInventory inv = (org.bukkit.inventory.PlayerInventory) java.lang.reflect.Proxy.newProxyInstance(
-        ParkourTest.class.getClassLoader(), new Class<?>[]{org.bukkit.inventory.PlayerInventory.class}, (o, m, a) -> null);
+        ParkourTest.class.getClassLoader(), new Class<?>[]{org.bukkit.inventory.PlayerInventory.class}, (o, m, a) -> fallback(m));
     return (Player) java.lang.reflect.Proxy.newProxyInstance(ParkourTest.class.getClassLoader(), new Class<?>[]{Player.class},
         (o, m, a) -> switch (m.getName()) {
           case "getUniqueId" -> id;
@@ -135,7 +151,7 @@ class ParkourTest {
           case "getAllowFlight" -> flight[0];
           case "getInventory" -> inv;
           case "hashCode" -> id.hashCode(); case "equals" -> o == a[0];
-          default -> null; });
+          default -> fallback(m); });
   }
 
   static boolean saidHas(String part) { return said.stream().anyMatch(x -> x.contains(part)); }
@@ -161,7 +177,6 @@ class ParkourTest {
     File pf = Files.createTempDirectory("pk").resolve("parkour.json").toFile();
     Logger log = Logger.getLogger("pk");
     Parkour pk = new Parkour(host, pf, log);
-
 
     // Strecke anlegen: Start (0,64,0), CP1 (5,66,0), CP2 (10,68,0), Ziel (15,70,0)
     Parkour.Course c = pk.create("Turm", loc(0.3, 64, 0.7));

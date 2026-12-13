@@ -44,6 +44,11 @@ public final class WorldObjects {
   /** Letzter bekannter Server-Status von Velocity (Name → Daten). */
   private volatile Map<String, Map<String, Object>> status = Map.of();
 
+  /** Text der Bestenliste (von Velocity, jede Minute neu). */
+  private volatile String boardText = "<gold><b>Bestenliste</b></gold>\n<dark_gray>…</dark_gray>";
+
+  private int statusCalls;
+
   public WorldObjects(LobbyPlugin plugin, LobbyObjects data) {
     this.plugin = plugin;
     this.data = data;
@@ -95,10 +100,6 @@ public final class WorldObjects {
       }
     }
   }
-
-  /** Text der Bestenliste (von Velocity, jede Minute neu). */
-  private volatile String boardText = "<gold><b>Bestenliste</b></gold>\n<dark_gray>…</dark_gray>";
-  private int statusCalls;
 
   public static String boardText(List<Object> top) {
     return boardText(null, top);

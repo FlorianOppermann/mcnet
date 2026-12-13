@@ -3,8 +3,6 @@ package de.oppermann.mcnet.command;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
-import com.velocitypowered.api.proxy.ProxyServer;
-import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.map.LiveMap;
 import de.oppermann.mcnet.server.ServerManager;
@@ -12,16 +10,10 @@ import de.oppermann.mcnet.stats.GameStats;
 import de.oppermann.mcnet.stats.PlaytimeStats;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
 /** /stats und /mc stats: Profile, Ranglisten, öffentliche Statistik-Seite. */
 public final class StatsCommands {

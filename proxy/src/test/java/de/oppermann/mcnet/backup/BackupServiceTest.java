@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test;
 /** 0.18: Backups – manuell, Zeitplan, Aufbewahrung, Backup-Knoten, Wiederherstellen. */
 class BackupServiceTest {
 
-
   static long count(Path dir) throws Exception {
     if (!Files.isDirectory(dir)) {
       return 0;

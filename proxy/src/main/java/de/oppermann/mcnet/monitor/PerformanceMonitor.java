@@ -483,6 +483,9 @@ public final class PerformanceMonitor {
   private volatile LongSupplier clock = () -> System.currentTimeMillis() / 1000;
   private int ticks;
 
+  /** Einmal pro Minute: alle laufenden Server und erreichbaren Knoten messen (blockiert bis fertig). */
+  private final java.util.concurrent.atomic.AtomicBoolean ticking = new java.util.concurrent.atomic.AtomicBoolean();
+
   public PerformanceMonitor(ServerManager mgr, Path dir, Logger log) {
     this.mgr = mgr;
     this.dir = dir;
@@ -619,9 +622,6 @@ public final class PerformanceMonitor {
   public Series seriesFor(String key, int fields) {
     return series.computeIfAbsent(key, k -> new Series(fields));
   }
-
-  /** Einmal pro Minute: alle laufenden Server und erreichbaren Knoten messen (blockiert bis fertig). */
-  private final java.util.concurrent.atomic.AtomicBoolean ticking = new java.util.concurrent.atomic.AtomicBoolean();
 
   public void tick() {
     if (!ticking.compareAndSet(false, true)) {
