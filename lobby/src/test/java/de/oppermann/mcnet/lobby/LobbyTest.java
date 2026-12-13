@@ -1,4 +1,10 @@
 package de.oppermann.mcnet.lobby;
+
+import de.oppermann.mcnet.lobby.bridge.ProxyBridge;
+import de.oppermann.mcnet.lobby.parkour.Parkour;
+import de.oppermann.mcnet.lobby.ui.Menus;
+import de.oppermann.mcnet.lobby.world.LobbyObjects;
+import de.oppermann.mcnet.lobby.world.WorldObjects;
 import java.io.File;
 import java.nio.file.*;
 import java.util.logging.Logger;
@@ -82,7 +88,7 @@ parkour();
   /** Velocity schickt {"event":"setup"} → Lobby fragt den Assistenten-Stand ab (und öffnet dann das Menü). */
   static void setup() throws Exception {
     LobbyPlugin plugin = new LobbyPlugin();
-    Bridge br = new Bridge(plugin);
+    ProxyBridge br = new ProxyBridge(plugin);
     for (String f : new String[] {"bridge", "menus"}) {
       java.lang.reflect.Field fld = LobbyPlugin.class.getDeclaredField(f);
       fld.setAccessible(true);
@@ -103,7 +109,7 @@ parkour();
     LobbyPlugin plugin = new LobbyPlugin();
     java.lang.reflect.Field bf = LobbyPlugin.class.getDeclaredField("bridge");
     bf.setAccessible(true);
-    bf.set(plugin, new Bridge(plugin));
+    bf.set(plugin, new ProxyBridge(plugin));
     File pf = Files.createTempDirectory("pk").resolve("parkour.json").toFile();
     Logger log = Logger.getLogger("pk");
     Parkour pk = new Parkour(plugin, pf, log);

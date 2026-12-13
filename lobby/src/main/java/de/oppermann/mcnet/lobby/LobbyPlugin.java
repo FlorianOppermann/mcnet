@@ -1,5 +1,15 @@
 package de.oppermann.mcnet.lobby;
 
+import de.oppermann.mcnet.lobby.bridge.ProxyBridge;
+import de.oppermann.mcnet.lobby.parkour.Parkour;
+import de.oppermann.mcnet.lobby.ui.Dialogs;
+import de.oppermann.mcnet.lobby.ui.Gui;
+import de.oppermann.mcnet.lobby.ui.Hud;
+import de.oppermann.mcnet.lobby.ui.Menus;
+import de.oppermann.mcnet.lobby.ui.Text;
+import de.oppermann.mcnet.lobby.world.LobbyObjects;
+import de.oppermann.mcnet.lobby.world.WorldObjects;
+import io.papermc.paper.event.player.AsyncChatEvent;
 import java.io.File;
 import java.util.Map;
 import java.util.Set;
@@ -42,7 +52,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
-import io.papermc.paper.event.player.AsyncChatEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -57,11 +66,11 @@ import org.bukkit.plugin.messaging.PluginMessageListener;
  */
 public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMessageListener {
 
-  static final String CHANNEL = "mcnet:main";
+  public static final String CHANNEL = "mcnet:main";
   static final int COMPASS_SLOT = 4;
   static final int ADMIN_SLOT = 8;
 
-  private Bridge bridge;
+  private ProxyBridge bridge;
   private Menus menus;
   private Dialogs dialogs;
   private LobbyConfig config;
@@ -78,7 +87,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
   @Override
   public void onEnable() {
     config = new LobbyConfig(new File(getDataFolder(), "lobby.properties"), getLogger());
-    bridge = new Bridge(this);
+    bridge = new ProxyBridge(this);
     menus = new Menus(this);
     dialogs = new Dialogs(this);
 
@@ -138,31 +147,31 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
 
   // ---------------------------------------------------------------- Zugriff für Menüs/Dialoge
 
-  Bridge bridge() {
+  public ProxyBridge bridge() {
     return bridge;
   }
 
-  Dialogs dialogs() {
+  public Dialogs dialogs() {
     return dialogs;
   }
 
-  LobbyConfig config() {
+  public LobbyConfig config() {
     return config;
   }
 
-  Hud hud() {
+  public Hud hud() {
     return hud;
   }
 
-  WorldObjects objects() {
+  public WorldObjects objects() {
     return objects;
   }
 
-  Parkour parkour() {
+  public Parkour parkour() {
     return parkour;
   }
 
-  Menus menus() {
+  public Menus menus() {
     return menus;
   }
 
@@ -198,7 +207,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     return out;
   }
 
-  String selectionInfo(Player p, int which) {
+  public String selectionInfo(Player p, int which) {
     Location l = (which == 1 ? pos1 : pos2).get(p.getUniqueId());
     return l == null ? "<gray>noch nicht gesetzt"
         : "<gray>gesetzt: <white>" + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ();
@@ -208,7 +217,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
    * /npc, /portal und /warp – auch vom Admin-Menü genutzt.
    * Nur "/warp &lt;name&gt;" und "/warp list" dürfen alle, der Rest nur Admins.
    */
-  void objectsCommand(Player p, String[] a) {
+  public void objectsCommand(Player p, String[] a) {
     String kind = a[0];
     String op = a.length > 1 ? a[1].toLowerCase(java.util.Locale.ROOT) : "";
     if (kind.equals("warp") && !op.equals("set") && !op.equals("remove")) {
@@ -323,7 +332,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     }
   }
 
-  boolean isAdmin(Player p) {
+  public boolean isAdmin(Player p) {
     Map<String, Object> m = meta.get(p.getUniqueId());
     return m != null && Boolean.TRUE.equals(m.get("admin"));
   }
@@ -341,16 +350,16 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     return v == null ? null : String.valueOf(v);
   }
 
-  boolean isBuilder(Player p) {
+  public boolean isBuilder(Player p) {
     return builders.contains(p.getUniqueId());
   }
 
-  void later(Runnable r, long ticks) {
+  public void later(Runnable r, long ticks) {
     Bukkit.getScheduler().runTaskLater(this, r, ticks);
   }
 
   /** Holt frische Infos von Velocity (z. B. nach Rechteänderungen) und ruft dann then auf. */
-  void withMeta(Player p, Consumer<Map<String, Object>> then) {
+  public void withMeta(Player p, Consumer<Map<String, Object>> then) {
     bridge.request(p, "meta", null, m -> {
       boolean wasStaff = isStaff(p);
       meta.put(p.getUniqueId(), m);
@@ -371,7 +380,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     });
   }
 
-  @SuppressWarnings("deprecation") // getOfflinePlayer(String) – reicht für OP per Name
+  @SuppressWarnings("deprecation") public // getOfflinePlayer(String) – reicht für OP per Name
   void opInLobby(Player by, String name) {
     withAdmin(by, () -> {
       OfflinePlayer target = Bukkit.getOfflinePlayer(name);
@@ -380,7 +389,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     });
   }
 
-  void toggleBuild(Player p) {
+  public void toggleBuild(Player p) {
     parkour.abort(p, "Baumodus.");
     if (builders.remove(p.getUniqueId())) {
       p.setGameMode(GameMode.ADVENTURE);
@@ -396,7 +405,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
   }
 
   /** Zeit und Wetter festhalten (läuft alle 10 s). */
-  void applyWorldLock() {
+  public void applyWorldLock() {
     long t = config.timeLock();
     boolean clear = config.clearWeather();
     for (World w : Bukkit.getWorlds()) {
@@ -426,7 +435,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
   // ---------------------------------------------------------------- Join / Items
 
   /** Normale Lobby-Gegenstände (nach dem Parkour). */
-  void restoreItems(Player p) {
+  public void restoreItems(Player p) {
     if (p.isOnline() && !isBuilder(p)) {
       giveItems(p);
     }

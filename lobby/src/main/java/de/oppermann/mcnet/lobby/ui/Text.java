@@ -1,4 +1,4 @@
-package de.oppermann.mcnet.lobby;
+package de.oppermann.mcnet.lobby.ui;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,23 +10,23 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 /** MiniMessage-Helfer und Item-Bau. */
-final class Text {
+public final class Text {
 
-  static final String PREFIX = "<dark_gray>[<aqua>mcnet</aqua>]</dark_gray> ";
+  public static final String PREFIX = "<dark_gray>[<aqua>mcnet</aqua>]</dark_gray> ";
 
   private Text() {
   }
 
-  static Component mm(String miniMessage) {
+  public static Component mm(String miniMessage) {
     return MiniMessage.miniMessage().deserialize(miniMessage, new TagResolver[0]);
   }
 
-  static String esc(String s) {
+  public static String esc(String s) {
     return s == null ? "" : s.replace("\\", "\\\\").replace("<", "\\<");
   }
 
   /** Item mit Namen und Lore; Kursivschrift wird abgeschaltet. */
-  static ItemStack item(Material material, String name, String... lore) {
+  public static ItemStack item(Material material, String name, String... lore) {
     ItemStack it = new ItemStack(material);
     ItemMeta meta = it.getItemMeta();
     if (meta != null) {

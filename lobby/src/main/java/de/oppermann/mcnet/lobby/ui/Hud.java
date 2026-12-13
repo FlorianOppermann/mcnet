@@ -1,5 +1,6 @@
-package de.oppermann.mcnet.lobby;
+package de.oppermann.mcnet.lobby.ui;
 
+import de.oppermann.mcnet.common.Json;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,7 +14,7 @@ import org.bukkit.scoreboard.Score;
 import org.bukkit.scoreboard.Scoreboard;
 
 /** Seitenleiste (Scoreboard) und Tablist-Kopf/-Fuß mit Netzwerk-Status. */
-final class Hud {
+public final class Hud {
 
   private Scoreboard board;
   private Objective objective;
@@ -21,14 +22,14 @@ final class Hud {
   private String header = "<aqua><b>mcnet</b></aqua>";
   private String footer = "<gray>Kompass oder /menu · /find \\<spieler></gray>";
 
-  void init() {
+  public void init() {
     board = Bukkit.getScoreboardManager().getNewScoreboard();
     objective = board.registerNewObjective("mcnet", Criteria.DUMMY, Text.mm("<aqua><b>mcnet</b>"));
     objective.setDisplaySlot(DisplaySlot.SIDEBAR);
     objective.numberFormat(NumberFormat.blank());
   }
 
-  void show(Player p) {
+  public void show(Player p) {
     if (board != null) {
       p.setScoreboard(board);
     }
@@ -36,7 +37,7 @@ final class Hud {
   }
 
   /** Mit den Daten der "servers"-Antwort von Velocity aktualisieren. */
-  void update(Map<String, Object> data) {
+  public void update(Map<String, Object> data) {
     if (board == null) {
       return;
     }

@@ -1,5 +1,12 @@
-package de.oppermann.mcnet.lobby;
+package de.oppermann.mcnet.lobby.ui;
 
+import de.oppermann.mcnet.common.Json;
+import de.oppermann.mcnet.lobby.LobbyConfig;
+import de.oppermann.mcnet.lobby.LobbyPlugin;
+import de.oppermann.mcnet.lobby.bridge.ProxyBridge;
+import de.oppermann.mcnet.lobby.parkour.Parkour;
+import de.oppermann.mcnet.lobby.world.LobbyObjects;
+import de.oppermann.mcnet.lobby.world.WorldObjects;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -8,15 +15,15 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 /** Alle Kisten-Menüs: Serverauswahl und Admin-Bereich. */
-final class Menus {
+public final class Menus {
 
   private final LobbyPlugin plugin;
 
-  Menus(LobbyPlugin plugin) {
+  public Menus(LobbyPlugin plugin) {
     this.plugin = plugin;
   }
 
-  private Bridge bridge() {
+  private ProxyBridge bridge() {
     return plugin.bridge();
   }
 
@@ -90,7 +97,7 @@ final class Menus {
 
   // ---------------------------------------------------------------- Serverauswahl (Kompass)
 
-  void openServers(Player p) {
+  public void openServers(Player p) {
     plugin.withMeta(p, meta -> openServers(p, meta));
   }
 
@@ -226,7 +233,7 @@ final class Menus {
 
   // ---------------------------------------------------------------- Admin-Hauptmenü
 
-  void openAdmin(Player p) {
+  public void openAdmin(Player p) {
     plugin.withMeta(p, meta -> {
       if (!Boolean.TRUE.equals(meta.get("admin"))) {
         if (Boolean.TRUE.equals(meta.get("staff"))) {
@@ -918,7 +925,7 @@ final class Menus {
   }
 
   /** Übersicht: vier Schritte mit Haken. */
-  void openSetup(Player p) {
+  public void openSetup(Player p) {
     bridge().request(p, "setup", null, data -> {
       int done = ((Number) data.getOrDefault("done", 0)).intValue();
       int total = ((Number) data.getOrDefault("total", 4)).intValue();
@@ -1268,7 +1275,7 @@ final class Menus {
 
   // ---------------------------------------------------------------- Parkour (Spieler)
 
-  void openParkour(Player p) {
+  public void openParkour(Player p) {
     Parkour pk = plugin.parkour();
     Gui gui = new Gui(3, "<dark_green>Parkour");
     int slot = 0;
@@ -1341,7 +1348,7 @@ final class Menus {
   }
 
   /** Einrichtung einer Strecke. "hier" heißt immer: der Block, in dem deine Füße stehen. */
-  void openCourse(Player p, String id) {
+  public void openCourse(Player p, String id) {
     Parkour pk = plugin.parkour();
     Parkour.Course c = pk.courses.get(id);
     if (c == null) {

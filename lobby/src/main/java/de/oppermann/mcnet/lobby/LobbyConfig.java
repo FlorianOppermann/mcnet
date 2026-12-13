@@ -14,7 +14,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 
 /** Lobby-Einstellungen (Spawn, Zeit, Wetter) in plugins/mcnet-lobby/lobby.properties. */
-final class LobbyConfig {
+public final class LobbyConfig {
 
   private final File file;
   private final Logger log;
@@ -63,7 +63,7 @@ final class LobbyConfig {
     }
   }
 
-  void setSpawn(Location l) {
+  public void setSpawn(Location l) {
     p.setProperty("spawn.world", l.getWorld().getName());
     p.setProperty("spawn.x", Double.toString(l.getX()));
     p.setProperty("spawn.y", Double.toString(l.getY()));
@@ -74,7 +74,7 @@ final class LobbyConfig {
   }
 
   /** Festgesetzte Tageszeit in Ticks, -1 = normaler Tag/Nacht-Wechsel. */
-  long timeLock() {
+  public long timeLock() {
     try {
       return Long.parseLong(p.getProperty("time.lock", "-1"));
     } catch (NumberFormatException e) {
@@ -82,16 +82,16 @@ final class LobbyConfig {
     }
   }
 
-  void setTimeLock(long ticks) {
+  public void setTimeLock(long ticks) {
     p.setProperty("time.lock", Long.toString(ticks));
     save();
   }
 
-  boolean clearWeather() {
+  public boolean clearWeather() {
     return Boolean.parseBoolean(p.getProperty("weather.clear", "false"));
   }
 
-  void setClearWeather(boolean on) {
+  public void setClearWeather(boolean on) {
     p.setProperty("weather.clear", Boolean.toString(on));
     save();
   }

@@ -1,4 +1,4 @@
-package de.oppermann.mcnet.lobby;
+package de.oppermann.mcnet.lobby.ui;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -9,7 +9,7 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 /** Ein Kisten-Menü: jedes Feld kann eine Aktion haben. Alle Klicks werden abgefangen. */
-final class Gui implements InventoryHolder {
+public final class Gui implements InventoryHolder {
 
   interface Action {
     void run(Player p);
@@ -36,14 +36,14 @@ final class Gui implements InventoryHolder {
     return this;
   }
 
-  void click(Player p, int rawSlot, boolean shift) {
+  public void click(Player p, int rawSlot, boolean shift) {
     Action a = shift && shiftActions.containsKey(rawSlot) ? shiftActions.get(rawSlot) : actions.get(rawSlot);
     if (a != null) {
       a.run(p);
     }
   }
 
-  int size() {
+  public int size() {
     return inventory.getSize();
   }
 

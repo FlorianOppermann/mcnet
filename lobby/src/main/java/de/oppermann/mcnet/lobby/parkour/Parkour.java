@@ -1,6 +1,10 @@
-package de.oppermann.mcnet.lobby;
+package de.oppermann.mcnet.lobby.parkour;
 
-import de.oppermann.mcnet.lobby.LobbyObjects.Loc;
+import de.oppermann.mcnet.common.Json;
+import de.oppermann.mcnet.lobby.LobbyPlugin;
+import de.oppermann.mcnet.lobby.ui.Text;
+import de.oppermann.mcnet.lobby.world.LobbyObjects.Loc;
+import de.oppermann.mcnet.lobby.world.WorldObjects;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -31,48 +35,48 @@ import org.bukkit.util.Vector;
  * (per Admin-Menü gesetzt). Mit Zeitmessung, Rücksetzen zum Checkpoint nach einem
  * Sturz, Bestzeiten pro Spieler und einer Bestenliste als Hologramm.
  */
-final class Parkour {
+public final class Parkour {
 
-  static final Material START_PLATE = Material.LIGHT_WEIGHTED_PRESSURE_PLATE;
-  static final Material CHECKPOINT_PLATE = Material.HEAVY_WEIGHTED_PRESSURE_PLATE;
+  public static final Material START_PLATE = Material.LIGHT_WEIGHTED_PRESSURE_PLATE;
+  public static final Material CHECKPOINT_PLATE = Material.HEAVY_WEIGHTED_PRESSURE_PLATE;
   static final Material FINISH_PLATE = Material.LIGHT_WEIGHTED_PRESSURE_PLATE;
   static final int SLOT_CHECKPOINT = 0;
   static final int SLOT_RESTART = 1;
   static final int SLOT_QUIT = 2;
-  static final Material ITEM_CHECKPOINT = Material.RECOVERY_COMPASS;
+  public static final Material ITEM_CHECKPOINT = Material.RECOVERY_COMPASS;
   static final Material ITEM_RESTART = Material.CLOCK;
-  static final Material ITEM_QUIT = Material.BARRIER;
+  public static final Material ITEM_QUIT = Material.BARRIER;
 
   /** Bestzeit eines Spielers auf einer Strecke. */
-  record Best(String name, long ms, long at) {
+  public record Best(String name, long ms, long at) {
   }
 
-  static final class Course {
-    String id;
-    String name;
-    boolean enabled = true;
-    Loc start;
-    final List<Loc> checkpoints = new ArrayList<>();
-    Loc finish;
-    Loc board;
+  public static final class Course {
+    public String id;
+    public String name;
+    public boolean enabled = true;
+    public Loc start;
+    public final List<Loc> checkpoints = new ArrayList<>();
+    public Loc finish;
+    public Loc board;
     /** Unterhalb dieser Höhe gilt man als gestürzt (null = automatisch). */
-    Double fallY;
+    public Double fallY;
     /** UUID → Bestzeit. */
-    final Map<String, Best> records = new LinkedHashMap<>();
+    public final Map<String, Best> records = new LinkedHashMap<>();
 
-    boolean complete() {
+    public boolean complete() {
       return start != null && finish != null;
     }
 
     /** Sortierte Bestenliste. */
-    List<Map.Entry<String, Best>> top(int n) {
+    public List<Map.Entry<String, Best>> top(int n) {
       List<Map.Entry<String, Best>> l = new ArrayList<>(records.entrySet());
       l.sort((a, b) -> a.getValue().ms() != b.getValue().ms() ? Long.compare(a.getValue().ms(), b.getValue().ms())
           : Long.compare(a.getValue().at(), b.getValue().at()));
       return l.size() > n ? l.subList(0, n) : l;
     }
 
-    Best record() {
+    public Best record() {
       List<Map.Entry<String, Best>> t = top(1);
       return t.isEmpty() ? null : t.get(0).getValue();
     }
@@ -85,7 +89,7 @@ final class Parkour {
       return min == Double.MAX_VALUE ? -1e9 : min - 4;
     }
 
-    double effectiveFallY() {
+    public double effectiveFallY() {
       return fallY != null ? fallY : autoFallY();
     }
 
@@ -107,14 +111,14 @@ final class Parkour {
   }
 
   /** Ein laufender Versuch. */
-  static final class Run {
+  public static final class Run {
     final Player player;
     final String course;
-    long startMs;
+    public long startMs;
     /** Index des nächsten Checkpoints (= Anzahl erreichter). */
-    int next;
+    public int next;
     Loc respawn;
-    int fails;
+    public int fails;
     long lastHint;
     String lastHintText;
 
@@ -129,13 +133,13 @@ final class Parkour {
   private final LobbyPlugin plugin;
   private final File file;
   private final Logger log;
-  final Map<String, Course> courses = new LinkedHashMap<>();
+  public final Map<String, Course> courses = new LinkedHashMap<>();
   private final Map<String, Point> points = new HashMap<>();
   private final Map<UUID, Run> runs = new ConcurrentHashMap<>();
   private final Map<String, TextDisplay> holos = new HashMap<>();
   private final Set<UUID> ownTeleport = ConcurrentHashMap.newKeySet();
 
-  Parkour(LobbyPlugin plugin, File file, Logger log) {
+  public Parkour(LobbyPlugin plugin, File file, Logger log) {
     this.plugin = plugin;
     this.file = file;
     this.log = log;
@@ -143,7 +147,7 @@ final class Parkour {
     reindex();
   }
 
-  void start() {
+  public void start() {
     Bukkit.getScheduler().runTaskTimer(plugin, this::showTimers, 20L, 2L);
     Bukkit.getScheduler().runTaskTimer(plugin, this::maintain, 40L, 40L);
   }
@@ -151,7 +155,7 @@ final class Parkour {
   // ================================================================ Zeit & Texte
 
   /** 83456 → "1:23.45". */
-  static String time(long ms) {
+  public static String time(long ms) {
     long cs = Math.max(0, ms) / 10;
     return String.format(Locale.ROOT, "%d:%02d.%02d", cs / 6000, (cs / 100) % 60, cs % 100);
   }
@@ -169,15 +173,15 @@ final class Parkour {
   }
 
   /** Name → ID: Kleinbuchstaben, Leerzeichen zu "-". */
-  static String idOf(String name) {
+  public static String idOf(String name) {
     return name.strip().toLowerCase(Locale.ROOT).replaceAll("\\s+", "-");
   }
 
-  static boolean validName(String name) {
+  public static boolean validName(String name) {
     return name != null && name.strip().matches("[A-Za-z0-9ÄÖÜäöüß _\\-]{1,24}");
   }
 
-  String boardText(Course c) {
+  public String boardText(Course c) {
     StringBuilder b = new StringBuilder("<gold><b>🏃 Parkour: ").append(Text.esc(c.name)).append("</b></gold>\n<gray>Bestzeiten</gray>");
     int rank = 1;
     for (Map.Entry<String, Best> e : c.top(10)) {
@@ -207,16 +211,16 @@ final class Parkour {
 
   // ================================================================ Laufende Versuche
 
-  boolean isRunning(Player p) {
+  public boolean isRunning(Player p) {
     return runs.containsKey(p.getUniqueId());
   }
 
-  Run run(Player p) {
+  public Run run(Player p) {
     return runs.get(p.getUniqueId());
   }
 
   /** Bei jeder Bewegung (aus LobbyPlugin.onMove). */
-  void onMove(Player p, Location from, Location to) {
+  public void onMove(Player p, Location from, Location to) {
     Run run = runs.get(p.getUniqueId());
     if (run != null) {
       Course c = courses.get(run.course);
@@ -393,7 +397,7 @@ final class Parkour {
   }
 
   /** Versuch abbrechen (mit Grund) und normale Lobby-Gegenstände zurückgeben. */
-  void abort(Player p, String reason) {
+  public void abort(Player p, String reason) {
     if (runs.containsKey(p.getUniqueId())) {
       end(p);
       if (reason != null) {
@@ -407,13 +411,13 @@ final class Parkour {
     plugin.restoreItems(p);
   }
 
-  void forget(UUID id) {
+  public void forget(UUID id) {
     runs.remove(id);
     ownTeleport.remove(id);
   }
 
   /** Teleport von außen (Portal, /warp, Void …) beendet den Versuch. */
-  void onTeleport(Player p) {
+  public void onTeleport(Player p) {
     if (!ownTeleport.contains(p.getUniqueId()) && isRunning(p)) {
       plugin.later(() -> abort(p, "du hast dich wegteleportiert."), 1L);
     }
@@ -431,7 +435,7 @@ final class Parkour {
   }
 
   /** Teleport zum Start einer Strecke (Menü). */
-  void teleportToStart(Player p, Course c) {
+  public void teleportToStart(Player p, Course c) {
     Location l = c.start == null ? null : c.start.toLocation();
     if (l == null) {
       p.sendRichMessage(Text.PREFIX + "<red>Die Strecke hat noch keinen Start.");
@@ -442,7 +446,7 @@ final class Parkour {
   }
 
   /** Rechtsklick mit einem Parkour-Gegenstand. true = behandelt. */
-  boolean onItem(Player p, Material m) {
+  public boolean onItem(Player p, Material m) {
     if (!isRunning(p)) {
       return false;
     }
@@ -601,7 +605,7 @@ final class Parkour {
     return placePlate(l, plate) ? "" : " <yellow>(kein Platz für eine Druckplatte – der Punkt zählt trotzdem)</yellow>";
   }
 
-  Course create(String name, Location at) {
+  public Course create(String name, Location at) {
     if (!validName(name)) {
       throw new IllegalArgumentException("Name: Buchstaben, Zahlen, Leerzeichen, - und _, max. 24 Zeichen.");
     }
@@ -621,7 +625,7 @@ final class Parkour {
     return c;
   }
 
-  String setStart(Course c, Location at) {
+  public String setStart(Course c, Location at) {
     Loc l = pointAt(at);
     checkFree(l, new Point(c.id, 'S', 0));
     if (c.start != null && !key(c.start).equals(key(l))) {
@@ -633,7 +637,7 @@ final class Parkour {
     return "Start gesetzt." + extra;
   }
 
-  String addCheckpoint(Course c, Location at) {
+  public String addCheckpoint(Course c, Location at) {
     Loc l = pointAt(at);
     checkFree(l, null);
     c.checkpoints.add(l);
@@ -642,7 +646,7 @@ final class Parkour {
     return "Checkpoint " + c.checkpoints.size() + " gesetzt." + extra;
   }
 
-  String removeLastCheckpoint(Course c) {
+  public String removeLastCheckpoint(Course c) {
     if (c.checkpoints.isEmpty()) {
       throw new IllegalArgumentException("Die Strecke hat keine Checkpoints.");
     }
@@ -652,7 +656,7 @@ final class Parkour {
     return "Checkpoint " + (c.checkpoints.size() + 1) + " entfernt.";
   }
 
-  String setFinish(Course c, Location at) {
+  public String setFinish(Course c, Location at) {
     Loc l = pointAt(at);
     checkFree(l, new Point(c.id, 'F', 0));
     if (c.finish != null && !key(c.finish).equals(key(l))) {
@@ -664,23 +668,23 @@ final class Parkour {
     return "Ziel gesetzt." + extra;
   }
 
-  void setBoard(Course c, Location at) {
+  public void setBoard(Course c, Location at) {
     c.board = Loc.of(at.clone().add(0, 2.2, 0));
     changed();
   }
 
-  void removeBoard(Course c) {
+  public void removeBoard(Course c) {
     c.board = null;
     changed();
   }
 
   /** y = null: automatisch (4 Blöcke unter dem tiefsten Punkt). */
-  void setFallY(Course c, Double y) {
+  public void setFallY(Course c, Double y) {
     c.fallY = y;
     changed();
   }
 
-  void setEnabled(Course c, boolean on) {
+  public void setEnabled(Course c, boolean on) {
     c.enabled = on;
     if (!on) {
       for (Run r : new ArrayList<>(runs.values())) {
@@ -692,12 +696,12 @@ final class Parkour {
     changed();
   }
 
-  void resetRecords(Course c) {
+  public void resetRecords(Course c) {
     c.records.clear();
     changed();
   }
 
-  void delete(Course c) {
+  public void delete(Course c) {
     for (Run r : new ArrayList<>(runs.values())) {
       if (r.course.equals(c.id)) {
         abort(r.player, "die Strecke wurde gelöscht.");

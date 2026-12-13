@@ -1,5 +1,8 @@
-package de.oppermann.mcnet.lobby;
+package de.oppermann.mcnet.lobby.ui;
 
+import de.oppermann.mcnet.common.Json;
+import de.oppermann.mcnet.lobby.LobbyPlugin;
+import de.oppermann.mcnet.lobby.world.LobbyObjects;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -19,13 +22,13 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /** Dialog-Fenster (ab Client 1.21.6). Für ältere Clients gibt es Chat-Fallbacks. */
-final class Dialogs {
+public final class Dialogs {
 
   private static final List<String> RAMS = List.of("1G", "2G", "3G", "4G", "6G", "8G", "10G", "12G", "16G");
 
   private final LobbyPlugin plugin;
 
-  Dialogs(LobbyPlugin plugin) {
+  public Dialogs(LobbyPlugin plugin) {
     this.plugin = plugin;
   }
 

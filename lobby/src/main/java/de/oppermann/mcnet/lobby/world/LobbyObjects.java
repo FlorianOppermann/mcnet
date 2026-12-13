@@ -1,5 +1,6 @@
-package de.oppermann.mcnet.lobby;
+package de.oppermann.mcnet.lobby.world;
 
+import de.oppermann.mcnet.common.Json;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -15,11 +16,11 @@ import org.bukkit.Location;
 import org.bukkit.World;
 
 /** NPCs, Portale und Orte der Lobby – gespeichert in objects.json. */
-final class LobbyObjects {
+public final class LobbyObjects {
 
   /** Ziel: "server:&lt;name&gt;" oder "warp:&lt;name&gt;". */
-  record Target(String kind, String name) {
-    static Target parse(String s) {
+  public record Target(String kind, String name) {
+    public static Target parse(String s) {
       int c = s == null ? -1 : s.indexOf(':');
       if (c <= 0) {
         throw new IllegalArgumentException("Ziel muss server:<name> oder warp:<name> sein");
@@ -32,28 +33,28 @@ final class LobbyObjects {
       return new Target(kind, name);
     }
 
-    String id() {
+    public String id() {
       return kind + ":" + name;
     }
   }
 
-  static final class Npc {
-    String id;
-    Loc loc;
-    String skin;
-    Target target;
+  public static final class Npc {
+    public String id;
+    public Loc loc;
+    public String skin;
+    public Target target;
   }
 
-  static final class Portal {
-    String id;
-    String world;
-    int x1;
-    int y1;
-    int z1;
-    int x2;
-    int y2;
-    int z2;
-    Target target;
+  public static final class Portal {
+    public String id;
+    public String world;
+    public int x1;
+    public int y1;
+    public int z1;
+    public int x2;
+    public int y2;
+    public int z2;
+    public Target target;
 
     boolean contains(Location l) {
       if (!l.getWorld().getName().equals(world)) {
@@ -68,7 +69,7 @@ final class LobbyObjects {
     }
 
     /** Mitte über dem Portal (für das Hologramm). */
-    Location top() {
+    public Location top() {
       World w = Bukkit.getWorld(world);
       return w == null ? null : new Location(w, (x1 + x2) / 2.0 + 0.5,
           Math.max(y1, y2) + 1.6, (z1 + z2) / 2.0 + 0.5, 0f, 0f);
@@ -76,17 +77,17 @@ final class LobbyObjects {
   }
 
   /** Gespeicherte Position (unabhängig davon, ob die Welt gerade geladen ist). */
-  record Loc(String world, double x, double y, double z, float yaw, float pitch) {
-    static Loc of(Location l) {
+  public record Loc(String world, double x, double y, double z, float yaw, float pitch) {
+    public static Loc of(Location l) {
       return new Loc(l.getWorld().getName(), l.getX(), l.getY(), l.getZ(), l.getYaw(), l.getPitch());
     }
 
-    Location toLocation() {
+    public Location toLocation() {
       World w = Bukkit.getWorld(world);
       return w == null ? null : new Location(w, x, y, z, yaw, pitch);
     }
 
-    Map<String, Object> toJson() {
+    public Map<String, Object> toJson() {
       Map<String, Object> m = new LinkedHashMap<>();
       m.put("world", world);
       m.put("x", x);
@@ -97,7 +98,7 @@ final class LobbyObjects {
       return m;
     }
 
-    static Loc fromJson(Object o) {
+    public static Loc fromJson(Object o) {
       Map<String, Object> m = Json.obj(o);
       return new Loc(String.valueOf(m.get("world")), num(m.get("x")), num(m.get("y")),
           num(m.get("z")), (float) num(m.get("yaw")), (float) num(m.get("pitch")));
@@ -108,22 +109,22 @@ final class LobbyObjects {
     return o instanceof Number n ? n.doubleValue() : 0;
   }
 
-  final Map<String, Npc> npcs = new LinkedHashMap<>();
-  final Map<String, Portal> portals = new LinkedHashMap<>();
-  final Map<String, Loc> warps = new LinkedHashMap<>();
+  public final Map<String, Npc> npcs = new LinkedHashMap<>();
+  public final Map<String, Portal> portals = new LinkedHashMap<>();
+  public final Map<String, Loc> warps = new LinkedHashMap<>();
   /** Bestenlisten-Hologramme: ID → Position. */
-  final Map<String, Loc> boards = new LinkedHashMap<>();
+  public final Map<String, Loc> boards = new LinkedHashMap<>();
   private final File file;
   private final Logger log;
   private int nextId = 1;
 
-  LobbyObjects(File file, Logger log) {
+  public LobbyObjects(File file, Logger log) {
     this.file = file;
     this.log = log;
     load();
   }
 
-  String newId(String prefix) {
+  public String newId(String prefix) {
     String id;
     do {
       id = prefix + (nextId++);
@@ -175,7 +176,7 @@ final class LobbyObjects {
     }
   }
 
-  void save() {
+  public void save() {
     Map<String, Object> root = new LinkedHashMap<>();
     List<Object> n = new ArrayList<>();
     for (Npc x : npcs.values()) {

@@ -1,5 +1,8 @@
-package de.oppermann.mcnet.lobby;
+package de.oppermann.mcnet.lobby.bridge;
 
+import de.oppermann.mcnet.common.Json;
+import de.oppermann.mcnet.lobby.LobbyPlugin;
+import de.oppermann.mcnet.lobby.ui.Text;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -15,7 +18,7 @@ import org.bukkit.entity.Player;
  * Anfragen an das mcnet-Plugin auf Velocity über den Kanal "mcnet:main".
  * Velocity prüft alle Rechte; hier wird nur gefragt und angezeigt.
  */
-final class Bridge {
+public final class ProxyBridge {
 
   private record Pending(UUID player, Consumer<Map<String, Object>> onData, long sentAt) {
   }
@@ -24,12 +27,12 @@ final class Bridge {
   private final AtomicInteger seq = new AtomicInteger();
   private final Map<Integer, Pending> pending = new ConcurrentHashMap<>();
 
-  Bridge(LobbyPlugin plugin) {
+  public ProxyBridge(LobbyPlugin plugin) {
     this.plugin = plugin;
   }
 
   /** Fragt Daten ab; onData läuft im Hauptthread, sobald Velocity antwortet. */
-  void request(Player p, String action, Map<String, Object> params,
+  public void request(Player p, String action, Map<String, Object> params,
       Consumer<Map<String, Object>> onData) {
     cleanup();
     int id = seq.incrementAndGet();
@@ -44,13 +47,13 @@ final class Bridge {
   }
 
   /** Führt /mc &lt;args&gt; auf Velocity aus (Rückmeldungen kommen als Chat-Nachricht). */
-  void cmd(Player p, String... args) {
+  public void cmd(Player p, String... args) {
     Map<String, Object> params = new LinkedHashMap<>();
     params.put("args", List.of(args));
     request(p, "cmd", params, null);
   }
 
-  void receive(Player p, byte[] data) {
+  public void receive(Player p, byte[] data) {
     Map<String, Object> res;
     try {
       res = Json.obj(Json.parse(new String(data, StandardCharsets.UTF_8)));
@@ -78,7 +81,7 @@ final class Bridge {
     }
   }
 
-  void forget(UUID player) {
+  public void forget(UUID player) {
     pending.values().removeIf(pd -> pd.player().equals(player));
   }
 

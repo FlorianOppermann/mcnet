@@ -1,9 +1,12 @@
-package de.oppermann.mcnet.lobby;
+package de.oppermann.mcnet.lobby.world;
 
-import de.oppermann.mcnet.lobby.LobbyObjects.Loc;
-import de.oppermann.mcnet.lobby.LobbyObjects.Npc;
-import de.oppermann.mcnet.lobby.LobbyObjects.Portal;
-import de.oppermann.mcnet.lobby.LobbyObjects.Target;
+import de.oppermann.mcnet.common.Json;
+import de.oppermann.mcnet.lobby.LobbyPlugin;
+import de.oppermann.mcnet.lobby.ui.Text;
+import de.oppermann.mcnet.lobby.world.LobbyObjects.Loc;
+import de.oppermann.mcnet.lobby.world.LobbyObjects.Npc;
+import de.oppermann.mcnet.lobby.world.LobbyObjects.Portal;
+import de.oppermann.mcnet.lobby.world.LobbyObjects.Target;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -25,13 +28,13 @@ import org.bukkit.entity.TextDisplay;
  * Lebendige Lobby-Objekte: NPCs (Mannequins mit Skin), Portale (Bereiche) und Hologramme
  * mit Live-Status. Alle Entities sind nicht persistent und werden bei Bedarf neu gespawnt.
  */
-final class WorldObjects {
+public final class WorldObjects {
 
-  static final String TAG = "mcnet";
+  public static final String TAG = "mcnet";
   private static final double LOOK_RADIUS_SQ = 10 * 10;
 
   private final LobbyPlugin plugin;
-  final LobbyObjects data;
+  public final LobbyObjects data;
 
   private final Map<String, Mannequin> npcEntities = new HashMap<>();
   private final Map<String, TextDisplay> holograms = new HashMap<>();
@@ -41,14 +44,14 @@ final class WorldObjects {
   /** Letzter bekannter Server-Status von Velocity (Name → Daten). */
   private volatile Map<String, Map<String, Object>> status = Map.of();
 
-  WorldObjects(LobbyPlugin plugin, LobbyObjects data) {
+  public WorldObjects(LobbyPlugin plugin, LobbyObjects data) {
     this.plugin = plugin;
     this.data = data;
   }
 
   // ---------------------------------------------------------------- Lebenszyklus
 
-  void start() {
+  public void start() {
     removeStrays();
     Bukkit.getScheduler().runTaskTimer(plugin, this::maintain, 20L, 40L);
     Bukkit.getScheduler().runTaskTimer(plugin, this::lookAtPlayers, 40L, 4L);
@@ -97,11 +100,11 @@ final class WorldObjects {
   private volatile String boardText = "<gold><b>Bestenliste</b></gold>\n<dark_gray>…</dark_gray>";
   private int statusCalls;
 
-  static String boardText(List<Object> top) {
+  public static String boardText(List<Object> top) {
     return boardText(null, top);
   }
 
-  static String boardText(String title, List<Object> top) {
+  public static String boardText(String title, List<Object> top) {
     StringBuilder b = new StringBuilder("<gold><b>⭐ Bestenliste ⭐</b></gold>\n<gray>")
         .append(title == null ? "Spielzeit im Netzwerk" : Text.esc(title)).append("</gray>");
     int rank = 1;
@@ -162,7 +165,7 @@ final class WorldObjects {
   }
 
   /** Alles entfernen und neu aufbauen (nach Änderungen). */
-  void rebuild() {
+  public void rebuild() {
     for (Mannequin m : npcEntities.values()) {
       m.remove();
     }
@@ -271,12 +274,12 @@ final class WorldObjects {
 
   // ---------------------------------------------------------------- Auslösen
 
-  boolean isNpc(Entity e) {
+  public boolean isNpc(Entity e) {
     return npcByEntity.containsKey(e.getUniqueId());
   }
 
   /** Spieler hat einen NPC angeklickt. */
-  void clickNpc(Player p, Entity e) {
+  public void clickNpc(Player p, Entity e) {
     String id = npcByEntity.get(e.getUniqueId());
     Npc n = id == null ? null : data.npcs.get(id);
     if (n != null && cooldownOk(p, 1000)) {
@@ -285,7 +288,7 @@ final class WorldObjects {
   }
 
   /** Bei jeder Bewegung über eine Blockgrenze: steht der Spieler in einem Portal? */
-  void checkPortals(Player p, Location to) {
+  public void checkPortals(Player p, Location to) {
     for (Portal portal : data.portals.values()) {
       if (portal.contains(to)) {
         if (cooldownOk(p, 4000)) {
@@ -325,13 +328,13 @@ final class WorldObjects {
     plugin.bridge().cmd(p, "join", t.name());
   }
 
-  void forget(UUID player) {
+  public void forget(UUID player) {
     portalCooldown.remove(player);
   }
 
   // ---------------------------------------------------------------- Verwaltung
 
-  List<String> targetIds() {
+  public List<String> targetIds() {
     List<String> out = new ArrayList<>();
     for (String s : status.keySet()) {
       out.add("server:" + s);
@@ -344,7 +347,7 @@ final class WorldObjects {
   }
 
   /** Bekannte Server aus dem letzten Status-Abgleich übernehmen (für Zielauswahl). */
-  void updateStatus(Map<String, Object> serversData) {
+  public void updateStatus(Map<String, Object> serversData) {
     Map<String, Map<String, Object>> m = new HashMap<>();
     for (Object o : Json.arr(serversData.get("servers"))) {
       Map<String, Object> s = Json.obj(o);
@@ -353,7 +356,7 @@ final class WorldObjects {
     status = m;
   }
 
-  String createNpc(Location at, String skin, Target target) {
+  public String createNpc(Location at, String skin, Target target) {
     Npc n = new Npc();
     n.id = data.newId("npc");
     n.loc = Loc.of(at);
@@ -365,7 +368,7 @@ final class WorldObjects {
     return n.id;
   }
 
-  String createPortal(Location a, Location b, Target target) {
+  public String createPortal(Location a, Location b, Target target) {
     if (!a.getWorld().getName().equals(b.getWorld().getName())) {
       throw new IllegalArgumentException("Beide Ecken müssen in derselben Welt liegen.");
     }
@@ -390,20 +393,20 @@ final class WorldObjects {
     return p.id;
   }
 
-  void setWarp(String name, Location at) {
+  public void setWarp(String name, Location at) {
     data.warps.put(name, Loc.of(at));
     data.save();
     rebuild();
   }
 
-  void remove(String id) {
+  public void remove(String id) {
     if (data.npcs.remove(id) != null || data.portals.remove(id) != null || data.warps.remove(id) != null) {
       data.save();
       rebuild();
     }
   }
 
-  void moveNpc(String id, Location to) {
+  public void moveNpc(String id, Location to) {
     Npc n = data.npcs.get(id);
     if (n != null) {
       n.loc = Loc.of(to);
@@ -412,7 +415,7 @@ final class WorldObjects {
     }
   }
 
-  void setNpcSkin(String id, String skin) {
+  public void setNpcSkin(String id, String skin) {
     Npc n = data.npcs.get(id);
     if (n != null) {
       n.skin = skin;
@@ -421,7 +424,7 @@ final class WorldObjects {
     }
   }
 
-  void setTarget(String id, Target t) {
+  public void setTarget(String id, Target t) {
     Npc n = data.npcs.get(id);
     Portal p = data.portals.get(id);
     if (n != null) {
@@ -436,7 +439,7 @@ final class WorldObjects {
   }
 
   /** Portal, in dem der Spieler gerade steht (oder null). */
-  Portal portalAt(Location l) {
+  public Portal portalAt(Location l) {
     for (Portal p : data.portals.values()) {
       if (p.contains(l)) {
         return p;
@@ -446,7 +449,7 @@ final class WorldObjects {
   }
 
   /** Nächster NPC im Umkreis von 4 Blöcken (oder null). */
-  Npc npcNear(Location l) {
+  public Npc npcNear(Location l) {
     Npc best = null;
     double bestD = 16;
     for (Npc n : data.npcs.values()) {
