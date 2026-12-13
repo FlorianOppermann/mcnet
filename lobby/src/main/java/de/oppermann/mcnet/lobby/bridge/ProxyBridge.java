@@ -66,7 +66,7 @@ public final class ProxyBridge {
       if ("refresh".equals(res.get("event"))) {
         plugin.withMeta(p, m -> { });
       } else if ("setup".equals(res.get("event"))) {
-        plugin.menus().openSetup(p);
+        plugin.menus().setupMenus().openSetup(p);
       }
       return;
     }

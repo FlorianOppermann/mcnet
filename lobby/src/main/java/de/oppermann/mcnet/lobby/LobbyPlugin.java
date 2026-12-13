@@ -96,7 +96,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     messenger.registerIncomingPluginChannel(this, CHANNEL, this);
     Bukkit.getPluginManager().registerEvents(this, this);
 
-    command("menu", (s, a) -> menus.openServers(s));
+    command("menu", (s, a) -> menus.serverMenus().openServers(s));
     command("adminmenu", (s, a) -> menus.openAdmin(s));
     command("build", (s, a) -> withAdmin(s, () -> toggleBuild(s)));
     command("lobbyop", (s, a) -> withAdmin(s, () -> {
@@ -191,12 +191,12 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
         try {
           Parkour.Course c = parkour.create(name, p.getLocation());
           p.sendRichMessage(Text.PREFIX + "<green>Strecke „" + Text.esc(c.name) + "“ angelegt – der Start liegt da, wo du stehst.");
-          menus.openCourse(p, c.id);
+          menus.parkourMenus().openCourse(p, c.id);
         } catch (IllegalArgumentException e) {
           p.sendRichMessage(Text.PREFIX + "<red>" + Text.esc(e.getMessage()));
         }
       });
-      default -> menus.openParkour(p);
+      default -> menus.parkourMenus().openParkour(p);
     }
   }
 
@@ -496,7 +496,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     if (setupShown.add(p.getUniqueId())) {
       later(() -> {
         if (p.isOnline()) {
-          menus().openSetup(p);
+          menus().setupMenus().openSetup(p);
         }
       }, 40L);
     }
@@ -545,7 +545,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
       }
       if (item.getType() == Material.COMPASS) {
         e.setCancelled(true);
-        menus.openServers(p);
+        menus.serverMenus().openServers(p);
         return;
       }
       if (item.getType() == Material.NETHER_STAR) {

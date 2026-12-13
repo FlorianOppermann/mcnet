@@ -415,7 +415,7 @@ public final class Dialogs {
       return;
     }
     show(p, "<gold>" + name + (ban ? " bannen" : " stummschalten"), List.of(
-        select("duration", "Dauer", Menus.durations(), ban ? "1d" : "1h"),
+        select("duration", "Dauer", MenuSupport.durations(), ban ? "1d" : "1h"),
         text("reason", "Grund <gray>(sieht der Spieler)", "", 200)), ban ? "Bannen" : "Stummschalten", v -> {
           List<String> args = new ArrayList<>(List.of(type, name, val(v, "duration")));
           String reason = val(v, "reason");
