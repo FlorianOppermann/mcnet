@@ -100,6 +100,27 @@ public class DashDemo {
       }
     }
     bridge.setStats(stats);
+    // Spielerstatistik aus den Welten
+    java.util.Random gr = new java.util.Random(11);
+    String[] who = {"PixHD", "Tom", "Lena", "Ben", "Freund1", "Mia"};
+    for (String srvName : new String[] {"survival", "vanilla", "snapshot"}) {
+      for (String n : who) {
+        if (gr.nextInt(4) == 0) continue;
+        java.util.UUID u = java.util.UUID.nameUUIDFromBytes(n.getBytes());
+        Path sf = servers.resolve(srvName + "/world/stats/" + u + ".json");
+        Files.createDirectories(sf.getParent());
+        Files.writeString(sf, SelfTest19.statsJson(gr.nextInt(900), gr.nextInt(40), gr.nextInt(20000), gr.nextInt(120),
+            gr.nextInt(9000), gr.nextInt(50), gr.nextInt(4_000_000), gr.nextInt(3) == 0 ? gr.nextInt(9_000_000) : 0, 0));
+        Path ad = servers.resolve(srvName + "/world/advancements/" + u + ".json");
+        Files.createDirectories(ad.getParent());
+        Files.writeString(ad, SelfTest19.adv(gr.nextInt(60)));
+      }
+    }
+    GameStats gstats = new GameStats(mgr, stats, root.resolve("gamestats.json"), new SelfTest3.NullLogger(), "Europe/Berlin");
+    for (String n : who) gstats.seen(java.util.UUID.nameUUIDFromBytes(n.getBytes()), n);
+    mgr.setGameStats(gstats);
+    gstats.tick();
+    Thread.sleep(1500);
     java.lang.reflect.Field uf = ServerManager.class.getDeclaredField("updates"); uf.setAccessible(true);
     @SuppressWarnings("unchecked") Map<String, Updates.Update> upd = (Map<String, Updates.Update>) uf.get(mgr);
     upd.put("survival", new Updates.Update("version", "1.21.4", "26.3", "26.3"));
@@ -130,6 +151,10 @@ public class DashDemo {
     mc.setWeb(acc, "https://8gb-default.tail1234.ts.net");
     Web web = new Web(Integer.parseInt(a[0]), acc, mgr, mc, bridge, new SelfTest3.NullLogger());
     web.setModpacks(mpk);
+    web.setGameStats(gstats);
+    Web pubWeb = Web.publicMap(Integer.parseInt(a[0]) + 1, null, new SelfTest3.NullLogger());
+    pubWeb.setGameStats(gstats);
+    pubWeb.start();
     web.setTools(tools);
     // Leistung: 7 Tage Beispieldaten
     Monitor mon = new Monitor(mgr, root.resolve("perf"), new SelfTest3.NullLogger());

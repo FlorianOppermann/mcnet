@@ -173,7 +173,9 @@ Die Lobby-Einstellungen liegen in `data/lobby/plugins/mcnet-lobby/lobby.properti
 | `/mc update [server]` | Admins | Updates prüfen bzw. einspielen |
 | `/mc creators [add\|remove <spieler>\|limit <anzahl> <ram>]` | Admins | wer eigene Server erstellen darf |
 | `/mc access <server> [open\|private\|add\|remove]` | Besitzer/Admins | Zugang zu Spieler-Servern |
-| `/mc stats [spieler]` | alle | Spielzeit und Bestenliste |
+| `/stats [spieler]` | alle | Spielzeit, Kills, Tode, Blöcke, Strecken, Fortschritte (auch `/mc stats`) |
+| `/stats top <wert> [server] [woche]` | alle | Rangliste, z. B. `/stats top kills woche`, `/stats top erze survival` |
+| `/mc stats public on\|off` | Admin | öffentliche Statistik-Seite an/aus |
 | `/party invite\|accept\|leave\|kick\|list` · `/pc <text>` | alle | Party, die dem Leiter folgt |
 | `/invite <spieler>` | alle | auf den eigenen aktuellen Server einladen |
 | `/report <spieler> <grund>` | alle | jemanden beim Team melden |
@@ -582,9 +584,31 @@ Dazu meldet mcnet weiterhin **Knoten offline** (gewolltes Herunterfahren über P
 ## Statistik & Bestenliste
 
 Spielzeit pro Spieler und Server, Stoßzeiten (Wochentag × Uhrzeit) und die Tageshöchstwerte der
-letzten 30 Tage stehen im Dashboard unter *Statistik*. `/mc stats` zeigt die eigene Spielzeit.
-Eine **Bestenliste als Hologramm** stellst du in der Lobby auf: Admin-Menü → *Portale, NPCs & Orte*
-→ *Bestenliste hier aufstellen* (Klick auf den Eintrag entfernt sie wieder).
+letzten 30 Tage stehen im Dashboard unter *Statistik*.
+
+**Spielerstatistik aus den Welten:** Minecraft führt pro Spieler Buch (`world/stats`,
+`world/advancements`, ab 26.x `world/players/…`). mcnet liest das alle 10 Minuten von den Servern,
+die gelaufen sind (beim ersten Start einmal von allen), und macht daraus Ranglisten:
+
+- Spielzeit, Mob-Kills, Spieler-Kills, Tode
+- abgebaute Blöcke, davon Erze, platzierte Blöcke
+- Strecke gesamt, zu Fuß, geschwommen, Elytra, Boot, geritten & gefahren
+- Fortschritte (ohne Rezepte)
+
+Jede Rangliste gibt es fürs **ganze Netzwerk** oder **pro Server**, **gesamt** oder für **diese Woche**
+(ab Montag 0 Uhr). In der Woche, in der mcnet anfängt zu zählen, zählt „diese Woche“ erst ab dem
+Update. Wird ein Server gelöscht, verschwinden auch seine Werte.
+
+- **Dashboard** → *Statistik* → *Ranglisten*: Wert, Server und Zeitraum wählen, Klick auf einen
+  Spieler zeigt sein Profil (alle Werte mit Platz, diese Woche, pro Server).
+- **Öffentliche Seite** auf dem Karten-Port: `http://<adresse>:8100/stats/` – Ranglisten,
+  Spitzenreiter und Profile für alle mit dem Link. Ausschalten im Dashboard oder mit
+  `/mc stats public off`. Ohne Live-Karte (`MCNET_MAP_PORT=0`) gibt es die Seite nicht.
+- **Im Spiel:** `/stats [spieler]`, `/stats top <wert> [server] [woche]` – Werte: spielzeit, kills,
+  pvp, tode, abgebaut, erze, platziert, strecke, fuss, schwimmen, elytra, boot, reiten, fortschritte.
+- **Bestenliste als Hologramm** in der Lobby: Admin-Menü → *Portale, NPCs & Orte* → *Bestenliste hier
+  aufstellen* (Klick auf den Eintrag entfernt sie wieder). Sie wechselt jede Minute den Wert
+  (Spielzeit, Kills, Blöcke, Strecke, Fortschritte …), abwechselnd gesamt und diese Woche.
 
 ## Wartungsmodus
 

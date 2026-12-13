@@ -974,7 +974,6 @@ function pageStats() {
     return h('div', { class: 'statrow' }, h('span', { class: 'label' }, label), b, h('span', { class: 'muted small num' }, text));
   };
   action('stats', { full: true }).then(d => {
-    const maxP = d.players.length ? d.players[0].seconds : 0;
     const maxS = d.servers.length ? d.servers[0].seconds : 0;
     const maxHeat = Math.max(0.1, ...d.heat);
     const heat = h('div', { class: 'heat' });
@@ -999,9 +998,8 @@ function pageStats() {
         h('div', { class: 'card stat' }, h('span', { class: 'muted small' }, 'Spieler insgesamt'), h('b', {}, d.totalPlayers)),
         h('div', { class: 'card stat' }, h('span', { class: 'muted small' }, 'Heute aktiv'), h('b', {}, d.today)),
         h('div', { class: 'card stat' }, h('span', { class: 'muted small' }, 'Gespielt insgesamt'), h('b', {}, dur(d.totalSeconds)))),
-      h('h2', {}, 'Bestenliste'),
-      h('div', { class: 'card' }, d.players.length ? d.players.map((p, i) =>
-        barRow((i + 1) + '. ' + p.name, p.seconds, maxP, dur(p.seconds) + (p.favorite ? ' · meist ' + p.favorite : ''))) : h('div', { class: 'muted' }, 'Noch keine Daten.')),
+      h('h2', {}, 'Ranglisten'),
+      rankings(barRow),
       h('h2', {}, 'Beliebteste Server'),
       h('div', { class: 'card' }, d.servers.length ? d.servers.map(x => barRow(x.name, x.seconds, maxS, dur(x.seconds))) : h('div', { class: 'muted' }, 'Noch keine Daten.')),
       h('h2', {}, 'Stoßzeiten'),
@@ -1010,6 +1008,66 @@ function pageStats() {
       h('div', { class: 'card' }, h('p', { class: 'muted small' }, 'Höchste Zahl gleichzeitig online pro Tag.'), daysBox));
   }).catch(e => wrap.replaceChildren(h('div', { class: 'err' }, e.message)));
   return [h('h1', {}, 'Statistik'), h('div', { class: 'sub' }, 'Wer spielt wann und wo'), wrap];
+}
+
+/** Ranglisten aus den Welten (Kills, Blöcke, Strecke …) – pro Server/Netzwerk, gesamt/Woche, mit Spielerprofil. */
+function rankings(barRow) {
+  const st = { metric: 'playtime', server: '*', period: 'total' };
+  const metricSel = h('select', { class: 'fit' });
+  const serverSel = h('select', { class: 'fit' });
+  const periodSel = h('select', { class: 'fit' }, h('option', { value: 'total' }, 'Gesamt'), h('option', { value: 'week' }, 'Diese Woche'));
+  const playerSel = h('select', { class: 'fit' });
+  const board = h('div', {}, h('div', { class: 'muted' }, 'Lädt …'));
+  const profile = h('div', { class: 'card hidden' });
+  const pub = h('div', { class: 'settings-row' });
+  const q = (op, params) => api('/api/gamestats?' + new URLSearchParams(Object.assign({ op }, params || {})));
+  const load = () => q('top', { metric: st.metric, server: st.server, period: st.period, n: 25 }).then(d => {
+    const max = d.rows.length ? d.rows[0].value : 0;
+    board.replaceChildren(...(d.rows.length ? d.rows.map((r, i) => {
+      const row = barRow((i + 1) + '. ' + r.name, r.value, max, r.text);
+      row.classList.add('clickable');
+      row.addEventListener('click', () => openPlayer(r.name));
+      return row;
+    }) : [h('div', { class: 'muted' }, 'Noch keine Daten.')]));
+  }).catch(e => board.replaceChildren(h('div', { class: 'err' }, e.message)));
+  const openPlayer = name => {
+    profile.classList.remove('hidden');
+    profile.replaceChildren(h('div', { class: 'muted' }, 'Lädt …'));
+    q('player', { name }).then(p => {
+      const cols = p.metrics.filter(m => m.total > 0);
+      profile.replaceChildren(
+        h('div', { class: 'row between' }, h('h3', {}, p.name), h('button', { class: 'btn small', onclick: () => profile.classList.add('hidden') }, 'Schließen')),
+        h('div', { class: 'statgrid' }, ...cols.map(m => h('div', { class: 'card stat' },
+          h('span', { class: 'muted small' }, m.label + (m.rank ? ' · Platz ' + m.rank : '')), h('b', {}, m.totalText),
+          m.week > 0 ? h('span', { class: 'muted small' }, 'diese Woche ' + m.weekText) : null))),
+        p.servers.length ? h('div', { class: 'tablecard' }, h('table', { class: 'perf statsrv' },
+          h('thead', {}, h('tr', {}, h('th', {}, 'Server'), ...cols.map(m => h('th', {}, m.label)))),
+          h('tbody', {}, ...p.servers.map(x => h('tr', {}, h('td', {}, x.server), ...cols.map(m => h('td', { class: 'right' }, x.values[m.id]))))))) : null);
+    }).catch(e => profile.replaceChildren(h('div', { class: 'err' }, e.message)));
+  };
+  const renderPub = m => {
+    const cb = h('input', { type: 'checkbox' });
+    cb.checked = !!m.public;
+    cb.addEventListener('change', () => api('/api/gamestats', { method: 'POST', json: { public: cb.checked } })
+      .then(r => { toast('Öffentliche Statistik-Seite ' + (r.public ? 'an' : 'aus')); m.public = r.public; renderPub(m); })
+      .catch(e => toast(e.message, 'err')));
+    pub.replaceChildren(h('label', { class: 'checkline' }, cb, ' Öffentliche Seite (für alle mit dem Link)'),
+      m.publicUrl && m.public ? h('a', { href: m.publicUrl, target: '_blank', rel: 'noopener' }, m.publicUrl)
+        : h('span', { class: 'muted small' }, m.publicUrl ? 'aus' : 'braucht die Live-Karte (Karten-Port)'),
+      h('span', { class: 'muted small' }, m.lastScan ? 'Welten gelesen: ' + new Date(m.lastScan).toLocaleString('de-DE') : 'Welten werden zum ersten Mal gelesen …'));
+  };
+  q('meta').then(m => {
+    metricSel.replaceChildren(...m.metrics.map(x => h('option', { value: x.id }, x.label)));
+    serverSel.replaceChildren(h('option', { value: '*' }, 'Ganzes Netzwerk'), ...m.servers.map(x => h('option', { value: x }, x)));
+    playerSel.replaceChildren(h('option', { value: '' }, 'Spieler ansehen …'), ...m.players.map(x => h('option', { value: x }, x)));
+    renderPub(m);
+    load();
+  }).catch(e => board.replaceChildren(h('div', { class: 'err' }, e.message)));
+  metricSel.addEventListener('change', () => { st.metric = metricSel.value; load(); });
+  serverSel.addEventListener('change', () => { st.server = serverSel.value; load(); });
+  periodSel.addEventListener('change', () => { st.period = periodSel.value; load(); });
+  playerSel.addEventListener('change', () => { if (playerSel.value) openPlayer(playerSel.value); playerSel.value = ''; });
+  return h('div', {}, h('div', { class: 'card' }, pub, h('div', { class: 'row filters' }, metricSel, serverSel, periodSel, playerSel), board), profile);
 }
 
 // ---------- Knoten

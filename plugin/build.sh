@@ -22,6 +22,7 @@ javac --release 21 -Xlint:all -Xlint:-processing -Xlint:-serial -Werror -encodin
 cp src/main/resources/velocity-plugin.json "$OUT/classes/"
 cp -r src/main/resources/web "$OUT/classes/web"
 cp -r src/main/resources/map "$OUT/classes/map"
+cp -r src/main/resources/stats "$OUT/classes/stats"
 
 jar --create --file "$OUT/mcnet-velocity.jar" -C "$OUT/classes" .
 echo "OK: $OUT/mcnet-velocity.jar"

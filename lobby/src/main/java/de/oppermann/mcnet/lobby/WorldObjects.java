@@ -98,7 +98,12 @@ final class WorldObjects {
   private int statusCalls;
 
   static String boardText(List<Object> top) {
-    StringBuilder b = new StringBuilder("<gold><b>⭐ Bestenliste ⭐</b></gold>\n<gray>Spielzeit im Netzwerk</gray>");
+    return boardText(null, top);
+  }
+
+  static String boardText(String title, List<Object> top) {
+    StringBuilder b = new StringBuilder("<gold><b>⭐ Bestenliste ⭐</b></gold>\n<gray>")
+        .append(title == null ? "Spielzeit im Netzwerk" : Text.esc(title)).append("</gray>");
     int rank = 1;
     for (Object o : top) {
       Map<String, Object> e = Json.obj(o);
@@ -190,7 +195,7 @@ final class WorldObjects {
     });
     if (!data.boards.isEmpty() && statusCalls++ % 12 == 0) { // etwa jede Minute
       plugin.bridge().request(carrier, "stats", null, d -> {
-        boardText = boardText(Json.arr(d.get("top")));
+        boardText = boardText(d.get("title") == null ? null : String.valueOf(d.get("title")), Json.arr(d.get("top")));
         maintain();
       });
     }

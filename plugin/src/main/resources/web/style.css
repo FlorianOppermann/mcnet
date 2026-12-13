@@ -251,3 +251,14 @@ textarea { width: 100%; font: inherit; }
 .card + .card.form { margin-top: 14px; }
 .wide-numin { width: 180px !important; }
 select.fit { width: auto !important; flex: 0 0 auto; }
+/* ---------- Ranglisten (Spielerstatistik) */
+.settings-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 10px; }
+.row.filters { margin-bottom: 8px; }
+.row.between { justify-content: space-between; }
+.statrow.clickable { cursor: pointer; border-radius: 6px; }
+.statrow.clickable:hover { background: var(--panel2); }
+.statgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.statgrid .card.stat { margin: 0; }
+table.perf.statsrv tbody tr { cursor: default; }
+table.perf.statsrv th:not(:first-child) { text-align: right; }
+.statgrid .card.stat { min-height: 0; padding: 10px 12px; min-width: 0; }

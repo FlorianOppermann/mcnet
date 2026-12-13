@@ -27,7 +27,7 @@ import com.velocitypowered.api.proxy.server.ServerPing;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 
-@Plugin(id = "mcnet", name = "mcnet", version = "0.20.0",
+@Plugin(id = "mcnet", name = "mcnet", version = "0.21.0",
     description = "Minecraft-Server on the go: dynamische Server per Docker",
     authors = {"Florian Oppermann"})
 public final class McNetPlugin {
@@ -90,6 +90,9 @@ public final class McNetPlugin {
     Stats stats = new Stats(dataDir.resolve("stats.json"), log, cfg.timezone());
     this.stats = stats;
     mc.setStats(stats);
+    GameStats gameStats = new GameStats(mgr, stats, dataDir.resolve("gamestats.json"), log, cfg.timezone());
+    this.gameStats = gameStats;
+    mgr.setGameStats(gameStats);
     Party party = new Party(proxy, mgr);
     this.party = party;
     bridge = new LobbyBridge(mgr, mc, st, log);
@@ -107,6 +110,7 @@ public final class McNetPlugin {
     cm.register(cm.metaBuilder("mc").aliases("mcnet").plugin(this).build(), mc);
     cm.register(cm.metaBuilder("lobby").aliases("hub").plugin(this).build(),
         new McCommand.LobbyCommand(mc));
+    cm.register(cm.metaBuilder("stats").aliases("statistik").plugin(this).build(), new McCommand.StatsCommand(mc));
     NetworkChat nc = new NetworkChat(proxy, st);
     chat = nc;
     cm.register(cm.metaBuilder("msg").aliases("tell", "w", "whisper").plugin(this).build(),
@@ -154,6 +158,12 @@ public final class McNetPlugin {
     proxy.getScheduler().buildTask(this, () -> {
       stats.tick(proxy.getAllPlayers().stream().map(Player::getUsername).toList(), System.currentTimeMillis());
       stats.save();
+      try {
+        gameStats.tick();
+      } catch (RuntimeException ex) {
+        log.warn("Spielerstatistik: " + ex.getMessage());
+      }
+      gameStats.save();
     }).delay(60, TimeUnit.SECONDS).repeat(60, TimeUnit.SECONDS).schedule();
     // erste Update-Prüfung kurz nach dem Start
     proxy.getScheduler().buildTask(this, () -> java.util.concurrent.CompletableFuture.runAsync(mgr::checkUpdates))
@@ -184,6 +194,7 @@ public final class McNetPlugin {
     try {
       Web w = Web.publicMap(port, m, log);
       w.setModpacks(mgr.modpacks());
+      w.setGameStats(mgr.gameStats());
       w.start();
       mapWeb = w;
       log.info("Live-Karte läuft auf Port " + port + (m.url() == null ? "" : " – " + m.url()));
@@ -228,6 +239,7 @@ public final class McNetPlugin {
       w.setTools(tools);
       w.setMap(liveMap);
       w.setModpacks(mgr.modpacks());
+      w.setGameStats(mgr.gameStats());
       w.setMonitor(monitor);
       w.start();
       web = w;
@@ -368,6 +380,7 @@ public final class McNetPlugin {
   }
 
   private volatile Stats stats;
+  private volatile GameStats gameStats;
   private volatile Party party;
   private volatile ModTools tools;
 
@@ -377,6 +390,10 @@ public final class McNetPlugin {
     Stats s = stats;
     if (s != null) {
       s.connected(e.getPlayer().getUniqueId(), e.getPlayer().getUsername(), server, System.currentTimeMillis());
+    }
+    GameStats gs = gameStats;
+    if (gs != null) {
+      gs.seen(e.getPlayer().getUniqueId(), e.getPlayer().getUsername());
     }
     Party pt = party;
     if (pt != null) {
@@ -402,6 +419,10 @@ public final class McNetPlugin {
     if (st0 != null) {
       st0.disconnectAll(System.currentTimeMillis());
       st0.save();
+    }
+    GameStats gs0 = gameStats;
+    if (gs0 != null) {
+      gs0.save();
     }
     Monitor mon = monitor;
     if (mon != null) {

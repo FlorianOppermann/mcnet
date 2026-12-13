@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 rm -rf build-test && mkdir build-test
 javac --release 21 -encoding UTF-8 -nowarn -cp plugin/build/stubs -d build-test \
   $(find plugin/src/main/java test/de -name '*.java')
-cp -r plugin/src/main/resources/web plugin/src/main/resources/map build-test/
+cp -r plugin/src/main/resources/web plugin/src/main/resources/map plugin/src/main/resources/stats build-test/
 
 failed=0
 for f in $(ls test/de/oppermann/mcnet/SelfTest*.java | sort -V); do

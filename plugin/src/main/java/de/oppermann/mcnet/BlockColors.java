@@ -364,6 +364,14 @@ final class BlockColors {
     return PLAINS;
   }
 
+  /** Ist das ein bekannter Vanilla-Block (für "platzierte Blöcke" in der Spielerstatistik)? */
+  static boolean knownBlock(String name) {
+    if (name == null || !name.startsWith("minecraft:")) {
+      return false;
+    }
+    return EXACT.containsKey(name.substring(10));
+  }
+
   /** Farbe für "minecraft:stone", "create:andesite_casing" usw. */
   static Info of(String name) {
     if (name == null) {

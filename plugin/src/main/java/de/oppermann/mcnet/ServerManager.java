@@ -442,6 +442,16 @@ final class ServerManager {
     return modpacks;
   }
 
+  private volatile GameStats gameStats;
+
+  void setGameStats(GameStats g) {
+    this.gameStats = g;
+  }
+
+  GameStats gameStats() {
+    return gameStats;
+  }
+
   void setPacks(Packs p) {
     this.packs = p;
   }
@@ -1436,6 +1446,10 @@ final class ServerManager {
       Modpacks mp = modpacks;
       if (mp != null) {
         mp.forget(s.name);
+      }
+      GameStats gs = gameStats;
+      if (gs != null) {
+        gs.forget(s.name);
       }
       log.info("Server " + s.name + " gelöscht");
       emit("🗑 **" + s.name + "** wurde gelöscht", null);

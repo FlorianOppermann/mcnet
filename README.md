@@ -32,6 +32,9 @@ Players ──► Velocity (25565) ──► Lobby (Paper)
 - **Your own server jar** – upload any jar in the dashboard or pass a link (`/mc create x custom
   jar=https://…`). Paper/Purpur/Fabric jars run behind the proxy as usual; vanilla, Spigot or Forge
   jars get their own port for direct connections. Paper experimental builds via `channel=experimental`.
+- **Player statistics** from the worlds (kills, deaths, blocks mined/placed, ores, distances, advancements,
+  playtime) – leaderboards per server or network-wide, all-time or this week, in the dashboard, on a
+  public page (`:8100/stats/`), in game (`/stats`, `/stats top kills week`) and as a rotating lobby hologram.
 - **Modpack creator** (dashboard) – build a Fabric/NeoForge/Forge pack from Modrinth (dependencies and
   client/server side handled), upload configs, apply it to the server and hand players a `.mrpack`
   via a secret link for Prism Launcher or the Modrinth App.

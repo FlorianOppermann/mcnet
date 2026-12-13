@@ -24,6 +24,7 @@ public class LobbyTest {
         String bt = WorldObjects.boardText(java.util.List.of(java.util.Map.of("name", "Flo", "text", "2 h"), java.util.Map.of("name", "T<o>m", "text", "5 min")));
     check(bt.contains("1. Flo") && bt.contains("2 h") && bt.contains("2. T\\<o>m") && !bt.contains("noch keine"), "Bestenlisten-Text " + bt);
     check(WorldObjects.boardText(java.util.List.of()).contains("noch keine Daten"), "Leere Bestenliste");
+    check(WorldObjects.boardText("Mob-Kills – diese Woche", java.util.List.of(java.util.Map.of("name", "Mia", "text", "30"))).contains("Mob-Kills – diese Woche</gray>"), "Bestenliste mit wechselndem Titel");
 parkour();
     setup();
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILURES"); System.exit(fails);

@@ -378,6 +378,10 @@ final class LobbyBridge {
         if (admin && Boolean.TRUE.equals(req.get("full"))) {
           return st.summary();
         }
+        GameStats gs = mgr.gameStats();
+        if (gs != null) {
+          return gs.board(boardCounter.getAndIncrement()); // Bestenliste in der Lobby wechselt durch
+        }
         List<Object> top = new ArrayList<>();
         for (Map.Entry<String, Long> e : st.top(10)) {
           top.add(Map.of("name", e.getKey(), "seconds", e.getValue(), "text", Stats.duration(e.getValue())));
@@ -454,6 +458,8 @@ final class LobbyBridge {
   }
 
   private volatile Stats stats;
+
+  private final java.util.concurrent.atomic.AtomicInteger boardCounter = new java.util.concurrent.atomic.AtomicInteger();
 
   void setStats(Stats s) {
     this.stats = s;

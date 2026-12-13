@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spielerstatistik</title>
+<link rel="stylesheet" href="stats.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="block"></span> Spielerstatistik</div>
+  <nav><a href="/map/">Live-Karte</a></nav>
+</header>
+<main>
+  <section class="controls">
+    <label>Wert <select id="metric"></select></label>
+    <label>Server <select id="server"></select></label>
+    <div class="seg" id="period">
+      <button data-p="total" class="on">Gesamt</button>
+      <button data-p="week">Diese Woche</button>
+    </div>
+    <label class="find">Spieler <input id="find" list="names" placeholder="Name suchen …" autocomplete="off"></label>
+    <datalist id="names"></datalist>
+  </section>
+
+  <section id="profile" class="panel hidden"></section>
+
+  <section class="grid">
+    <div class="panel">
+      <h2 id="boardTitle">Rangliste</h2>
+      <ol id="board" class="board"></ol>
+    </div>
+    <div class="panel">
+      <h2 id="hlTitle">Spitzenreiter</h2>
+      <div id="highlights" class="highlights"></div>
+    </div>
+  </section>
+  <p class="foot" id="foot"></p>
+</main>
+<script src="stats.js"></script>
+</body>
+</html>

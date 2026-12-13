@@ -65,6 +65,40 @@ final class Web {
     this.modpacks = m;
   }
 
+  private volatile GameStats gameStats;
+
+  void setGameStats(GameStats g) {
+    this.gameStats = g;
+  }
+
+  /** Dashboard: GET ?op=meta|top|player (wie die öffentliche Seite), POST {public: bool}. */
+  private Response gameStatsApi(Request req) throws IOException {
+    GameStats gs = gameStats;
+    if (gs == null) {
+      return Response.error(503, "Spielerstatistik ist noch nicht bereit.");
+    }
+    if (req.method.equals("POST")) {
+      Map<String, Object> b = req.json();
+      boolean on = Boolean.TRUE.equals(b.get("public"));
+      gs.setPublicPage(on);
+      gs.save();
+      rec(req.user, "stats", "public", on ? "on" : "off");
+      return Response.json(Map.of("public", on));
+    }
+    String op = req.q("op") == null ? "meta" : req.q("op");
+    Response r = gs.api(op, req.query);
+    if (r.status == 200 && op.equals("meta") && r.body != null) {
+      Map<String, Object> m = new LinkedHashMap<>(Json.obj(Json.parse(new String(r.body, java.nio.charset.StandardCharsets.UTF_8))));
+      LiveMap lm = map;
+      String u = lm == null ? null : lm.url();
+      if (u != null) {
+        m.put("publicUrl", u.replaceFirst("map/$", "") + "stats/");
+      }
+      return Response.json(m);
+    }
+    return r;
+  }
+
   void setTools(ModTools t) {
     this.tools = t;
   }
@@ -417,6 +451,10 @@ final class Web {
       if (mp != null && p.startsWith("/pack/") && req.method.equals("GET")) {
         return mp.serve(p);
       }
+      GameStats gs = gameStats;
+      if (gs != null && (p.equals("/stats") || p.startsWith("/stats/")) && req.method.equals("GET")) {
+        return gs.servePublic(p, req.query);
+      }
       return m != null && (p.equals("/map") || p.startsWith("/map/")) ? m.handle(req, true)
           : Response.error(404, "Nicht gefunden");
     }
@@ -489,6 +527,7 @@ final class Web {
       case "/api/backups" -> backups(req);
       case "/api/packs" -> packs(req);
       case "/api/modpack" -> modpack(req);
+      case "/api/gamestats" -> gameStatsApi(req);
       case "/api/nodes" -> nodes();
       case "/api/perf" -> Response.json(monitor().overview());
       case "/api/perf/series" -> Response.json(monitor().seriesJson(req.q("kind"), req.q("name"), req.q("range")));

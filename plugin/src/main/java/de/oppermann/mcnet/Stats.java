@@ -267,6 +267,34 @@ final class Stats {
     return copy;
   }
 
+  /** Spielzeit je Spieler (klein geschrieben) und Server in Sekunden, laufende Sitzungen eingerechnet. */
+  synchronized Map<String, Map<String, Long>> playtimes() {
+    long now = System.currentTimeMillis();
+    Map<String, Map<String, Long>> out = new HashMap<>();
+    for (Map.Entry<String, PlayerStat> e : players.entrySet()) {
+      out.put(e.getKey(), new HashMap<>(e.getValue().servers));
+    }
+    for (Session s : sessions.values()) {
+      long sec = Math.max(0, (now - s.since()) / 1000);
+      if (sec > 0) {
+        out.computeIfAbsent(s.name().toLowerCase(Locale.ROOT), k -> new HashMap<>()).merge(s.server(), sec, Long::sum);
+      }
+    }
+    return out;
+  }
+
+  /** Name in richtiger Schreibweise, null wenn unbekannt. */
+  synchronized String displayName(String lower) {
+    PlayerStat p = players.get(lower);
+    return p == null ? null : p.name;
+  }
+
+  /** Zuerst gesehen (ms), 0 wenn unbekannt. */
+  synchronized long firstSeen(String lower) {
+    PlayerStat p = players.get(lower);
+    return p == null ? 0 : p.first;
+  }
+
   /** Alles fürs Dashboard. */
   synchronized Map<String, Object> summary() {
     long now = System.currentTimeMillis();
