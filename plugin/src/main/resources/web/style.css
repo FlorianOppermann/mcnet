@@ -238,3 +238,7 @@ table.perf .badge { margin-left: 6px; }
 .card.highlight .bar { margin-top: 8px; }
 .checkline { display: flex; gap: 8px; align-items: center; font-weight: normal; }
 .checkline input { width: auto; margin: 0; }
+table.perf td.right { text-align: right; }
+.card.settings .row select, .card.settings .row input[type=time] { width: auto; min-width: 180px; }
+.card.settings h3 + p { margin-top: 2px; }
+.card.settings .row + h3 { margin-top: 18px; }

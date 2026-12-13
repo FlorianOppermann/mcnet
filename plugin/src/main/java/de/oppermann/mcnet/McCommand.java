@@ -26,9 +26,10 @@ final class McCommand implements SimpleCommand {
   private static final List<String> ADMIN_SUBS = List.of("create", "wizard", "start", "stop",
       "delete", "logs", "whitelist", "admins", "settings", "set", "motd", "op", "chat", "discord",
       "template", "clone", "reset", "map", "plugins", "restart", "always", "web", "nodes", "access", "creators",
-      "move", "update", "maintenance", "team", "log", "livemap", "setup", "pregen");
+      "move", "update", "maintenance", "team", "log", "livemap", "setup", "pregen", "backup", "backups");
   private static final Set<String> NAME_SUBS = Set.of("join", "start", "stop", "delete", "logs", "info",
-      "clone", "reset", "map", "plugins", "restart", "always", "access", "move", "update", "maintenance", "pregen");
+      "clone", "reset", "map", "plugins", "restart", "always", "access", "move", "update", "maintenance", "pregen",
+      "backup");
   static final List<String> VERSION_HINTS =
       List.of("latest", "26.3", "26.1", "1.21.4", "1.21.1", "1.20.1", "1.19.2", "1.16.5");
   /** Java-Namen und Bedrock-Namen mit Floodgate-Präfix ("."). */
@@ -261,6 +262,16 @@ final class McCommand implements SimpleCommand {
         case "setup", "einrichtung" -> {
           if (requireAdmin(src)) {
             setupCmd(src, a);
+          }
+        }
+        case "backup", "sicherung" -> {
+          if (requireAdmin(src)) {
+            backup(src, a);
+          }
+        }
+        case "backups", "sicherungen" -> {
+          if (requireAdmin(src)) {
+            backups(src, a);
           }
         }
         case "nodes", "node", "knoten" -> {
@@ -518,6 +529,19 @@ final class McCommand implements SimpleCommand {
       case "pregen", "vorgenerieren" -> {
         return has(a, 2, "stop") ? new String[] {"pregen stop", a1, null} : null;
       }
+      case "backup", "sicherung" -> {
+        if (has(a, 2, "restore", "einspielen")) {
+          return a.length > 4 && a[4].equalsIgnoreCase("confirm") ? new String[] {"backup restore", a1, a[3]} : null;
+        }
+        if (has(a, 2, "auto")) {
+          return new String[] {"backup auto", a1, a.length > 3 ? a[3] : null};
+        }
+        return a.length <= 2 || has(a, 2, "now", "jetzt") ? new String[] {"backup", a1, null} : null;
+      }
+      case "backups", "sicherungen" -> {
+        return has(a, 1, "schedule", "zeitplan", "node", "knoten", "ort", "now", "jetzt")
+            ? new String[] {"backups " + a1, null, a.length > 2 ? a[2] : null} : null;
+      }
       case "update", "updates" -> {
         return has(a, 2, "confirm") ? new String[] {"update", a1, null} : null;
       }
@@ -720,6 +744,8 @@ final class McCommand implements SimpleCommand {
       l.add(cmd("/mc restart <server> [sek]", "Neustart mit Countdown"));
       l.add(cmd("/mc always <server> on|off", "Server immer an lassen"));
       l.add(cmd("/mc pregen <server> [stop]", "Stand der Chunk-Vorgenerierung / abbrechen"));
+      l.add(cmd("/mc backup <server> [list|restore <nr>|auto on|off]", "Backup jetzt / auflisten / einspielen"));
+      l.add(cmd("/mc backups [schedule <zeit>|node <knoten>|now]", "Backup-Zeitplan und -Ort"));
     }
     send(src, l);
   }
@@ -1338,6 +1364,170 @@ final class McCommand implements SimpleCommand {
             + "<click:run_command:'/mc pregen " + name + " stop'><red>[abbrechen]</red></click>"));
   }
 
+  private Backups backupsOrFail() {
+    Backups b = mgr.backups();
+    if (b == null) {
+      throw new UserException("Backups sind noch nicht bereit.");
+    }
+    return b;
+  }
+
+  private static final java.time.format.DateTimeFormatter BACKUP_TIME =
+      java.time.format.DateTimeFormatter.ofPattern("dd.MM. HH:mm");
+
+  String backupLabel(Backups.Entry e) {
+    String when = java.time.Instant.ofEpochMilli(e.time()).atZone(java.time.ZoneId.of(mgr.settings().timezone()))
+        .format(BACKUP_TIME);
+    String kind = switch (e.kind()) {
+      case "auto" -> "automatisch";
+      case "manual" -> "manuell";
+      default -> "vor Wiederherstellung";
+    };
+    return when + " · " + kind + " · " + Backups.size(e.size()) + " · " + e.node();
+  }
+
+  /** /mc backup &lt;server&gt; [list|restore &lt;nr|datei&gt; [confirm]|auto on|off]. */
+  private void backup(CommandSource src, String[] a) {
+    String usage = "/mc backup <server> [list|restore <nr>|auto on|off]";
+    String name = arg(a, 1, usage).toLowerCase(Locale.ROOT);
+    if (mgr.get(name) == null) {
+      throw new UserException("Server gibt es nicht. (Einstellungen: /mc backups)");
+    }
+    Backups b = backupsOrFail();
+    String op = a.length > 2 ? a[2].toLowerCase(Locale.ROOT) : "now";
+    switch (op) {
+      case "now", "jetzt" -> {
+        src.sendRichMessage(Msg.info("Backup von <aqua>" + name + "</aqua> läuft …"));
+        b.create(name, "manual", m -> src.sendRichMessage(Msg.info(Msg.esc(m)))).whenComplete((e, err) ->
+            src.sendRichMessage(err == null ? Msg.ok("Backup fertig: " + Msg.esc(backupLabel(e))
+                + " <click:run_command:'/mc backup " + name + " list'><gray>[alle anzeigen]</gray></click>")
+                : Msg.error(Msg.describe(err))));
+      }
+      case "list", "liste" -> CompletableFuture.supplyAsync(() -> {
+        try {
+          return b.list(name);
+        } catch (java.io.IOException e) {
+          throw new UserException("Backups nicht lesbar: " + e.getMessage());
+        }
+      }).whenComplete((list, err) -> {
+        if (err != null) {
+          src.sendRichMessage(Msg.error(Msg.describe(err)));
+          return;
+        }
+        if (list.isEmpty()) {
+          src.sendRichMessage(Msg.info("Noch keine Backups von " + name + ". "
+              + "<click:run_command:'/mc backup " + name + "'><green>[Jetzt sichern]</green></click>"));
+          return;
+        }
+        List<String> l = new ArrayList<>();
+        l.add("<gold>Backups von " + name + "</gold> <gray>(die letzten " + Backups.KEEP + " bleiben)</gray>");
+        for (int i = 0; i < list.size(); i++) {
+          Backups.Entry e = list.get(i);
+          l.add(" <white>" + (i + 1) + ".</white> " + Msg.esc(backupLabel(e)) + " <click:suggest_command:'/mc backup "
+              + name + " restore " + (i + 1) + " confirm'><yellow>[einspielen]</yellow></click>");
+        }
+        send(src, l);
+      });
+      case "restore", "einspielen" -> {
+        if (a.length < 4) {
+          throw new UserException("Benutzung: /mc backup " + name + " restore <nr> confirm – Nummern: /mc backup "
+              + name + " list");
+        }
+        String which = a[3];
+        boolean confirm = a.length > 4 && a[4].equalsIgnoreCase("confirm");
+        CompletableFuture.supplyAsync(() -> {
+          try {
+            List<Backups.Entry> list = b.list(name);
+            if (which.matches("\\d+")) {
+              int i = Integer.parseInt(which) - 1;
+              if (i < 0 || i >= list.size()) {
+                throw new UserException("Backup Nr. " + which + " gibt es nicht – /mc backup " + name + " list");
+              }
+              return list.get(i);
+            }
+            return list.stream().filter(e -> e.file().equals(which)).findFirst()
+                .orElseThrow(() -> new UserException("Backup " + which + " gibt es nicht."));
+          } catch (java.io.IOException e) {
+            throw new UserException("Backups nicht lesbar: " + e.getMessage());
+          }
+        }).thenCompose(e -> {
+          if (!confirm) {
+            src.sendRichMessage(Msg.info("<yellow>" + name + "</yellow> auf den Stand <white>" + Msg.esc(backupLabel(e))
+                + "</white> zurücksetzen? Der aktuelle Stand wird vorher gesichert"
+                + (mgr.get(name).running ? ", der Server wird dafür gestoppt" : "") + ". "
+                + "<click:run_command:'/mc backup " + name + " restore " + e.file() + " confirm'><red>[Ja, einspielen]</red></click>"));
+            return CompletableFuture.completedFuture((Backups.Entry) null);
+          }
+          src.sendRichMessage(Msg.info("Spiele Backup in <aqua>" + name + "</aqua> ein …"));
+          return b.restore(name, e.file(), m -> src.sendRichMessage(Msg.info(Msg.esc(m))));
+        }).whenComplete((e, err) -> {
+          if (err != null) {
+            src.sendRichMessage(Msg.error(Msg.describe(err)));
+          } else if (e != null) {
+            src.sendRichMessage(Msg.ok(name + " steht wieder auf " + Msg.esc(backupLabel(e)) + ". "
+                + "<click:run_command:'/mc start " + name + "'><green>[Starten]</green></click>"));
+            mgr.event("⏪ **" + name + "** wurde auf das Backup vom " + backupLabel(e).split(" · ")[0] + " zurückgesetzt");
+          }
+        });
+      }
+      case "auto" -> {
+        if (a.length < 4 || !(a[3].equalsIgnoreCase("on") || a[3].equalsIgnoreCase("off"))) {
+          throw new UserException("Benutzung: /mc backup " + name + " auto on|off");
+        }
+        boolean on = a[3].equalsIgnoreCase("on");
+        state.setBackupExcluded(name, !on);
+        src.sendRichMessage(Msg.ok(name + (on ? " wird beim Zeitplan mitgesichert." : " wird beim Zeitplan übersprungen.")));
+      }
+      default -> throw new UserException("Benutzung: " + usage);
+    }
+  }
+
+  /** /mc backups [schedule &lt;off|HH:MM|6h&gt;|node &lt;knoten|default&gt;|now]. */
+  private void backups(CommandSource src, String[] a) {
+    Backups b = backupsOrFail();
+    String op = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "status";
+    switch (op) {
+      case "schedule", "zeitplan" -> {
+        if (a.length < 3) {
+          throw new UserException("Benutzung: /mc backups schedule off|04:30|6h");
+        }
+        b.setSchedule(a[2]);
+        src.sendRichMessage(Msg.ok("Backup-Zeitplan: " + Backups.describeSchedule(state.backupSchedule())
+            + (state.backupSchedule() == null ? "" : " – gesichert werden Server, die seitdem liefen.")));
+      }
+      case "node", "knoten", "ort" -> {
+        if (a.length < 3) {
+          throw new UserException("Benutzung: /mc backups node <knoten>|default");
+        }
+        b.setNode(a[2]);
+        src.sendRichMessage(Msg.ok(state.backupNode() == null
+            ? "Backups liegen jeweils auf dem Knoten des Servers."
+            : "Neue Backups landen auf " + state.backupNode() + "."));
+      }
+      case "now", "jetzt" -> src.sendRichMessage(b.runNow()
+          ? Msg.ok("Sichere alle Server nacheinander – Ergebnis kommt im Feed/Discord.")
+          : Msg.error("Es läuft schon ein Backup-Durchlauf."));
+      default -> {
+        String last = state.backupLastRun() == 0 ? "noch nie" : java.time.Instant.ofEpochMilli(state.backupLastRun())
+            .atZone(java.time.ZoneId.of(mgr.settings().timezone())).format(BACKUP_TIME);
+        send(src, List.of(
+            "<gold>Backups</gold>",
+            " <gray>Zeitplan:</gray> <white>" + Backups.describeSchedule(state.backupSchedule()) + "</white>"
+                + (state.restartTime() != null ? " <gray>(täglicher Neustart " + state.restartTime() + ")</gray>" : ""),
+            " <gray>Ort:</gray> <white>" + (state.backupNode() == null ? "Knoten des jeweiligen Servers" : state.backupNode())
+                + "</white>",
+            " <gray>Aufbewahrung:</gray> <white>die letzten " + Backups.KEEP + " je Server</white>",
+            " <gray>Letzter Lauf:</gray> <white>" + last + (b.lastRunSummary == null ? "" : " – " + Msg.esc(b.lastRunSummary))
+                + "</white>",
+            " <gray>Ausgenommen:</gray> <white>" + (state.backupExcludedAll().isEmpty() ? "–"
+                : String.join(", ", state.backupExcludedAll())) + "</white>",
+            " <click:suggest_command:'/mc backups schedule 04:30'><aqua>[Zeitplan]</aqua></click> "
+                + "<click:suggest_command:'/mc backups node '><aqua>[Ort]</aqua></click> "
+                + "<click:run_command:'/mc backups now'><green>[Alle jetzt sichern]</green></click>"));
+      }
+    }
+  }
+
   private void always(CommandSource src, String[] a) {
     String name = arg(a, 1, "/mc always <server> on|off");
     if (mgr.get(name) == null) {
@@ -1916,6 +2106,20 @@ final class McCommand implements SimpleCommand {
       }
       if (sub.equals("pregen") && a.length == 3) {
         return filter(List.of("stop"), last);
+      }
+      if (sub.equals("backup") && a.length == 3) {
+        return filter(List.of("list", "restore", "auto"), last);
+      }
+      if (sub.equals("backup") && a.length == 4 && a[2].equalsIgnoreCase("auto")) {
+        return filter(List.of("on", "off"), last);
+      }
+      if (sub.equals("backups") && a.length == 2) {
+        return filter(List.of("schedule", "node", "now"), last);
+      }
+      if (sub.equals("backups") && a.length == 3 && a[1].equalsIgnoreCase("node")) {
+        List<String> ns = new ArrayList<>(List.of("default"));
+        mgr.nodes().all().forEach(n -> ns.add(n.name));
+        return filter(ns, last);
       }
       if (sub.equals("maintenance") && a.length == 3 && !has(a, 1, "on", "off")) {
         return filter(List.of("on", "off"), last);

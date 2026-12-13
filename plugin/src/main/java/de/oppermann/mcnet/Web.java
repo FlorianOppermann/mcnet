@@ -476,6 +476,7 @@ final class Web {
       case "/api/file" -> file(req);
       case "/api/world" -> world(req);
       case "/api/jar" -> jarUpload(req);
+      case "/api/backups" -> backups(req);
       case "/api/nodes" -> nodes();
       case "/api/perf" -> Response.json(monitor().overview());
       case "/api/perf/series" -> Response.json(monitor().seriesJson(req.q("kind"), req.q("name"), req.q("range")));
@@ -744,6 +745,24 @@ final class Web {
     out.put("software", info.software());
     out.put("version", info.version());
     out.put("size", size);
+    return Response.json(out);
+  }
+
+  /** GET: Einstellungen (ohne server) bzw. Backups eines Servers. Ändern läuft über /mc backup(s). */
+  private Response backups(Request req) throws IOException {
+    Backups b = mgr.backups();
+    if (b == null) {
+      return Response.error(503, "Backups sind noch nicht bereit.");
+    }
+    String name = req.q("server");
+    if (name == null || name.isBlank()) {
+      return Response.json(b.status());
+    }
+    ManagedServer s = server(req);
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("server", s.name);
+    out.put("auto", !mgr.netState().backupExcluded(s.name));
+    out.put("backups", b.list(s.name).stream().map(Backups.Entry::json).toList());
     return Response.json(out);
   }
 

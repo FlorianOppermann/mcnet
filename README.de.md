@@ -68,6 +68,7 @@ Weitere Optionen: `--role main|node`, `--dir`, `--version v0.15.1`, `--zip mcnet
 | `sudo mcnet dashboard` | Tailscale + Web-Dashboard einrichten |
 | `sudo mcnet bedrock` | Bedrock-Crossplay einrichten/aktualisieren |
 | `sudo mcnet config` | `.env` bearbeiten und übernehmen |
+| `/mc backup <server>` · `/mc backups` | Backups (im Spiel/Dashboard, siehe unten) |
 | `sudo mcnet zram [on\|off]` | komprimierten Swap im RAM einrichten (ohne zram im Kernel: 2-GB-Swap-Datei) |
 | `sudo mcnet velocity [stable\|experimental]` | Velocity-Version wählen – `experimental` für ganz neue Minecraft-Versionen |
 | `sudo mcnet node add <code>` · `mcnet node list` · `sudo mcnet node remove <name>` | Knoten verwalten |
@@ -238,6 +239,24 @@ Das Skript stoppt (und deaktiviert auf Wunsch) den alten Dienst, kopiert den Ord
 Befehl, z. B. `/mc create craftoria neoforge 1.21.1 loaderversion=21.1.249 ram=4G`. Welt, Mods und
 Configs bleiben erhalten; mcnet ergänzt nur die Proxy-Mod. Typen dafür: `neoforge`, `forge` (mit
 `loaderversion=`), `fabric`.
+
+### Backups
+
+```
+/mc backup survival                 # jetzt sichern (läuft der Server, im Betrieb)
+/mc backup survival list            # Backups anzeigen
+/mc backup survival restore 2 confirm
+/mc backups schedule 04:30          # täglich; oder 6h, oder off (Standard)
+/mc backups node homelab            # alle Backups auf einem Backup-Knoten sammeln (default = beim Server)
+```
+
+Gesichert wird der ganze Server-Ordner (ohne Logs und `world.old-*`) als `.tar.gz` unter
+`<Server-Ordner>/.backups/<server>/` – standardmäßig auf dem Knoten, auf dem der Server liegt. Laufende
+Server sichert mcnet im Betrieb (`save-off`, `save-all flush`, danach `save-on`). Je Server bleiben die
+letzten 3 Backups; vor dem Einspielen wird der aktuelle Stand zusätzlich gesichert. Der Zeitplan
+sichert nur Server, die seit ihrem letzten Backup liefen, und meldet das Ergebnis in Discord.
+Einzelne Server nimmt `/mc backup <server> auto off` aus. Im Dashboard: Seite „Backups“ (Zeitplan,
+Ort) und beim Server der Reiter „Backups“ (sichern, einspielen).
 
 ### Welt vorgenerieren
 

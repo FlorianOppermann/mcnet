@@ -51,6 +51,12 @@ final class NetworkState {
   /** Laufende Chunk-Vorgenerierungen (Server gesperrt, bis sie fertig sind). */
   private final Map<String, Pregen> pregens = new java.util.TreeMap<>();
   private String restartTime;
+  /** Backups: Zeitplan ("HH:mm", "6h" oder null = aus), Backup-Knoten, ausgenommene und geänderte Server. */
+  private String backupSchedule;
+  private String backupNode;
+  private long backupLastRun;
+  private final java.util.Set<String> backupExcluded = new java.util.TreeSet<>();
+  private final java.util.Set<String> backupDirty = new java.util.TreeSet<>();
 
   /** Vorgenerierung: Radius in Blöcken, Weltgrenze setzen, schon gestartet, Fortschritt. */
   record Pregen(int radius, boolean border, boolean started, double percent, String eta) {
@@ -172,6 +178,16 @@ final class NetworkState {
         s.alwaysOn.add(String.valueOf(o));
       }
       s.restartTime = Json.str(root, "restartTime");
+      Map<String, Object> bk = Json.obj(root.get("backups"));
+      s.backupSchedule = Json.str(bk, "schedule");
+      s.backupNode = Json.str(bk, "node");
+      s.backupLastRun = bk.get("lastRun") instanceof Number n ? n.longValue() : 0;
+      for (Object o : Json.arr(bk.get("excluded"))) {
+        s.backupExcluded.add(String.valueOf(o));
+      }
+      for (Object o : Json.arr(bk.get("dirty"))) {
+        s.backupDirty.add(String.valueOf(o));
+      }
       for (Map.Entry<String, Object> e : Json.obj(root.get("discordLinks")).entrySet()) {
         s.discordLinks.put(e.getKey(), String.valueOf(e.getValue()));
       }
@@ -276,6 +292,17 @@ final class NetworkState {
     if (restartTime != null) {
       root.put("restartTime", restartTime);
     }
+    Map<String, Object> bk = new LinkedHashMap<>();
+    if (backupSchedule != null) {
+      bk.put("schedule", backupSchedule);
+    }
+    if (backupNode != null) {
+      bk.put("node", backupNode);
+    }
+    bk.put("lastRun", backupLastRun);
+    bk.put("excluded", new ArrayList<>(backupExcluded));
+    bk.put("dirty", new ArrayList<>(backupDirty));
+    root.put("backups", bk);
     root.put("discordLinks", new LinkedHashMap<>(discordLinks));
     root.put("updateNotified", new LinkedHashMap<>(updateNotified));
     root.put("creators", new ArrayList<>(creators.values()));
@@ -539,6 +566,8 @@ final class NetworkState {
     changed |= liveMaps.remove(server);
     changed |= mcVersions.remove(server) != null;
     changed |= pregens.remove(server) != null;
+    changed |= backupExcluded.remove(server);
+    changed |= backupDirty.remove(server);
     changed |= serverMaint.remove(server) != null;
     if (changed) {
       save();
@@ -567,6 +596,61 @@ final class NetworkState {
   synchronized void setRestartTime(String t) {
     restartTime = t;
     save();
+  }
+
+  // ---------------------------------------------------------------- Backups
+
+  synchronized String backupSchedule() {
+    return backupSchedule;
+  }
+
+  synchronized void setBackupSchedule(String s) {
+    backupSchedule = s;
+    save();
+  }
+
+  /** Knoten, auf dem alle Backups liegen, oder null = dort, wo der Server läuft. */
+  synchronized String backupNode() {
+    return backupNode;
+  }
+
+  synchronized void setBackupNode(String n) {
+    backupNode = n;
+    save();
+  }
+
+  synchronized long backupLastRun() {
+    return backupLastRun;
+  }
+
+  synchronized void setBackupLastRun(long t) {
+    backupLastRun = t;
+    save();
+  }
+
+  synchronized boolean backupExcluded(String server) {
+    return backupExcluded.contains(server);
+  }
+
+  synchronized java.util.Set<String> backupExcludedAll() {
+    return new java.util.TreeSet<>(backupExcluded);
+  }
+
+  synchronized void setBackupExcluded(String server, boolean excluded) {
+    if (excluded ? backupExcluded.add(server) : backupExcluded.remove(server)) {
+      save();
+    }
+  }
+
+  /** Server, die seit ihrem letzten Backup liefen (nur die sichert der Zeitplan). */
+  synchronized java.util.Set<String> backupDirty() {
+    return new java.util.TreeSet<>(backupDirty);
+  }
+
+  synchronized void setBackupDirty(String server, boolean dirty) {
+    if (dirty ? backupDirty.add(server) : backupDirty.remove(server)) {
+      save();
+    }
   }
 
   synchronized String linkedMinecraftName(String discordId) {

@@ -32,6 +32,8 @@ Players ──► Velocity (25565) ──► Lobby (Paper)
 - **Your own server jar** – upload any jar in the dashboard or pass a link (`/mc create x custom
   jar=https://…`). Paper/Purpur/Fabric jars run behind the proxy as usual; vanilla, Spigot or Forge
   jars get their own port for direct connections. Paper experimental builds via `channel=experimental`.
+- **Backups** – manual or scheduled (`/mc backups schedule 04:30`), hot backups of running servers,
+  last 3 kept per server, optionally collected on a dedicated backup node; restore with one click.
 - **World pre-generation** – `pregen=<radius>` (optionally `border=true`) installs Chunky, generates
   the world after the first start and keeps the server locked until it is done.
 - **Lobby plugin** – server selector, admin menus, NPCs and portals with live holograms, warps,

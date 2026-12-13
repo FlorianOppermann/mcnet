@@ -50,6 +50,16 @@ public class DashDemo {
     m.put("snapshot", s5); m.put("neu", s6);
     NetworkState st = NetworkState.load(root.resolve("state.json"), new SelfTest3.NullLogger());
     mgr.setNetworkState(st);
+    Backups bk = new Backups(mgr, st, new SelfTest3.NullLogger(), "Europe/Berlin");
+    bk.jobs = (n, script, args) -> "1234\n";
+    java.nio.file.Path bkd = servers.resolve(".backups/survival");
+    Files.createDirectories(bkd);
+    Files.write(bkd.resolve("20261213-043000-auto.tar.gz"), new byte[1_800_000]);
+    Files.write(bkd.resolve("20261212-043000-auto.tar.gz"), new byte[1_700_000]);
+    Files.write(bkd.resolve("20261211-191502-manual.tar.gz"), new byte[1_650_000]);
+    mgr.setBackups(bk);
+    st.setBackupSchedule("04:30");
+    st.setBackupLastRun(System.currentTimeMillis() - 3 * 3600_000L);
     st.setPregen("neu", new NetworkState.Pregen(2000, true, true, 42.3, "0:07:15"));
     st.setAlwaysOn("survival", true); st.whitelistAdd("Freund1"); st.setAddress("flo.duckdns.org:25566");
     McCommand mc = new McCommand(px, mgr, st, cfg);

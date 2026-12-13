@@ -240,7 +240,7 @@ function shell(content) {
       nav('#/', 'Server'), nav('#/create', 'Neuer Server'), nav('#/templates', 'Vorlagen'),
       nav('#/stats', 'Statistik'), nav('#/perf', 'Leistung'), nav('#/moderation', 'Moderation'), nav('#/audit', 'Protokoll'),
       h('a', { class: 'nav', href: '/map/', target: '_blank', rel: 'noopener' }, 'Karte ↗'),
-      nav('#/settings', 'Einstellungen'), nav('#/nodes', 'Knoten'), nav('#/setup', 'Einrichtung'),
+      nav('#/backups', 'Backups'), nav('#/settings', 'Einstellungen'), nav('#/nodes', 'Knoten'), nav('#/setup', 'Einrichtung'),
       h('div', { class: 'grow' }),
       h('div', { class: 'me' }, 'Angemeldet als ', h('b', {}, S.me), h('br'),
         h('a', { href: '#', onclick: async e => { e.preventDefault(); await api('/api/logout', { method: 'POST' }); showLogin(); } }, 'Abmelden'))),
@@ -405,7 +405,7 @@ function pageServer(name, tab) {
   tab = tab || 'overview';
   const head = h('div');
   const body = h('div');
-  const tabs = [['overview', 'Übersicht'], ['console', 'Konsole'], ['files', 'Dateien'], ['plugins', 'Plugins/Mods'], ['perf', 'Leistung'], ['actions', 'Aktionen']];
+  const tabs = [['overview', 'Übersicht'], ['console', 'Konsole'], ['files', 'Dateien'], ['plugins', 'Plugins/Mods'], ['perf', 'Leistung'], ['backups', 'Backups'], ['actions', 'Aktionen']];
   const renderHead = () => {
     const s = S.servers.find(x => x.name === name);
     if (!s) { head.replaceChildren(h('h1', {}, name), h('div', { class: 'sub' }, 'Lädt … (oder gibt es nicht mehr)')); return; }
@@ -427,7 +427,7 @@ function pageServer(name, tab) {
   renderHead();
   refreshServers();
   every(5000, refreshServers);
-  const views = { overview: tabOverview, console: tabConsole, files: tabFiles, plugins: tabPlugins, perf: tabPerf, actions: tabActions };
+  const views = { overview: tabOverview, console: tabConsole, files: tabFiles, plugins: tabPlugins, perf: tabPerf, backups: tabBackups, actions: tabActions };
   body.append(...[].concat((views[tab] || tabOverview)(name)));
   return [head, body];
 }
@@ -1310,6 +1310,90 @@ function perfCharts(kind, name) {
   return [h('div', { class: 'row spread' }, note, picker), charts];
 }
 
+// ------------------------------------------------------------------ Backups
+
+const BK_KIND = { auto: 'automatisch', manual: 'manuell', restore: 'vor Wiederherstellung' };
+function fmtWhen(ms) {
+  return new Date(ms).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function tabBackups(name) {
+  const box = h('div', {}, h('p', { class: 'muted' }, 'Lädt …'));
+  const load = async () => {
+    let d;
+    try { d = await api('/api/backups?server=' + encodeURIComponent(name)); } catch (e) { box.replaceChildren(h('p', { class: 'err' }, e.message)); return; }
+    const s = S.servers.find(x => x.name === name);
+    const running = s && s.status === 'running';
+    const rows = d.backups.map((b, i) => h('tr', {},
+      h('td', {}, fmtWhen(b.time)), h('td', {}, BK_KIND[b.kind] || b.kind), h('td', {}, fmtSize(b.size)), h('td', {}, b.node === 'local' ? 'Hauptserver' : b.node),
+      h('td', { class: 'right' }, h('button', { class: 'btn small', onclick: async () => {
+        if (await confirmBox(name + ' auf den Stand vom ' + fmtWhen(b.time) + ' zurücksetzen? Der aktuelle Stand wird vorher gesichert'
+          + (running ? ', der Server wird dafür gestoppt.' : '.'), 'Einspielen')) {
+          await cmd('backup', name, 'restore', b.file, 'confirm');
+          setTimeout(load, 4000);
+        }
+      } }, 'Einspielen'))));
+    box.replaceChildren(
+      h('div', { class: 'card' },
+        h('div', { class: 'row spread' },
+          h('div', {}, h('h3', {}, 'Backups'), h('p', { class: 'muted small' }, 'Ganzer Server-Ordner als .tar.gz · die letzten 3 bleiben · laufende Server werden im Betrieb gesichert.')),
+          h('div', { class: 'row' },
+            h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: d.auto, onchange: e => cmd('backup', name, 'auto', e.target.checked ? 'on' : 'off') }), 'Im Zeitplan'),
+            h('button', { class: 'btn primary', onclick: async () => { await cmd('backup', name); toast('Backup läuft – Meldung kommt unten im Feed', 'ok'); setTimeout(load, 8000); } }, 'Jetzt sichern'))),
+        d.backups.length
+          ? h('table', { class: 'perf' }, h('thead', {}, h('tr', {}, h('th', {}, 'Zeitpunkt'), h('th', {}, 'Art'), h('th', {}, 'Größe'), h('th', {}, 'Ort'), h('th'))), h('tbody', {}, rows))
+          : h('p', { class: 'muted' }, 'Noch keine Backups.')));
+  };
+  load();
+  return box;
+}
+
+function pageBackups() {
+  const box = h('div', {}, h('p', { class: 'muted' }, 'Lädt …'));
+  const load = async () => {
+    let d;
+    try { d = await api('/api/backups'); } catch (e) { box.replaceChildren(h('p', { class: 'err' }, e.message)); return; }
+    const mode = h('select', {}, [['off', 'Aus'], ['daily', 'Täglich um …'], ['every', 'Alle … Stunden']].map(([v, l]) => h('option', { value: v }, l)));
+    const time = h('input', { type: 'time', value: d.schedule && d.schedule.includes(':') ? d.schedule : '04:30' });
+    const hours = h('input', { type: 'number', min: 1, max: 24, value: d.schedule && d.schedule.endsWith('h') ? parseInt(d.schedule) : 6, class: 'numin' });
+    mode.value = !d.schedule ? 'off' : d.schedule.endsWith('h') ? 'every' : 'daily';
+    const sync = () => { time.style.display = mode.value === 'daily' ? '' : 'none'; hours.style.display = mode.value === 'every' ? '' : 'none'; };
+    mode.onchange = sync; sync();
+    const node = h('select', {}, h('option', { value: 'default' }, 'Knoten des jeweiligen Servers'),
+      ...d.nodes.map(n => h('option', { value: n }, n === 'local' ? 'Hauptserver' : n)));
+    node.value = d.node || 'default';
+    const restartHint = d.restart ? h('button', { class: 'btn small', onclick: () => {
+      const [hh, mm] = d.restart.split(':').map(Number);
+      const t = (hh * 60 + mm + 1440 - 15) % 1440;
+      mode.value = 'daily'; time.value = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); sync();
+    } }, '15 min vor dem Neustart (' + d.restart + ')') : null;
+    box.replaceChildren(
+      h('div', { class: 'card settings' },
+        h('h3', {}, 'Zeitplan'),
+        h('p', { class: 'muted small' }, 'Gesichert werden nur Server, die seit ihrem letzten Backup liefen – nacheinander, laufende im Betrieb. Je Server bleiben die letzten ' + d.keep + '.'),
+        h('div', { class: 'row' }, mode, time, hours, restartHint),
+        h('h3', {}, 'Speicherort'),
+        h('p', { class: 'muted small' }, 'Standard: auf dem Knoten, auf dem der Server liegt. Ein Backup-Knoten sammelt alle Backups – sie übersteht dann auch den Ausfall des Servers.'),
+        h('div', { class: 'row' }, node),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn primary', onclick: async () => {
+            const v = mode.value === 'off' ? 'off' : mode.value === 'daily' ? time.value : hours.value + 'h';
+            await cmd('backups', 'schedule', v);
+            if ((d.node || 'default') !== node.value) await cmd('backups', 'node', node.value);
+            setTimeout(load, 1200);
+          } }, 'Speichern'),
+          h('button', { class: 'btn', disabled: d.running, onclick: async () => { await cmd('backups', 'now'); setTimeout(load, 1500); } }, d.running ? 'Läuft gerade …' : 'Alle jetzt sichern'))),
+      h('div', { class: 'card' },
+        h('h3', {}, 'Stand'),
+        h('p', {}, 'Zeitplan: ', h('b', {}, d.scheduleText), ' · Letzter Lauf: ', h('b', {}, d.lastRun ? fmtWhen(d.lastRun) : 'noch nie'),
+          d.lastRunSummary ? ' (' + d.lastRunSummary + ')' : ''),
+        d.excluded.length ? h('p', { class: 'muted small' }, 'Nicht im Zeitplan: ' + d.excluded.join(', ')) : null,
+        h('p', { class: 'muted small' }, 'Backups eines Servers ansehen und einspielen: Server öffnen → Reiter „Backups“.')));
+  };
+  load();
+  return [h('h1', {}, 'Backups'), h('div', { class: 'sub' }, 'Sicherungen der ganzen Server-Ordner'), box];
+}
+
 function tabPerf(name) {
   return h('div', {}, ...perfCharts('server', name));
 }
@@ -1532,6 +1616,7 @@ function route() {
   else if (parts[0] === 'nodes') content = pageNodes();
   else if (parts[0] === 'stats') content = pageStats();
   else if (parts[0] === 'setup') content = pageSetup();
+  else if (parts[0] === 'backups') content = pageBackups();
   else if (parts[0] === 'perf' && parts[1] === 'node' && parts[2]) content = pagePerfNode(decodeURIComponent(parts[2]));
   else if (parts[0] === 'perf') content = pagePerf();
   else if (parts[0] === 'moderation') content = pageModeration();

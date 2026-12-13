@@ -266,7 +266,7 @@ final class ServerManager {
     return busy.contains(name);
   }
 
-  private ManagedServer require(String name) {
+  ManagedServer require(String name) {
     ManagedServer s = get(name);
     if (s == null) {
       throw new UserException("Server '" + name + "' gibt es nicht. Siehe /mc list");
@@ -408,6 +408,46 @@ final class ServerManager {
       }
     });
     return nf;
+  }
+
+  /** Wie runBusy, aber mit Ergebnis (für Backups). */
+  <T> CompletableFuture<T> busyCall(String name, Callable<T> task) {
+    return CompletableFuture.supplyAsync(() -> {
+      if (isPending(name)) {
+        throw new UserException("'" + name + "' startet gerade – bitte kurz warten.");
+      }
+      if (!busy.add(name)) {
+        throw new UserException("Für '" + name + "' läuft schon eine Aktion.");
+      }
+      try {
+        return task.call();
+      } catch (UserException e) {
+        throw e;
+      } catch (Exception e) {
+        throw new UserException(e.getMessage() == null ? e.toString() : e.getMessage());
+      } finally {
+        busy.remove(name);
+      }
+    }, executor);
+  }
+
+  /** Meldung an Discord/Feed (für andere Klassen). */
+  void event(String text) {
+    emit(text, null);
+  }
+
+  private volatile Backups backups;
+
+  void setBackups(Backups b) {
+    this.backups = b;
+  }
+
+  Backups backups() {
+    return backups;
+  }
+
+  NetworkState netState() {
+    return netState;
   }
 
   private CompletableFuture<Void> runBusy(String name, Runnable task) {
@@ -1672,6 +1712,14 @@ final class ServerManager {
   void idleTick() {
     reloadNodesIfChanged();
     refreshLobbyVersion();
+    Backups bk = backups;
+    if (bk != null) {
+      try {
+        bk.tick();
+      } catch (RuntimeException e) {
+        log.warn("Backup-Zeitplan: " + e.getMessage());
+      }
+    }
     try {
       sync();
     } catch (RuntimeException e) {
