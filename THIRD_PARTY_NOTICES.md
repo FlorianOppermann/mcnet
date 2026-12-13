@@ -2,10 +2,10 @@
 
 ## MCA Selector – block and biome colours
 
-`plugin/src/main/resources/map/blocks.txt` contains block and biome colours taken from the
+`proxy/src/main/resources/map/blocks.txt` contains block and biome colours taken from the
 colour tables of [MCA Selector](https://github.com/Querz/mcaselector) by Querz, licensed under the
 MIT License. The full licence text ships alongside the data in
-`plugin/src/main/resources/map/LICENSE-mcaselector.txt`.
+`proxy/src/main/resources/map/LICENSE-mcaselector.txt`.
 
 ## API stubs (compile time only)
 
