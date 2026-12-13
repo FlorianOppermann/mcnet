@@ -10,6 +10,12 @@ java {
 /** Wird ins Plugin-Jar eingebettet (kein Shadow-Plugin nötig – common hat keine Abhängigkeiten). */
 val bundled: Configuration by configurations.creating
 
+/** Zugriff auf zipTree ohne Skript-Referenz (Configuration Cache). */
+interface Archives {
+    @get:Inject
+    val operations: ArchiveOperations
+}
+
 dependencies {
     implementation(project(":common"))
     bundled(project(":common"))
@@ -65,7 +71,8 @@ tasks.compileTestJava {
 tasks.jar {
     archiveFileName = "mcnet-velocity.jar"
     // common-Klassen mit ins Jar (ohne dessen Manifest)
-    from(bundled.elements.map { files -> files.map { zipTree(it.asFile) } }) {
+    val archives = project.objects.newInstance<Archives>().operations
+    from(bundled.elements.map { files -> files.map { archives.zipTree(it.asFile) } }) {
         exclude("META-INF/MANIFEST.MF")
     }
 }
