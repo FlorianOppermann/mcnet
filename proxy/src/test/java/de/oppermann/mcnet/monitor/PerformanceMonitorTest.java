@@ -137,9 +137,9 @@ class PerformanceMonitorTest {
     Files.writeString(data.resolve("nodes.properties"), "homelab.docker=" + node.url() + "\nhomelab.address=100.64.1.2\nhomelab.dir=/opt/mcnet-node/servers\nhomelab.maxram=5G\nhomelab.ports=25600-25609\n");
     mgr.loadNodes(data.resolve("nodes.properties"));
     mgr.sync();
-    mgr.create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
-    mgr.create(new ServerManager.CreateRequest("alt", ServerType.FABRIC, "1.20.1", "2G", "Florian", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
-    mgr.create(new ServerManager.CreateRequest("aus", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.creator().create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.creator().create(new ServerManager.CreateRequest("alt", ServerType.FABRIC, "1.20.1", "2G", "Florian", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.creator().create(new ServerManager.CreateRequest("aus", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
     // NeoForge auf dem Knoten direkt eintragen (Anlegen würde den Proxy-Mod herunterladen)
     ManagedServer moddedSrv = new ManagedServer("modded", ServerType.NEOFORGE, "1.21.1", "4G", "Florian", 1);
     moddedSrv.node = "homelab";

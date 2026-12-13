@@ -119,22 +119,22 @@ class CustomJarTest {
     mgr.sync();
 
     // Validierung
-    String e = TestSupport.errorOf(() -> { mgr.validate(new ServerManager.CreateRequest("x", ServerType.FABRIC, "1.21.4", "2G", "F",
+    String e = TestSupport.errorOf(() -> { mgr.creator().validate(new ServerManager.CreateRequest("x", ServerType.FABRIC, "1.21.4", "2G", "F",
         Map.of("channel", "experimental"))); return null; });
     assertTrue(e != null && e.contains("paper"), "channel= nur bei paper: " + e);
-    e = TestSupport.errorOf(() -> { mgr.validate(new ServerManager.CreateRequest("x", ServerType.PAPER, "26.4", "2G", "F",
+    e = TestSupport.errorOf(() -> { mgr.creator().validate(new ServerManager.CreateRequest("x", ServerType.PAPER, "26.4", "2G", "F",
         Map.of("channel", "beta"))); return null; });
     assertTrue(e != null, "channel=beta abgelehnt");
-    e = TestSupport.errorOf(() -> { mgr.validate(new ServerManager.CreateRequest("x", ServerType.PAPER, "26.4", "2G", "F",
+    e = TestSupport.errorOf(() -> { mgr.creator().validate(new ServerManager.CreateRequest("x", ServerType.PAPER, "26.4", "2G", "F",
         Map.of("jar", "https://example.com/a.jar"))); return null; });
     assertTrue(e != null && e.contains("custom"), "jar= nur bei custom: " + e);
-    e = TestSupport.errorOf(() -> { mgr.validate(new ServerManager.CreateRequest("x", ServerType.CUSTOM, "LATEST", "2G", "F",
+    e = TestSupport.errorOf(() -> { mgr.creator().validate(new ServerManager.CreateRequest("x", ServerType.CUSTOM, "LATEST", "2G", "F",
         Map.of())); return null; });
     assertTrue(e != null, "custom ohne jar= abgelehnt");
-    e = TestSupport.errorOf(() -> { mgr.validate(new ServerManager.CreateRequest("x", ServerType.CUSTOM, "LATEST", "2G", "F",
+    e = TestSupport.errorOf(() -> { mgr.creator().validate(new ServerManager.CreateRequest("x", ServerType.CUSTOM, "LATEST", "2G", "F",
         Map.of("jar", "upload:" + id, "publicport", "25565"))); return null; });
     assertTrue(e != null && e.contains("automatisch"), "publicport= nicht von Hand: " + e);
-    e = TestSupport.errorOf(() -> { mgr.validate(new ServerManager.CreateRequest("x", ServerType.CUSTOM, "LATEST", "2G", "F",
+    e = TestSupport.errorOf(() -> { mgr.creator().validate(new ServerManager.CreateRequest("x", ServerType.CUSTOM, "LATEST", "2G", "F",
         Map.of("jar", "upload:" + id, "jarkind", "quark"))); return null; });
     assertTrue(e != null, "jarkind=quark abgelehnt");
     assertTrue(ServerType.parse("custom") == ServerType.CUSTOM, "Typ custom");
@@ -148,7 +148,7 @@ class CustomJarTest {
     assertTrue(!Json.write(mgr.containers().buildSpec(ps, "img", ps.options)).contains("PAPER_CHANNEL"), "ohne channel kein PAPER_CHANNEL");
 
     // Vanilla-Upload → Direktverbindung
-    mgr.create(new ServerManager.CreateRequest("vanilla", ServerType.CUSTOM, "LATEST", "2G", "Florian",
+    mgr.creator().create(new ServerManager.CreateRequest("vanilla", ServerType.CUSTOM, "LATEST", "2G", "Florian",
         Map.of("jar", "upload:" + id)), m -> { }).get(60, TimeUnit.SECONDS);
     ManagedServer v = mgr.get("vanilla");
     Map<String, Object> c = docker.containers.get("mcnet-vanilla");
@@ -172,7 +172,7 @@ class CustomJarTest {
 
     // Paper-Jar per Upload → läuft über das Netzwerk
     String pid = JarInstaller.stage(stage, Files.newInputStream(paper), JarInstaller.MAX_BYTES);
-    mgr.create(new ServerManager.CreateRequest("eigenpaper", ServerType.CUSTOM, "LATEST", "2G", "Florian",
+    mgr.creator().create(new ServerManager.CreateRequest("eigenpaper", ServerType.CUSTOM, "LATEST", "2G", "Florian",
         Map.of("jar", "upload:" + pid)), m -> { }).get(60, TimeUnit.SECONDS);
     ManagedServer p = mgr.get("eigenpaper");
     String pjs = Json.write(docker.containers.get("mcnet-eigenpaper"));
@@ -184,7 +184,7 @@ class CustomJarTest {
 
     // Fabric-Launcher → FabricProxy-Lite
     String fid = JarInstaller.stage(stage, Files.newInputStream(fabric), JarInstaller.MAX_BYTES);
-    mgr.create(new ServerManager.CreateRequest("eigenfabric", ServerType.CUSTOM, "LATEST", "2G", "Florian",
+    mgr.creator().create(new ServerManager.CreateRequest("eigenfabric", ServerType.CUSTOM, "LATEST", "2G", "Florian",
         Map.of("jar", "upload:" + fid)), m -> { }).get(60, TimeUnit.SECONDS);
     String fjs = Json.write(docker.containers.get("mcnet-eigenfabric"));
     assertTrue(fjs.contains("fabricproxy-lite") && fjs.contains("MODRINTH_LOADER=fabric") && fjs.contains("VERSION=1.21.4"), "Fabric-Jar: Proxy-Mod + Loader + Version");
@@ -192,13 +192,13 @@ class CustomJarTest {
 
     // Erkennung überschreiben
     String sid = JarInstaller.stage(stage, Files.newInputStream(spigot), JarInstaller.MAX_BYTES);
-    mgr.create(new ServerManager.CreateRequest("forced", ServerType.CUSTOM, "1.21.4", "2G", "Florian",
+    mgr.creator().create(new ServerManager.CreateRequest("forced", ServerType.CUSTOM, "1.21.4", "2G", "Florian",
         Map.of("jar", "upload:" + sid, "jarkind", "paper")), m -> { }).get(60, TimeUnit.SECONDS);
     assertTrue(mgr.get("forced").jarKind() == JarInstaller.Kind.PAPER && "1.21.4".equals(mgr.get("forced").version), "jarkind=paper überschreibt die Erkennung");
 
     // Direkt-Server nicht auf Knoten
     String hid = JarInstaller.stage(stage, Files.newInputStream(vanilla), JarInstaller.MAX_BYTES);
-    e = TestSupport.errorOf(() -> mgr.create(new ServerManager.CreateRequest("heimvan", ServerType.CUSTOM, "LATEST", "2G", "Florian",
+    e = TestSupport.errorOf(() -> mgr.creator().create(new ServerManager.CreateRequest("heimvan", ServerType.CUSTOM, "LATEST", "2G", "Florian",
         Map.of("jar", "upload:" + hid, "node", "homelab")), m -> { }).get(60, TimeUnit.SECONDS));
     assertTrue(e != null && e.contains("Hauptserver") && !homeDocker.containers.containsKey("mcnet-heimvan"), "Direkt-Server auf Knoten abgelehnt: " + e);
 

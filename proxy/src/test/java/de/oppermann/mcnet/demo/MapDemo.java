@@ -97,8 +97,8 @@ public class MapDemo {
     mgr.setNetworkState(st);
     mgr.loadNodes(data.resolve("nodes.properties"));
     mgr.sync();
-    mgr.create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "PixHD", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
-    mgr.create(new ServerManager.CreateRequest("creative", ServerType.PAPER, "1.21.4", "2G", "PixHD", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.creator().create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "PixHD", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.creator().create(new ServerManager.CreateRequest("creative", ServerType.PAPER, "1.21.4", "2G", "PixHD", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
     Path region = servers.resolve("survival/world/region");
     Files.createDirectories(region);
     long t0 = System.currentTimeMillis();

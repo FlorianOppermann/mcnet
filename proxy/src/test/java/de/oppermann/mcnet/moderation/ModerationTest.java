@@ -160,7 +160,7 @@ public class ModerationTest {
     NetworkChat chat = new NetworkChat(px, st);
     chat.setMuteCheck(tools::muteText);
 
-    mgr.create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.creator().create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
     assertTrue(mgr.get("survival").running, "Testserver survival läuft");
 
     Player florian = player("Florian", "lobby");

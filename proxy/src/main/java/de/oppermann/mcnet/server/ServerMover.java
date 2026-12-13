@@ -66,7 +66,7 @@ public final class ServerMover {
           s.port = 0;
           s.rconPort = 0;
         } else {
-          mgr.allocatePorts(s, to);
+          mgr.creator().allocatePorts(s, to);
         }
         try {
           progress.accept("Lege Container auf " + label(to) + " an …");

@@ -135,10 +135,10 @@ public class ModpackCreatorTest {
     mgr.setModpacks(mp);
     mgr.sync();
 
-    mgr.create(new ServerManager.CreateRequest("paper", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
+    mgr.creator().create(new ServerManager.CreateRequest("paper", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
         .get(60, TimeUnit.SECONDS);
     assertTrue(TestSupport.errorOf(() -> mp.get("paper")) != null, "Paper-Server: kein Modpack-Ersteller");
-    mgr.create(new ServerManager.CreateRequest("modded", ServerType.FABRIC, "1.21.4", "4G", "Florian", Map.of()), m -> { })
+    mgr.creator().create(new ServerManager.CreateRequest("modded", ServerType.FABRIC, "1.21.4", "4G", "Florian", Map.of()), m -> { })
         .get(60, TimeUnit.SECONDS);
     Files.writeString(localServers.resolve("modded/fabric-server-mc.1.21.4-loader.0.16.10-launcher.1.0.1.jar"), "x");
 

@@ -83,7 +83,7 @@ class BackupServiceTest {
       return cmds.stream().map(c -> "").toList();
     };
 
-    mgr.create(new ServerManager.CreateRequest("welt", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
+    mgr.creator().create(new ServerManager.CreateRequest("welt", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
         .get(60, TimeUnit.SECONDS);
     Path worldFile = localServers.resolve("welt/world/level.dat");
     Files.createDirectories(worldFile.getParent());
@@ -150,9 +150,9 @@ class BackupServiceTest {
     assertTrue(st.backupNode() == null, "zurück auf Standard");
 
     // ------------------------------------------------------------ Zeitplan-Lauf
-    mgr.create(new ServerManager.CreateRequest("zwei", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
+    mgr.creator().create(new ServerManager.CreateRequest("zwei", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
         .get(60, TimeUnit.SECONDS);
-    mgr.create(new ServerManager.CreateRequest("drei", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
+    mgr.creator().create(new ServerManager.CreateRequest("drei", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
         .get(60, TimeUnit.SECONDS);
     st.setBackupExcluded("drei", true);
     bk.setSchedule("6h");

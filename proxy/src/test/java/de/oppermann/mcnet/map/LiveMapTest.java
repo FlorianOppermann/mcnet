@@ -520,8 +520,8 @@ public class LiveMapTest {
     map.setPublicUrl("", 8100);
     mc.setMap(map);
 
-    mgr.create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
-    mgr.create(new ServerManager.CreateRequest("heim", ServerType.FABRIC, "1.21.4", "2G", "Florian", Map.of("node", "homelab")), m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.creator().create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.creator().create(new ServerManager.CreateRequest("heim", ServerType.FABRIC, "1.21.4", "2G", "Florian", Map.of("node", "homelab")), m -> {}).get(60, TimeUnit.SECONDS);
     // Paper-Layout lokal, Fabric-Layout mit eigenem level-name und Mod-Dimension auf dem Knoten
     Files.createDirectories(servers.resolve("survival/world/region"));
     Files.write(servers.resolve("survival/world/region/r.0.0.mca"), mca);

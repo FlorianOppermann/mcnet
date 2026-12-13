@@ -28,7 +28,7 @@ class PregenServiceTest {
 
   static String validate(ServerManager mgr, ServerType t, String v, Map<String, String> opts) {
     return TestSupport.errorOf(() -> {
-      mgr.validate(new ServerManager.CreateRequest("x", t, v, "2G", "F", opts));
+      mgr.creator().validate(new ServerManager.CreateRequest("x", t, v, "2G", "F", opts));
       return null;
     });
   }
@@ -86,7 +86,7 @@ class PregenServiceTest {
     // NeoForge 26.4: Chunky fehlt → Server ohne Vorgenerierung, kein Fehler
     Files.createDirectories(localServers.resolve("neo/mods"));
     Files.writeString(localServers.resolve("neo/mods/proxy-compatible-forge-1.0.jar"), "x"); // kein Download im Test
-    mgr.create(new ServerManager.CreateRequest("neo", ServerType.NEOFORGE, "26.4", "2G", "Florian",
+    mgr.creator().create(new ServerManager.CreateRequest("neo", ServerType.NEOFORGE, "26.4", "2G", "Florian",
         Map.of("pregen", "1000")), m -> { }).get(60, TimeUnit.SECONDS);
     assertTrue(mgr.get("neo") != null && !mgr.pregen().pregenActive("neo") && !mgr.get("neo").options.containsKey("pregen"),
         "Mod-Server ohne passendes Chunky: wird ohne Vorgenerierung erstellt");
@@ -99,7 +99,7 @@ class PregenServiceTest {
       sent.add(cmds);
       return cmds.stream().map(c -> c.equals("chunky progress") ? progress.get() : "").toList();
     };
-    mgr.create(new ServerManager.CreateRequest("welt", ServerType.PAPER, "26.4", "2G", "Florian",
+    mgr.creator().create(new ServerManager.CreateRequest("welt", ServerType.PAPER, "26.4", "2G", "Florian",
         Map.of("pregen", "1000", "border", "true", "channel", "experimental")), m -> { }).get(60, TimeUnit.SECONDS);
     assertTrue(downloads.equals(List.of("chunky|paper/spigot/bukkit|26.4", "chunky|paper/spigot/bukkit|null"))
         && Files.exists(localServers.resolve("welt/plugins/Chunky-Bukkit-1.4.40.jar")),

@@ -129,7 +129,7 @@ class NetworkOperationsTest {
     assertTrue(home != null && home.proxmox != null && home.powerIdleMinutes == 15, "Proxmox in nodes.properties: " + nl);
     mgr.sync();
     // Server auf dem Homelab anlegen
-    mgr.create(new ServerManager.CreateRequest("heim", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of("node", "homelab")), m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.creator().create(new ServerManager.CreateRequest("heim", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of("node", "homelab")), m -> {}).get(60, TimeUnit.SECONDS);
     assertTrue(homelabDocker.containers.containsKey("mcnet-heim") && mgr.get("heim").running, "Server auf Homelab läuft");
     // stoppen → Knoten idle → herunterfahren
     mgr.stop("heim", "test").get(30, TimeUnit.SECONDS);

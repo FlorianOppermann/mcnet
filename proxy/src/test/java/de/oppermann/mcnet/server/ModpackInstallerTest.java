@@ -30,10 +30,10 @@ class ModpackInstallerTest {
         (pr, meth, args) -> meth.getName().equals("getServer") ? Optional.empty() : null);
     ServerManager m = new ServerManager(px, null, null, cfg);
     Map<String,String> o = new LinkedHashMap<>(Map.of("pack","curseforge:craftoria","loader","NeoForge"));
-    assertTrue(err(() -> m.validate(new ServerManager.CreateRequest("cr", ServerType.MODPACK, "LATEST", "6G", "x", o))).contains("Minecraft-Version"), "modpack needs version");
-    assertTrue(err(() -> m.validate(new ServerManager.CreateRequest("cr", ServerType.MODPACK, "1.21.1", "6G", "x", o))) == null, "modpack valid");
-    assertTrue(err(() -> m.validate(new ServerManager.CreateRequest("cr", ServerType.PAPER, "1.21.1", "2G", "x", Map.of("pack","cf:x")))) != null, "pack only for modpack");
-    assertTrue(err(() -> m.validate(new ServerManager.CreateRequest("cr", ServerType.MODPACK, "1.21.1", "6G", "x", Map.of("pack","cf:x","loader","quilt")))) != null, "bad loader");
+    assertTrue(err(() -> m.creator().validate(new ServerManager.CreateRequest("cr", ServerType.MODPACK, "LATEST", "6G", "x", o))).contains("Minecraft-Version"), "modpack needs version");
+    assertTrue(err(() -> m.creator().validate(new ServerManager.CreateRequest("cr", ServerType.MODPACK, "1.21.1", "6G", "x", o))) == null, "modpack valid");
+    assertTrue(err(() -> m.creator().validate(new ServerManager.CreateRequest("cr", ServerType.PAPER, "1.21.1", "2G", "x", Map.of("pack","cf:x")))) != null, "pack only for modpack");
+    assertTrue(err(() -> m.creator().validate(new ServerManager.CreateRequest("cr", ServerType.MODPACK, "1.21.1", "6G", "x", Map.of("pack","cf:x","loader","quilt")))) != null, "bad loader");
     ManagedServer s = new ManagedServer("cr", ServerType.MODPACK, "1.21.1", "6G", "x", 1);
     s.pack = "curseforge:craftoria"; s.loader = "neoforge";
     String js = Json.write(m.containers().buildSpec(s, "itzg/minecraft-server:java21", Map.of()));

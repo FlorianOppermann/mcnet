@@ -104,9 +104,9 @@ public class GameStatsTest {
     NetworkState st = NetworkState.load(data.resolve("state.json"), TestSupport.LOG);
     mgr.setNetworkState(st);
     mgr.sync();
-    mgr.create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
+    mgr.creator().create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
         .get(60, TimeUnit.SECONDS);
-    mgr.create(new ServerManager.CreateRequest("neu", ServerType.PAPER, "26.4", "2G", "Florian", Map.of()), m -> { })
+    mgr.creator().create(new ServerManager.CreateRequest("neu", ServerType.PAPER, "26.4", "2G", "Florian", Map.of()), m -> { })
         .get(60, TimeUnit.SECONDS);
     write(local.resolve("survival/world/stats/" + FLO + ".json"), statsJson(10, 2, 100, 4, 50, 1, 100_000, 0, 0));
     write(local.resolve("survival/world/stats/" + MIA + ".json"), statsJson(30, 5, 10, 0, 5, 0, 20_000, 500_000, 0));

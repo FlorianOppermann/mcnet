@@ -125,10 +125,10 @@ public class PluginPacksTest {
     mgr.setPacks(pk);
     mgr.sync();
 
-    String bad = TestSupport.errorOf(() -> { mgr.validate(new ServerManager.CreateRequest("q", ServerType.PAPER, "1.21.4", "2G", "F",
+    String bad = TestSupport.errorOf(() -> { mgr.creator().validate(new ServerManager.CreateRequest("q", ServerType.PAPER, "1.21.4", "2G", "F",
         Map.of("packs", "komfort,gibtsnicht"))); return null; });
     assertTrue(bad != null && bad.contains("gibtsnicht"), "unbekanntes Paket beim Erstellen abgelehnt");
-    mgr.create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian",
+    mgr.creator().create(new ServerManager.CreateRequest("survival", ServerType.PAPER, "1.21.4", "2G", "Florian",
         Map.of("packs", "komfort")), m -> { }).get(60, TimeUnit.SECONDS);
     Path plugins = localServers.resolve("survival/plugins");
     assertTrue(files(plugins).equals(Set.of("essentialsx-1.0.jar", "luckperms-1.0.jar", "tab-was-taken-1.0.jar")),
@@ -139,7 +139,7 @@ public class PluginPacksTest {
     int dl = fake.downloads.get();
 
     // zweiter Server mit fremdem LuckPerms: wird nicht doppelt gelegt und nicht gelöscht
-    mgr.create(new ServerManager.CreateRequest("kreativ", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
+    mgr.creator().create(new ServerManager.CreateRequest("kreativ", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of()), m -> { })
         .get(60, TimeUnit.SECONDS);
     Path p2 = localServers.resolve("kreativ/plugins");
     Files.createDirectories(p2);
@@ -177,7 +177,7 @@ public class PluginPacksTest {
     fake.missing.clear();
 
     // Fabric: Pflicht-Abhängigkeiten kommen mit
-    mgr.create(new ServerManager.CreateRequest("modded", ServerType.FABRIC, "1.21.4", "2G", "Florian",
+    mgr.creator().create(new ServerManager.CreateRequest("modded", ServerType.FABRIC, "1.21.4", "2G", "Florian",
         Map.of("packs", "bauen")), m -> { }).get(60, TimeUnit.SECONDS);
     Set<String> mods = files(localServers.resolve("modded/mods"));
     assertTrue(mods.containsAll(Set.of("worldedit-1.1.jar", "ledger-1.1.jar", "flan-1.1.jar", "fabric-language-kotlin-1.1.jar")),

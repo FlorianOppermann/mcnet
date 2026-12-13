@@ -230,7 +230,7 @@ final class ServerCommands {
     ServerManager.CreateRequest req =
         new ServerManager.CreateRequest(name, type, version, ram, CommandSupport.who(src), opts);
     CompletableFuture<RegisteredServer> f =
-        mgr.create(req, m -> src.sendRichMessage(Msg.info(Msg.esc(m))));
+        mgr.creator().create(req, m -> src.sendRichMessage(Msg.info(Msg.esc(m))));
     if (playerServer) {
       state.initAccess(name); // Spieler-Server starten privat
       src.sendRichMessage(Msg.info("Dein Server ist privat. Freunde einladen: <white>/mc access " + name

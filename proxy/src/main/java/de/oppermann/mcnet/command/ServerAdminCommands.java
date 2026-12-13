@@ -136,7 +136,7 @@ final class ServerAdminCommands {
         }
         Map<String, String> opts = CommandSupport.parseOptions(a, i);
         // gleiche Prüfungen wie beim Erstellen (mit Platzhalter-Namen)
-        mgr.validate(new ServerManager.CreateRequest("vorlagen-test", type, version,
+        mgr.creator().validate(new ServerManager.CreateRequest("vorlagen-test", type, version,
             opts.getOrDefault("ram", mgr.settings().defaultRam()).toUpperCase(Locale.ROOT), CommandSupport.who(src), opts));
         try {
           tp.save(new Templates.Template(tname, type.id(), version,

@@ -234,10 +234,10 @@ class RemoteNodeTest {
     Files.writeString(data.resolve("nodes.properties"), "homelab.docker=" + dockerUrl + "\nhomelab.address=100.64.1.2\nhomelab.dir=/opt/mcnet-node/servers\nhomelab.maxram=5G\nhomelab.ports=25600-25603\n");
     String nl = mgr.loadNodes(data.resolve("nodes.properties"));
     assertTrue(nl.contains("homelab") && mgr.nodes().get("homelab") != null && mgr.nodes().get("homelab").maxRamMb == 5120, "nodes.properties geladen: " + nl);
-    assertTrue(err(() -> { mgr.validate(new ServerManager.CreateRequest("x", ServerType.PAPER, "1.21.4", "2G", "o", Map.of("node", "mond"))); return null; }).contains("mond"), "unbekannter Knoten abgelehnt");
+    assertTrue(err(() -> { mgr.creator().validate(new ServerManager.CreateRequest("x", ServerType.PAPER, "1.21.4", "2G", "o", Map.of("node", "mond"))); return null; }).contains("mond"), "unbekannter Knoten abgelehnt");
     String version = "1.21.4";
     RegisteredServerHolder h = new RegisteredServerHolder();
-    mgr.create(new ServerManager.CreateRequest("heim", ServerType.PAPER, version, "2G", "Florian", Map.of("node", "homelab", "mode", "creative")), m -> {}).get(60, TimeUnit.SECONDS);
+    mgr.creator().create(new ServerManager.CreateRequest("heim", ServerType.PAPER, version, "2G", "Florian", Map.of("node", "homelab", "mode", "creative")), m -> {}).get(60, TimeUnit.SECONDS);
     Map<String, Object> spec = containers.get("mcnet-heim");
     String js = Json.write(spec);
     assertTrue(spec != null && js.contains("\"HostIp\":\"100.64.1.2\"") && js.contains("\"HostPort\":\"25600\"") && js.contains("\"HostPort\":\"25601\""), "Ports nur auf Tailscale-IP: " + js.substring(0, Math.min(js.length(), 0)));
@@ -248,7 +248,7 @@ class RemoteNodeTest {
     ManagedServer heim = mgr.get("heim");
     assertTrue(heim != null && heim.remote() && heim.running, "Server läuft auf Knoten");
     // zweiter Server: Ports 25602/25603, dritter → keine Ports mehr; RAM-Budget 5G
-    assertTrue(err(() -> mgr.create(new ServerManager.CreateRequest("heim2", ServerType.PAPER, version, "5G", "Florian", Map.of("node", "homelab")), m -> {}).get(30, TimeUnit.SECONDS)).contains("RAM"), "RAM-Budget des Knotens greift");
+    assertTrue(err(() -> mgr.creator().create(new ServerManager.CreateRequest("heim2", ServerType.PAPER, version, "5G", "Florian", Map.of("node", "homelab")), m -> {}).get(30, TimeUnit.SECONDS)).contains("RAM"), "RAM-Budget des Knotens greift");
     mgr.stop("heim", "test").get(30, TimeUnit.SECONDS);
     mgr.sync();
     assertTrue(mgr.get("heim") != null && mgr.get("heim").node.equals("homelab") && mgr.get("heim").port == 25600, "sync liest Knoten-Server zurück");

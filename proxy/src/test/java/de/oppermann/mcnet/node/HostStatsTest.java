@@ -39,9 +39,9 @@ class HostStatsTest {
     Settings cfg = Settings.fromMap(Map.of("VELOCITY_FORWARDING_SECRET","x","MCNET_HOST_SERVERS_DIR","/opt/x","MCNET_MAX_RAM","8G"));
     assertTrue(cfg.ramReserveMb() == 512, "reserve default");
     ServerManager mgr = new ServerManager(px, null, TestSupport.LOG, cfg);
-    assertTrue(err(() -> mgr.validate(new ServerManager.CreateRequest("cr", ServerType.NEOFORGE, "LATEST", "4G", "o", Map.of()))).contains("Minecraft-Version"), "neoforge needs version");
-    assertTrue(err(() -> mgr.validate(new ServerManager.CreateRequest("cr", ServerType.NEOFORGE, "1.21.1", "4G", "o", Map.of("loaderversion","21.1.249")))) == null, "neoforge valid");
-    assertTrue(err(() -> mgr.validate(new ServerManager.CreateRequest("cr", ServerType.PAPER, "1.21.1", "2G", "o", Map.of("loaderversion","1")))) != null, "loaderversion only modded");
+    assertTrue(err(() -> mgr.creator().validate(new ServerManager.CreateRequest("cr", ServerType.NEOFORGE, "LATEST", "4G", "o", Map.of()))).contains("Minecraft-Version"), "neoforge needs version");
+    assertTrue(err(() -> mgr.creator().validate(new ServerManager.CreateRequest("cr", ServerType.NEOFORGE, "1.21.1", "4G", "o", Map.of("loaderversion","21.1.249")))) == null, "neoforge valid");
+    assertTrue(err(() -> mgr.creator().validate(new ServerManager.CreateRequest("cr", ServerType.PAPER, "1.21.1", "2G", "o", Map.of("loaderversion","1")))) != null, "loaderversion only modded");
     ManagedServer cr = new ManagedServer("cr", ServerType.NEOFORGE, "1.21.1", "4G", "o", 1); cr.loader = "neoforge";
     String js = Json.write(mgr.containers().buildSpec(cr, "img", Map.of("loaderversion","21.1.249")));
     assertTrue(js.contains("TYPE=NEOFORGE") && js.contains("NEOFORGE_VERSION=21.1.249") && js.contains("ALLOW_FLIGHT=TRUE") && js.contains("\"mcnet.loader\":\"neoforge\""), "neoforge spec");
