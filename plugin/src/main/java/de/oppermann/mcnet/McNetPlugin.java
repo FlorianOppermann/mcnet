@@ -27,7 +27,7 @@ import com.velocitypowered.api.proxy.server.ServerPing;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 
-@Plugin(id = "mcnet", name = "mcnet", version = "0.19.0",
+@Plugin(id = "mcnet", name = "mcnet", version = "0.20.0",
     description = "Minecraft-Server on the go: dynamische Server per Docker",
     authors = {"Florian Oppermann"})
 public final class McNetPlugin {
@@ -74,6 +74,13 @@ public final class McNetPlugin {
     mgr.setJarStage(dataDir.resolve("jar-uploads"));
     mgr.setBackups(new Backups(mgr, st, log, cfg.timezone()));
     mgr.setPacks(new Packs(dataDir, log));
+    Modpacks modpacks = new Modpacks(mgr, dataDir, log);
+    modpacks.publicBase = () -> {
+      LiveMap lm = liveMap;
+      String u = lm == null ? null : lm.url();
+      return u == null ? null : u.replaceFirst("map/$", "");
+    };
+    mgr.setModpacks(modpacks);
     manager = mgr;
 
     McCommand mc = new McCommand(proxy, mgr, st, cfg);
@@ -176,6 +183,7 @@ public final class McNetPlugin {
     bridge.setMap(m);
     try {
       Web w = Web.publicMap(port, m, log);
+      w.setModpacks(mgr.modpacks());
       w.start();
       mapWeb = w;
       log.info("Live-Karte läuft auf Port " + port + (m.url() == null ? "" : " – " + m.url()));
@@ -219,6 +227,7 @@ public final class McNetPlugin {
       Web w = new Web(port, acc, mgr, mc, bridge, log);
       w.setTools(tools);
       w.setMap(liveMap);
+      w.setModpacks(mgr.modpacks());
       w.setMonitor(monitor);
       w.start();
       web = w;

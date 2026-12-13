@@ -64,6 +64,18 @@ public class DashDemo {
     mgr.setPacks(packs);
     st.setServerPacks("survival", java.util.Set.of("komfort"));
     st.setPackFiles("survival", java.util.Map.of("essentialsx", "essentialsx-1.0.jar", "luckperms", "luckperms-1.0.jar"));
+    s4.mcVersion = "1.21.4";
+    Files.createDirectories(servers.resolve("vanilla"));
+    Files.writeString(servers.resolve("vanilla/fabric-server-mc.1.21.4-loader.0.16.10-launcher.1.0.1.jar"), "x");
+    Modpacks mpk = new Modpacks(mgr, root, new SelfTest3.NullLogger());
+    mpk.api = new SelfTest18.Fake();
+    mpk.publicBase = () -> "http://flo.duckdns.org:8100/";
+    mgr.setModpacks(mpk);
+    mpk.add("vanilla", "sodium", "mod"); mpk.add("vanilla", "lithium", "mod"); mpk.add("vanilla", "ledger", "mod");
+    mpk.add("vanilla", "fresh-animations", "resourcepack");
+    mpk.putConfig("vanilla", "config/sodium-options.json", new java.io.ByteArrayInputStream("{}".getBytes()), 4096);
+    mpk.apply("vanilla", x -> { });
+    mpk.setMeta("vanilla", "Tom's Pack", null);
     st.setBackupSchedule("04:30");
     st.setBackupLastRun(System.currentTimeMillis() - 3 * 3600_000L);
     st.setPregen("neu", new NetworkState.Pregen(2000, true, true, 42.3, "0:07:15"));
@@ -117,6 +129,7 @@ public class DashDemo {
     WebAccounts acc = new WebAccounts(root.resolve("web.json"));
     mc.setWeb(acc, "https://8gb-default.tail1234.ts.net");
     Web web = new Web(Integer.parseInt(a[0]), acc, mgr, mc, bridge, new SelfTest3.NullLogger());
+    web.setModpacks(mpk);
     web.setTools(tools);
     // Leistung: 7 Tage Beispieldaten
     Monitor mon = new Monitor(mgr, root.resolve("perf"), new SelfTest3.NullLogger());

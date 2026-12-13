@@ -405,7 +405,7 @@ function pageServer(name, tab) {
   tab = tab || 'overview';
   const head = h('div');
   const body = h('div');
-  const tabs = [['overview', 'Übersicht'], ['console', 'Konsole'], ['files', 'Dateien'], ['plugins', 'Plugins/Mods'], ['perf', 'Leistung'], ['backups', 'Backups'], ['actions', 'Aktionen']];
+  const tabs = [['overview', 'Übersicht'], ['console', 'Konsole'], ['files', 'Dateien'], ['plugins', 'Plugins/Mods'], ['perf', 'Leistung'], ['modpack', 'Modpack'], ['backups', 'Backups'], ['actions', 'Aktionen']];
   const renderHead = () => {
     const s = S.servers.find(x => x.name === name);
     if (!s) { head.replaceChildren(h('h1', {}, name), h('div', { class: 'sub' }, 'Lädt … (oder gibt es nicht mehr)')); return; }
@@ -420,14 +420,14 @@ function pageServer(name, tab) {
           running ? h('button', { class: 'btn', onclick: () => cmd('stop', name) }, 'Stoppen')
             : h('button', { class: 'btn primary', disabled: s.status !== 'sleeping', onclick: () => cmd('start', name) }, 'Starten'),
           running ? h('button', { class: 'btn', onclick: () => cmd('restart', name, '30') }, 'Neustart (30 s)') : null)),
-      h('div', { class: 'tabs' }, tabs.map(([id, label]) =>
+      h('div', { class: 'tabs' }, tabs.filter(([id]) => id !== 'modpack' || ['fabric', 'neoforge', 'forge'].includes(s.type)).map(([id, label]) =>
         h('button', { class: id === tab ? 'on' : '', onclick: () => { location.hash = '#/server/' + name + '/' + id; } }, label))));
   };
   S.onServers = renderHead;
   renderHead();
   refreshServers();
   every(5000, refreshServers);
-  const views = { overview: tabOverview, console: tabConsole, files: tabFiles, plugins: tabPlugins, perf: tabPerf, backups: tabBackups, actions: tabActions };
+  const views = { overview: tabOverview, console: tabConsole, files: tabFiles, plugins: tabPlugins, perf: tabPerf, modpack: tabModpack, backups: tabBackups, actions: tabActions };
   body.append(...[].concat((views[tab] || tabOverview)(name)));
   return [head, body];
 }
@@ -1377,6 +1377,108 @@ function perfCharts(kind, name) {
   pick(range);
   every(60000, load);
   return [h('div', { class: 'row spread' }, note, picker), charts];
+}
+
+// ------------------------------------------------------------------ Modpack-Ersteller
+
+const SIDE_LABEL = { both: 'Server + Client', client: 'nur Client', server: 'nur Server' };
+const KIND_LABEL = { mod: 'Mod', resourcepack: 'Resourcepack', shader: 'Shader' };
+
+function tabModpack(name) {
+  const box = h('div', {}, h('p', { class: 'muted' }, 'Lädt …'));
+  const post = async (body, okMsg) => {
+    try {
+      const r = await api('/api/modpack?server=' + encodeURIComponent(name), { method: 'POST', json: body });
+      if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg, 'ok');
+      render(r.view);
+      return r;
+    } catch (e) { toast(e.message, 'err'); return null; }
+  };
+  const results = h('div', { class: 'grid' });
+  const render = (v) => {
+    const kind = h('select', { class: 'fit' }, Object.entries(KIND_LABEL).map(([k, l]) => h('option', { value: k }, l + 's')));
+    const q = h('input', { placeholder: 'Auf Modrinth suchen, z. B. sodium, create, xaeros minimap' });
+    const lv = h('input', { value: v.loaderVersion || '', placeholder: 'automatisch', class: 'numin wide-numin' });
+    const packName = h('input', { value: v.name || name });
+    const mods = v.entries.filter(e => e.kind === 'mod');
+    const extras = v.entries.filter(e => e.kind !== 'mod');
+    const row = e => h('tr', {},
+      h('td', {}, h('b', {}, e.title), ' ', h('span', { class: 'muted small' }, e.slug), e.auto ? h('span', { class: 'badge', title: 'Als Abhängigkeit automatisch dazugekommen' }, 'Abhängigkeit') : null),
+      h('td', { class: 'small' }, e.number),
+      h('td', {}, e.kind === 'mod' ? h('select', { onchange: ev => post({ op: 'side', project: e.project, side: ev.target.value }) },
+        Object.entries(SIDE_LABEL).map(([k, l]) => { const o = h('option', { value: k }, l); if (k === e.side) o.selected = true; return o; }))
+        : h('span', { class: 'muted small' }, 'nur Client')),
+      h('td', { class: 'small' }, fmtSize(e.size)),
+      h('td', { class: 'right' }, h('button', { class: 'btn small danger', onclick: () => post({ op: 'remove', project: e.project }, r => 'Entfernt: ' + r.removed.join(', ')) }, 'Entfernen')));
+    const table = (list, empty) => list.length
+      ? h('table', { class: 'perf' }, h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Version'), h('th', {}, 'Seite'), h('th', {}, 'Größe'), h('th'))), h('tbody', {}, list.map(row)))
+      : h('p', { class: 'muted' }, empty);
+    const cfgPath = h('input', { value: 'config/', class: 'numin wide-numin' });
+    const cfgFile = h('input', { type: 'file', multiple: true, class: 'hidden', onchange: async () => {
+      for (const f of cfgFile.files) {
+        try { const r = await upload('/api/modpack?server=' + encodeURIComponent(name) + '&path=' + encodeURIComponent(cfgPath.value.replace(/\/?$/, '/') + f.name), f); render(r); }
+        catch (e) { toast(e.message, 'err'); }
+      }
+      cfgFile.value = '';
+    } });
+    box.replaceChildren(
+      h('div', { class: 'card' + (v.dirty ? ' highlight' : '') },
+        h('div', { class: 'row spread' },
+          h('div', {}, h('h3', {}, (v.name || name) + (v.version ? ' · v' + v.version : ' · noch nicht übernommen')),
+            h('p', { class: 'muted small' }, v.loaderLabel + ' ' + v.mcVersion + (v.loaderVersion ? ' · Loader ' + v.loaderVersion : '') + ' · '
+              + mods.length + ' Mods, ' + extras.length + ' Resource-/Shaderpacks' + (v.dirty ? ' · nicht übernommene Änderungen' : ''))),
+          h('div', { class: 'row' },
+            h('button', { class: 'btn', onclick: () => post({ op: 'update' }, r => r.changed.length ? 'Aktualisiert: ' + r.changed.length : 'Alles aktuell') }, 'Alles aktualisieren'),
+            h('button', { class: 'btn primary', onclick: async () => {
+              if (!await confirmBox('Server-Mods und Configs auf ' + name + ' legen und eine neue Pack-Version veröffentlichen?'
+                + ' Wirkt nach einem Neustart; Spieler müssen ihr Pack aktualisieren.', 'Übernehmen')) return;
+              post({ op: 'apply' }, r => r.message);
+            } }, 'Übernehmen'))),
+        v.link ? h('div', { class: 'row' }, h('input', { value: v.link, readonly: true, class: 'mono', onclick: e => e.target.select() }),
+          h('button', { class: 'btn small', onclick: () => { navigator.clipboard.writeText(v.link); toast('Link kopiert', 'ok'); } }, 'Kopieren'),
+          h('button', { class: 'btn small', onclick: async () => {
+            if (await confirmBox('Neuen Link erzeugen? Der alte funktioniert dann nicht mehr.', 'Neuer Link')) post({ op: 'newlink' }, 'Neuer Link erzeugt');
+          } }, 'Neuer Link'))
+          : h('p', { class: 'muted small' }, v.version ? 'Kein öffentlicher Link: Live-Karten-Port ist aus (MCNET_MAP_PORT).' : 'Nach „Übernehmen“ gibt es hier den Link zum Client-Pack (.mrpack für Prism Launcher / Modrinth App). Im Spiel: /mc modpack ' + name),
+        h('div', { class: 'row' }, h('label', {}, 'Name '), packName, h('label', {}, 'Loader-Version '), lv,
+          h('button', { class: 'btn small', onclick: () => post({ op: 'meta', name: packName.value, loaderVersion: lv.value }, 'Gespeichert') }, 'Speichern'))),
+      h('h2', {}, 'Hinzufügen'),
+      h('form', { class: 'row', onsubmit: async e => {
+        e.preventDefault();
+        if (!q.value.trim()) return;
+        results.replaceChildren(h('div', { class: 'muted' }, 'Suche …'));
+        const r = await post({ op: 'search', query: q.value.trim(), kind: kind.value });
+        if (!r) { results.replaceChildren(); return; }
+        const have = new Set(v.entries.map(e => e.project));
+        results.replaceChildren(...(r.hits.length ? r.hits.map(hit => h('div', { class: 'card' },
+          h('h3', {}, hit.title), h('div', { class: 'muted small' }, hit.description),
+          h('div', { class: 'row spread' }, h('span', { class: 'muted small' }, SIDE_LABEL[hit.side] + ' · ' + Math.round(hit.downloads / 1000) + 'k Downloads'),
+            have.has(hit.project) ? h('span', { class: 'badge on' }, 'im Pack')
+              : h('button', { class: 'btn small primary', onclick: async () => {
+                const a = await post({ op: 'add', project: hit.project, kind: kind.value }, r2 => 'Hinzugefügt: ' + r2.added.join(', '));
+                if (a) results.replaceChildren();
+              } }, 'Hinzufügen'))))
+          : [h('div', { class: 'muted' }, 'Nichts gefunden für ' + v.loaderLabel + ' ' + v.mcVersion + '.')]));
+      } }, kind, q, h('button', { class: 'btn primary', type: 'submit' }, 'Suchen')),
+      results,
+      h('h2', {}, 'Mods (' + mods.length + ')'),
+      h('div', { class: 'card tablecard' }, table(mods, 'Noch keine Mods – oben suchen und hinzufügen.')),
+      h('p', { class: 'muted small' }, '„Nur Client“ (z. B. Minimap, Shader-Loader) kommt nur ins Client-Pack, „nur Server“ nur auf den Server. '
+        + 'mcnet stellt die Seite nach Modrinth ein – bei Bedarf hier ändern. ' + v.managed.join(' und ') + ' bringt der Server selbst mit.'),
+      h('h2', {}, 'Resource- & Shaderpacks (' + extras.length + ')'),
+      h('div', { class: 'card tablecard' }, table(extras, 'Keine – oben „Resourcepacks“ oder „Shaders“ wählen und suchen.')),
+      h('h2', {}, 'Config-Dateien (' + v.configs.length + ')'),
+      h('div', { class: 'card' },
+        v.configs.length ? h('table', { class: 'files' }, h('tbody', {}, v.configs.map(c => h('tr', {},
+          h('td', { class: 'mono' }, c.path), h('td', { class: 'small' }, fmtSize(c.size)),
+          h('td', { class: 'num' }, h('button', { class: 'btn small danger', onclick: async () => {
+            try { render(await api('/api/modpack?server=' + encodeURIComponent(name) + '&path=' + encodeURIComponent(c.path), { method: 'DELETE' })); } catch (e) { toast(e.message, 'err'); }
+          } }, 'Entfernen')))))) : h('p', { class: 'muted' }, 'Keine eigenen Configs.'),
+        h('div', { class: 'row' }, h('label', {}, 'Zielordner '), cfgPath, h('button', { class: 'btn', onclick: () => cfgFile.click() }, 'Dateien hochladen …'), cfgFile),
+        h('p', { class: 'muted small' }, 'Gehen beim Übernehmen auf den Server und als „overrides“ ins Client-Pack (config/, defaultconfigs/ oder kubejs/).')));
+  };
+  api('/api/modpack?server=' + encodeURIComponent(name)).then(render).catch(e => box.replaceChildren(h('p', { class: 'err' }, e.message)));
+  return box;
 }
 
 // ------------------------------------------------------------------ Backups

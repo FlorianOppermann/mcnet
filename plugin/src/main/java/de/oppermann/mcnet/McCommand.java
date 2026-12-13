@@ -26,7 +26,7 @@ final class McCommand implements SimpleCommand {
   private static final List<String> ADMIN_SUBS = List.of("create", "wizard", "start", "stop",
       "delete", "logs", "whitelist", "admins", "settings", "set", "motd", "op", "chat", "discord",
       "template", "clone", "reset", "map", "plugins", "restart", "always", "web", "nodes", "access", "creators",
-      "move", "update", "maintenance", "team", "log", "livemap", "setup", "pregen", "backup", "backups", "packs");
+      "move", "update", "maintenance", "team", "log", "livemap", "setup", "pregen", "backup", "backups", "packs", "modpack");
   private static final Set<String> NAME_SUBS = Set.of("join", "start", "stop", "delete", "logs", "info",
       "clone", "reset", "map", "plugins", "restart", "always", "access", "move", "update", "maintenance", "pregen",
       "backup");
@@ -272,6 +272,23 @@ final class McCommand implements SimpleCommand {
         case "backups", "sicherungen" -> {
           if (requireAdmin(src)) {
             backups(src, a);
+          }
+        }
+        case "modpack", "clientpack" -> {
+          Modpacks mp = mgr.modpacks();
+          String n = arg(a, 1, "/mc modpack <server>").toLowerCase(Locale.ROOT);
+          if (mp == null || mgr.get(n) == null || !mp.exists(n)) {
+            throw new UserException("Für " + n + " gibt es kein eigenes Modpack – anlegen im Dashboard beim Server (Reiter „Modpack“).");
+          }
+          try {
+            Modpacks.Manifest m = mp.get(n);
+            String link = mp.link(m);
+            src.sendRichMessage(link == null ? Msg.info("Modpack von " + n + " ist noch nicht übernommen (Dashboard → Übernehmen).")
+                : Msg.info("<gold>" + Msg.esc(m.name) + "</gold> v" + m.version + " (" + Modpacks.label(m.loader) + " " + m.mcVersion
+                    + ") – <click:open_url:'" + link + "'><aqua><u>Client-Pack herunterladen</u></aqua></click>"
+                    + " <gray>(in Prism Launcher oder der Modrinth App importieren)</gray>"));
+          } catch (java.io.IOException e) {
+            throw new UserException(e.getMessage());
           }
         }
         case "packs", "pakete", "pack-catalog" -> {
@@ -697,6 +714,7 @@ final class McCommand implements SimpleCommand {
     l.add(cmd("/mc list", "alle Server anzeigen"));
     l.add(cmd("/mc join <name>", "beitreten (startet den Server bei Bedarf)"));
     l.add(cmd("/mc info <name>", "Details"));
+    l.add(cmd("/mc modpack <name>", "Link zum Client-Pack eines Mod-Servers"));
     l.add(cmd("/lobby", "zurück in die Lobby"));
     l.add(cmd("/msg <spieler> <text>", "private Nachricht im ganzen Netzwerk, Antwort mit /r"));
     l.add(cmd("/find <spieler>", "auf welchem Server ist jemand?"));

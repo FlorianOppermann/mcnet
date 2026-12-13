@@ -432,6 +432,15 @@ final class ServerManager {
   }
 
   private volatile Packs packs;
+  private volatile Modpacks modpacks;
+
+  void setModpacks(Modpacks m) {
+    this.modpacks = m;
+  }
+
+  Modpacks modpacks() {
+    return modpacks;
+  }
 
   void setPacks(Packs p) {
     this.packs = p;
@@ -1423,6 +1432,10 @@ final class ServerManager {
         filesOf(s).delete(s.name);
       } catch (IOException e) {
         throw new UserException("Container gelöscht, aber Ordner nicht: " + e.getMessage());
+      }
+      Modpacks mp = modpacks;
+      if (mp != null) {
+        mp.forget(s.name);
       }
       log.info("Server " + s.name + " gelöscht");
       emit("🗑 **" + s.name + "** wurde gelöscht", null);

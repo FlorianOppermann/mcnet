@@ -32,6 +32,9 @@ Players ──► Velocity (25565) ──► Lobby (Paper)
 - **Your own server jar** – upload any jar in the dashboard or pass a link (`/mc create x custom
   jar=https://…`). Paper/Purpur/Fabric jars run behind the proxy as usual; vanilla, Spigot or Forge
   jars get their own port for direct connections. Paper experimental builds via `channel=experimental`.
+- **Modpack creator** (dashboard) – build a Fabric/NeoForge/Forge pack from Modrinth (dependencies and
+  client/server side handled), upload configs, apply it to the server and hand players a `.mrpack`
+  via a secret link for Prism Launcher or the Modrinth App.
 - **Plugin/mod packs** – toggle bundles per server (performance, comfort & permissions, building &
   protection, or your own); mcnet picks the right plugin or mod for the platform and version, caches it
   and keeps it up to date on every start.

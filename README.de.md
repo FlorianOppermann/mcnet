@@ -240,6 +240,17 @@ Befehl, z. B. `/mc create craftoria neoforge 1.21.1 loaderversion=21.1.249 ram=4
 Configs bleiben erhalten; mcnet ergänzt nur die Proxy-Mod. Typen dafür: `neoforge`, `forge` (mit
 `loaderversion=`), `fabric`.
 
+### Modpack-Ersteller (Dashboard)
+
+Für Fabric-, NeoForge- und Forge-Server gibt es beim Server den Reiter „Modpack“: Mods, Resource- und
+Shaderpacks auf Modrinth suchen und hinzufügen (passend zu Loader und Minecraft-Version, Pflicht-
+Abhängigkeiten kommen automatisch mit), eigene Config-Dateien hochladen. mcnet erkennt aus Modrinth, ob
+eine Mod auf den Server, den Client oder beide gehört (änderbar). „Übernehmen“ legt Server-Mods und
+Configs auf den Server und veröffentlicht eine neue Pack-Version; die Spieler laden das Client-Pack als
+`.mrpack` über einen unerratbaren Link (auf dem Karten-Port, `/mc modpack <server>` im Spiel, Meldung in
+Discord) und importieren es in Prism Launcher oder der Modrinth App. „Neuer Link“ macht den alten
+ungültig.
+
 ### Plugin-/Mod-Pakete
 
 Bündel, die man je Server mit einem Schalter an- und ausmacht – im Dashboard beim Server

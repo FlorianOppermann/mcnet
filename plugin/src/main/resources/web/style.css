@@ -249,3 +249,5 @@ table.perf td.right { text-align: right; }
 .card.pack.on { border-color: var(--accent, #4ade80); }
 textarea { width: 100%; font: inherit; }
 .card + .card.form { margin-top: 14px; }
+.wide-numin { width: 180px !important; }
+select.fit { width: auto !important; flex: 0 0 auto; }

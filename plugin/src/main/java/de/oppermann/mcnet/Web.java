@@ -59,6 +59,12 @@ final class Web {
     return w;
   }
 
+  private volatile Modpacks modpacks;
+
+  void setModpacks(Modpacks m) {
+    this.modpacks = m;
+  }
+
   void setTools(ModTools t) {
     this.tools = t;
   }
@@ -407,6 +413,10 @@ final class Web {
         r.headers.put("Location", "/map/");
         return r;
       }
+      Modpacks mp = modpacks;
+      if (mp != null && p.startsWith("/pack/") && req.method.equals("GET")) {
+        return mp.serve(p);
+      }
       return m != null && (p.equals("/map") || p.startsWith("/map/")) ? m.handle(req, true)
           : Response.error(404, "Nicht gefunden");
     }
@@ -478,6 +488,7 @@ final class Web {
       case "/api/jar" -> jarUpload(req);
       case "/api/backups" -> backups(req);
       case "/api/packs" -> packs(req);
+      case "/api/modpack" -> modpack(req);
       case "/api/nodes" -> nodes();
       case "/api/perf" -> Response.json(monitor().overview());
       case "/api/perf/series" -> Response.json(monitor().seriesJson(req.q("kind"), req.q("name"), req.q("range")));
@@ -811,6 +822,71 @@ final class Web {
     out.put("installed", mgr.netState().packFiles(s.name));
     out.put("running", s.running);
     return Response.json(out);
+  }
+
+  /** Modpack-Ersteller: GET Stand · POST {op,…} · PUT/DELETE Config-Dateien (&path=config/…). */
+  private Response modpack(Request req) throws IOException {
+    Modpacks mp = modpacks;
+    if (mp == null) {
+      return Response.error(503, "Modpack-Ersteller ist noch nicht bereit.");
+    }
+    ManagedServer s = server(req);
+    switch (req.method) {
+      case "GET" -> {
+        return Response.json(mp.view(s.name));
+      }
+      case "PUT" -> {
+        mp.putConfig(s.name, req.q("path"), req.body, 512 * 1024);
+        rec(req.user, "modpack config", s.name, req.q("path"));
+        return Response.json(mp.view(s.name));
+      }
+      case "DELETE" -> {
+        mp.deleteConfig(s.name, req.q("path"));
+        rec(req.user, "modpack config delete", s.name, req.q("path"));
+        return Response.json(mp.view(s.name));
+      }
+      case "POST" -> {
+        Map<String, Object> b = req.json();
+        String op = String.valueOf(b.getOrDefault("op", ""));
+        String project = Json.str(b, "project");
+        Map<String, Object> out = new LinkedHashMap<>();
+        switch (op) {
+          case "search" -> out.put("hits", mp.search(s.name, Json.str(b, "query"), String.valueOf(b.getOrDefault("kind", "mod")))
+              .stream().map(Modpacks.Hit::json).toList());
+          case "add" -> {
+            List<Modpacks.Entry> added = mp.add(s.name, project, String.valueOf(b.getOrDefault("kind", "mod")));
+            rec(req.user, "modpack add", s.name, added.stream().map(Modpacks.Entry::slug).toList().toString());
+            out.put("added", added.stream().map(Modpacks.Entry::slug).toList());
+          }
+          case "remove" -> {
+            List<String> gone = mp.remove(s.name, project);
+            rec(req.user, "modpack remove", s.name, gone.toString());
+            out.put("removed", gone);
+          }
+          case "side" -> mp.setSide(s.name, project, Json.str(b, "side"));
+          case "meta" -> mp.setMeta(s.name, Json.str(b, "name"), Json.str(b, "loaderVersion"));
+          case "update" -> out.put("changed", mp.updateAll(s.name));
+          case "apply" -> {
+            List<String> steps = new ArrayList<>();
+            out.put("message", mp.apply(s.name, steps::add));
+            out.put("steps", steps);
+            rec(req.user, "modpack apply", s.name, String.valueOf(out.get("message")));
+          }
+          case "newlink" -> {
+            out.put("link", mp.newToken(s.name));
+            rec(req.user, "modpack newlink", s.name, null);
+          }
+          default -> {
+            return Response.error(400, "Unbekannte Aktion.");
+          }
+        }
+        out.put("view", mp.view(s.name));
+        return Response.json(out);
+      }
+      default -> {
+        return Response.error(405, "Methode nicht erlaubt.");
+      }
+    }
   }
 
   private Response nodes() {
