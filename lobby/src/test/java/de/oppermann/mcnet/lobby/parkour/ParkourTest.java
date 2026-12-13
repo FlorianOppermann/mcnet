@@ -90,7 +90,14 @@ class ParkourTest {
           case "equals" -> o == a[0];
           default -> null;
         });
-    Bukkit.setServer(server);
+    // Bukkit.setServer() fragt nach Build-Infos eines echten Servers – den Server direkt eintragen
+    try {
+      java.lang.reflect.Field field = Bukkit.class.getDeclaredField("server");
+      field.setAccessible(true);
+      field.set(null, server);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   static final Map<String, Material> blocks = new HashMap<>();
