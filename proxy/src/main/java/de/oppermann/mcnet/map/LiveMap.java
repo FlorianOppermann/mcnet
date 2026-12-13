@@ -6,7 +6,8 @@ import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.UserException;
-import de.oppermann.mcnet.web.Web;
+import de.oppermann.mcnet.web.WebRequest;
+import de.oppermann.mcnet.web.WebResponse;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -749,12 +750,12 @@ public final class LiveMap {
   }
 
   /** Routen unter /map/… – für das Dashboard und die öffentliche Karte gleich. */
-  public Web.Response handle(Web.Request req, boolean isPublic) throws IOException {
+  public WebResponse handle(WebRequest req, boolean isPublic) throws IOException {
     if (!req.method.equals("GET")) {
-      return Web.Response.error(405, "Nur lesen");
+      return WebResponse.error(405, "Nur lesen");
     }
     if (isPublic && !allowed(req.remote, false)) {
-      return Web.Response.error(429, "Zu viele Anfragen – kurz warten.");
+      return WebResponse.error(429, "Zu viele Anfragen – kurz warten.");
     }
     String p = req.path;
     switch (p) {
@@ -782,13 +783,13 @@ public final class LiveMap {
           m.put("dims", ds);
           list.add(m);
         }
-        return Web.Response.json(Map.of("servers", list));
+        return WebResponse.json(Map.of("servers", list));
       }
       case "/map/api/regions" -> {
         ManagedServer s = mapServer(req.q("server"));
         Dim d = dim(s, req.q("dim") == null ? "" : req.q("dim"));
         if (d == null) {
-          return Web.Response.error(404, "Dimension nicht gefunden");
+          return WebResponse.error(404, "Dimension nicht gefunden");
         }
         List<Object> rs = new ArrayList<>();
         for (Map.Entry<Long, Long> e : regions(s, d).entrySet()) {
@@ -798,7 +799,7 @@ public final class LiveMap {
         m.put("regions", rs);
         m.put("legacy", legacy(s.name, d.id()));
         m.put("sleeping", !mgr.access().nodeAwake(s));
-        return Web.Response.json(m);
+        return WebResponse.json(m);
       }
       case "/map/api/players" -> {
         ManagedServer s = mapServer(req.q("server"));
@@ -812,40 +813,40 @@ public final class LiveMap {
           m.put("dim", pos.dim());
           list.add(m);
         }
-        return Web.Response.json(Map.of("players", list));
+        return WebResponse.json(Map.of("players", list));
       }
       default -> {
         Matcher m = TILE.matcher(p);
         if (!m.matches()) {
-          return Web.Response.error(404, "Nicht gefunden");
+          return WebResponse.error(404, "Nicht gefunden");
         }
         ManagedServer s = mapServer(m.group(1));
         Dim d = dim(s, m.group(2));
         if (d == null) {
-          return Web.Response.error(404, "Dimension nicht gefunden");
+          return WebResponse.error(404, "Dimension nicht gefunden");
         }
         int zoom = Integer.parseInt(m.group(3));
         int x = Integer.parseInt(m.group(4));
         int z = Integer.parseInt(m.group(5));
         if (zoom > 0 || zoom < MIN_ZOOM) {
-          return Web.Response.error(404, "Zoom außerhalb");
+          return WebResponse.error(404, "Zoom außerhalb");
         }
         if (isPublic && !Files.exists(tilePath(s.name, d.id(), zoom, x, z))
             && !allowed(req.remote + "#r", true)) {
-          return Web.Response.error(429, "Zu viele Kacheln – kurz warten.");
+          return WebResponse.error(429, "Zu viele Kacheln – kurz warten.");
         }
         byte[] png;
         try {
           png = tile(s, d, zoom, x, z, 25_000);
         } catch (TimeoutException e) {
-          Web.Response r = Web.Response.error(503, "Wird gemalt …");
+          WebResponse r = WebResponse.error(503, "Wird gemalt …");
           r.headers.put("Retry-After", "3");
           return r;
         }
         if (png == null) {
-          return Web.Response.error(404, "Keine Kachel");
+          return WebResponse.error(404, "Keine Kachel");
         }
-        Web.Response r = new Web.Response();
+        WebResponse r = new WebResponse();
         r.type = "image/png";
         r.body = png;
         // mit ?v=<Version> darf der Browser die Kachel behalten
@@ -862,12 +863,12 @@ public final class LiveMap {
     return mgr.get(name);
   }
 
-  private static Web.Response asset(String file, String type) throws IOException {
+  private static WebResponse asset(String file, String type) throws IOException {
     try (InputStream in = LiveMap.class.getResourceAsStream("/map/" + file)) {
       if (in == null) {
-        return Web.Response.error(404, "Nicht gefunden");
+        return WebResponse.error(404, "Nicht gefunden");
       }
-      Web.Response r = new Web.Response();
+      WebResponse r = new WebResponse();
       r.type = type;
       r.body = in.readAllBytes();
       return r;

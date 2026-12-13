@@ -9,7 +9,7 @@ import de.oppermann.mcnet.server.ModpackInstaller;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.util.UserException;
-import de.oppermann.mcnet.web.Web;
+import de.oppermann.mcnet.web.WebResponse;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -702,10 +702,10 @@ public final class ModpackCreator {
   }
 
   /** Öffentlicher Abruf /pack/&lt;token&gt;/&lt;datei&gt; (Karten-Port). */
-  public Web.Response serve(String path) {
+  public WebResponse serve(String path) {
     Matcher x = Pattern.compile("/pack/([a-f0-9]{32})/[^/]{1,120}").matcher(path);
     if (!x.matches()) {
-      return Web.Response.error(404, "Nicht gefunden");
+      return WebResponse.error(404, "Nicht gefunden");
     }
     for (ManagedServer s : mgr.all()) {
       try {
@@ -714,7 +714,7 @@ public final class ModpackCreator {
         }
         Manifest m = get(s.name);
         if (x.group(1).equals(m.token) && m.version > 0) {
-          Web.Response r = new Web.Response();
+          WebResponse r = new WebResponse();
           r.type = "application/x-modrinth-modpack+zip";
           r.body = mrpack(m);
           r.headers.put("Content-Disposition", "attachment; filename=\"" + fileName(m) + "\"");
@@ -725,7 +725,7 @@ public final class ModpackCreator {
         log.warn("Modpack von " + s.name + " nicht lieferbar: " + e.getMessage());
       }
     }
-    return Web.Response.error(404, "Nicht gefunden");
+    return WebResponse.error(404, "Nicht gefunden");
   }
 
   /** Für Dashboard und /mc info. */

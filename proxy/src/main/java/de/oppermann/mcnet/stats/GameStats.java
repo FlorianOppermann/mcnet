@@ -7,7 +7,7 @@ import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.util.UserException;
-import de.oppermann.mcnet.web.Web;
+import de.oppermann.mcnet.web.WebResponse;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -756,11 +756,11 @@ public final class GameStats {
   // ================================================================ Web
 
   /** Antwort für /stats/api/… (öffentlich) und /api/gamestats/… (Dashboard). */
-  public Web.Response api(String op, Map<String, String> q) {
+  public WebResponse api(String op, Map<String, String> q) {
     try {
       return switch (op) {
-        case "meta" -> Web.Response.json(meta());
-        case "highlights" -> Web.Response.json(Map.of("rows", highlights("week".equals(q.get("period")))));
+        case "meta" -> WebResponse.json(meta());
+        case "highlights" -> WebResponse.json(Map.of("rows", highlights("week".equals(q.get("period")))));
         case "top" -> {
           String server = q.get("server");
           if (server != null && (server.isBlank() || server.equals("*"))) {
@@ -780,27 +780,27 @@ public final class GameStats {
           out.put("server", server == null ? "*" : server);
           out.put("period", weekly ? "week" : "total");
           out.put("rows", top(metric, server, weekly, n).stream().map(Row::json).toList());
-          yield Web.Response.json(out);
+          yield WebResponse.json(out);
         }
         case "player" -> {
           String name = q.get("name");
           Map<String, Object> p = name == null ? null : profile(name);
-          yield p == null ? Web.Response.error(404, "Spieler unbekannt") : Web.Response.json(p);
+          yield p == null ? WebResponse.error(404, "Spieler unbekannt") : WebResponse.json(p);
         }
-        default -> Web.Response.error(404, "Nicht gefunden");
+        default -> WebResponse.error(404, "Nicht gefunden");
       };
     } catch (UserException e) {
-      return Web.Response.error(400, e.getMessage());
+      return WebResponse.error(400, e.getMessage());
     }
   }
 
   /** Öffentliche Seite unter /stats/ auf dem Karten-Port. */
-  public Web.Response servePublic(String path, Map<String, String> q) throws IOException {
+  public WebResponse servePublic(String path, Map<String, String> q) throws IOException {
     if (!publicPage()) {
-      return Web.Response.error(404, "Die Statistik-Seite ist ausgeschaltet.");
+      return WebResponse.error(404, "Die Statistik-Seite ist ausgeschaltet.");
     }
     if (path.equals("/stats")) {
-      Web.Response r = new Web.Response();
+      WebResponse r = new WebResponse();
       r.status = 302;
       r.headers.put("Location", "/stats/");
       return r;
@@ -815,13 +815,13 @@ public final class GameStats {
       default -> null;
     };
     if (f == null) {
-      return Web.Response.error(404, "Nicht gefunden");
+      return WebResponse.error(404, "Nicht gefunden");
     }
     try (java.io.InputStream in = GameStats.class.getResourceAsStream("/stats/" + f)) {
       if (in == null) {
-        return Web.Response.error(404, "Nicht gefunden");
+        return WebResponse.error(404, "Nicht gefunden");
       }
-      Web.Response r = new Web.Response();
+      WebResponse r = new WebResponse();
       r.body = in.readAllBytes();
       r.type = f.endsWith(".html") ? "text/html; charset=utf-8"
           : f.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8";

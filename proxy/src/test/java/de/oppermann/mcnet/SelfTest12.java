@@ -18,6 +18,8 @@ import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.UserException;
 import de.oppermann.mcnet.web.Web;
+import de.oppermann.mcnet.web.WebRequest;
+import de.oppermann.mcnet.web.WebResponse;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -371,8 +373,8 @@ public class SelfTest12 {
   static String last(String n) { List<String> l = msgs.getOrDefault(n, List.of()); return l.isEmpty() ? "" : l.get(l.size() - 1); }
   static boolean got(String n, String part) { return msgs.getOrDefault(n, List.of()).stream().anyMatch(x -> x.contains(part)); }
 
-  static Web.Request get(String path, String... query) {
-    Web.Request r = new Web.Request();
+  static WebRequest get(String path, String... query) {
+    WebRequest r = new WebRequest();
     r.method = "GET";
     r.path = path;
     for (int i = 0; i + 1 < query.length; i += 2) r.query.put(query[i], query[i + 1]);
@@ -591,10 +593,10 @@ public class SelfTest12 {
     check(Json.arr(sv.get("servers")).size() == 2 && Json.write(sv).contains("\"label\":\"Nether\""), "Server-Liste mit Dimensionen");
 
     // ============================================================ Kacheln
-    Web.Response t = map.handle(get("/map/tile/survival/overworld/0/0_0.png", "v", "1"), true);
+    WebResponse t = map.handle(get("/map/tile/survival/overworld/0/0_0.png", "v", "1"), true);
     check(t.status == 200 && t.type.equals("image/png") && t.headers.get("Cache-Control").contains("immutable")
         && Arrays.equals(RegionRenderer.unpng(t.body, 512, 512), a), "Kachel = gemalte Region, darf gecacht werden");
-    Web.Response th = map.handle(get("/map/tile/heim/twilightforest~twilight_forest/0/0_0.png"), true);
+    WebResponse th = map.handle(get("/map/tile/heim/twilightforest~twilight_forest/0/0_0.png"), true);
     check(th.status == 200 && Arrays.equals(RegionRenderer.unpng(th.body, 512, 512), a) && th.headers.get("Cache-Control").equals("no-cache"),
         "Kachel vom Homelab-Knoten (Mod-Dimension)");
     int[] zo = RegionRenderer.unpng(map.handle(get("/map/tile/survival/overworld/-1/-1_0.png"), true).body, 512, 512);

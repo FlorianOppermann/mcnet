@@ -64,7 +64,10 @@ tasks.compileTestJava {
 
 tasks.jar {
     archiveFileName = "mcnet-velocity.jar"
-    from(provider { bundled.map { zipTree(it) } })
+    // common-Klassen mit ins Jar (ohne dessen Manifest)
+    from(bundled.elements.map { files -> files.map { zipTree(it.asFile) } }) {
+        exclude("META-INF/MANIFEST.MF")
+    }
 }
 
 tasks.test {

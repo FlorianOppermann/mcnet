@@ -10,7 +10,7 @@ import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.stats.GameStats;
 import de.oppermann.mcnet.stats.PlaytimeStats;
-import de.oppermann.mcnet.web.Web;
+import de.oppermann.mcnet.web.WebResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -197,7 +197,7 @@ public class SelfTest19 {
     check(gs.profile("niemand") == null, "unbekannter Spieler");
 
     // ------------------------------------------------------------ Web
-    Web.Response r = gs.api("top", Map.of("metric", "kills", "server", "*", "period", "total"));
+    WebResponse r = gs.api("top", Map.of("metric", "kills", "server", "*", "period", "total"));
     Map<String, Object> top = Json.obj(Json.parse(new String(r.body, StandardCharsets.UTF_8)));
     check(r.status == 200 && Json.arr(top.get("rows")).size() == 4, "API top (Kurzwort): " + top.get("rows"));
     check(gs.api("top", Map.of("metric", "quatsch")).status == 400, "API: falscher Wert → 400");
@@ -207,7 +207,7 @@ public class SelfTest19 {
         && Json.arr(meta.get("players")).contains("Mia"), "API meta");
     check(Json.arr(Json.obj(Json.parse(new String(gs.api("highlights", Map.of()).body, StandardCharsets.UTF_8))).get("rows"))
         .stream().map(Json::obj).anyMatch(x -> x.get("id").equals("elytra") && x.get("name").equals("Mia")), "Spitzenreiter");
-    Web.Response page = gs.servePublic("/stats/", Map.of());
+    WebResponse page = gs.servePublic("/stats/", Map.of());
     check(page.status == 200 && new String(page.body, StandardCharsets.UTF_8).contains("stats.js"), "öffentliche Seite");
     check(gs.servePublic("/stats/stats.js", Map.of()).status == 200 && gs.servePublic("/stats/../x", Map.of()).status == 404,
         "Dateien der Seite, sonst nichts");

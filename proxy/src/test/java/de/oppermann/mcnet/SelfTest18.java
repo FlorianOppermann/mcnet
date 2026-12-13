@@ -7,7 +7,7 @@ import de.oppermann.mcnet.content.ModpackCreator;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.state.NetworkState;
-import de.oppermann.mcnet.web.Web;
+import de.oppermann.mcnet.web.WebResponse;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -180,7 +180,7 @@ public class SelfTest18 {
     check(msg.contains("v1"), "Rückmeldung: " + msg);
 
     // ------------------------------------------------------------ Client-Pack
-    Web.Response r = mp.serve("/pack/" + m1.token + "/egal.mrpack");
+    WebResponse r = mp.serve("/pack/" + m1.token + "/egal.mrpack");
     check(r.status == 200 && r.headers.get("Content-Disposition").contains("modded-v1.mrpack"), "öffentlicher Abruf");
     Map<String, byte[]> zip = new HashMap<>();
     try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(r.body))) {

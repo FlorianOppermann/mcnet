@@ -20,9 +20,11 @@ jobs:
       - name: Summarize failures
         if: failure()
         run: |
-          # compiler errors and failed tests as one annotation (readable without logging in)
-          msg=$(grep -E "error:|warning:|FAILED|AssertionFailedError|Exception|What went wrong|Could not" -A12 build.log | head -250 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
-          echo "::error title=Build failed::${msg}"
+          # failures as annotations (readable without logging in); each is limited in size
+          enc() { sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g'; }
+          echo "::error title=What went wrong::$(grep -A15 'What went wrong' build.log | head -60 | enc)"
+          echo "::error title=Compiler::$(grep -E 'error:|warning:' -A3 build.log | head -60 | enc)"
+          echo "::error title=Tests::$(grep -E 'FAILED|AssertionFailedError|Exception' -A6 build.log | grep -v '^\s*at org.junit\|^\s*at java' | head -80 | enc)"
       - uses: actions/upload-artifact@v4
         if: success()
         with:

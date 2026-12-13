@@ -41,7 +41,10 @@ tasks.processResources {
 
 tasks.jar {
     archiveFileName = "mcnet-lobby.jar"
-    from(provider { bundled.map { zipTree(it) } })
+    // common-Klassen mit ins Jar (ohne dessen Manifest)
+    from(bundled.elements.map { files -> files.map { zipTree(it.asFile) } }) {
+        exclude("META-INF/MANIFEST.MF")
+    }
 }
 
 tasks.test {
