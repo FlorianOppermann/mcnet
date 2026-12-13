@@ -240,6 +240,24 @@ Befehl, z. B. `/mc create craftoria neoforge 1.21.1 loaderversion=21.1.249 ram=4
 Configs bleiben erhalten; mcnet ergänzt nur die Proxy-Mod. Typen dafür: `neoforge`, `forge` (mit
 `loaderversion=`), `fabric`.
 
+### Plugin-/Mod-Pakete
+
+Bündel, die man je Server mit einem Schalter an- und ausmacht – im Dashboard beim Server
+(Reiter „Plugins/Mods“), beim Erstellen (`packs=komfort,bauen`) oder mit `/mc packs <server> on|off <paket>`.
+
+| Paket | Paper/Purpur | Fabric | NeoForge / Forge |
+|---|---|---|---|
+| `performance` | – (spark & Optimierungen sind eingebaut) | spark, Lithium, FerriteCore, ModernFix, Krypton | spark, (Lithium), FerriteCore, ModernFix |
+| `komfort` | EssentialsX, LuckPerms, TAB | Essential Commands, LuckPerms, TAB | LuckPerms, TAB |
+| `bauen` | WorldEdit, CoreProtect, GriefPrevention | WorldEdit, Ledger, Flan | WorldEdit, Flan |
+
+Eigene Pakete legt man im Dashboard unter „Pakete“ an (Modrinth-Namen oder -Links) oder mit
+`/mc packs create <name> <projekt,projekt>`. Bei jedem Start holt mcnet die neueste Version, die zur
+Plattform und Minecraft-Version passt – samt Pflicht-Abhängigkeiten – aus einem gemeinsamen
+Zwischenspeicher (`data/…/plugin-cache`) bzw. von Modrinth. Ausschalten entfernt nur Dateien, die mcnet
+selbst hingelegt hat; was schon liegt (Modpack, von Hand), wird nicht doppelt installiert. Ist
+Modrinth nicht erreichbar, bleibt alles, wie es ist.
+
 ### Backups
 
 ```

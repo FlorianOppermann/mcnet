@@ -477,6 +477,7 @@ final class Web {
       case "/api/world" -> world(req);
       case "/api/jar" -> jarUpload(req);
       case "/api/backups" -> backups(req);
+      case "/api/packs" -> packs(req);
       case "/api/nodes" -> nodes();
       case "/api/perf" -> Response.json(monitor().overview());
       case "/api/perf/series" -> Response.json(monitor().seriesJson(req.q("kind"), req.q("name"), req.q("range")));
@@ -763,6 +764,52 @@ final class Web {
     out.put("server", s.name);
     out.put("auto", !mgr.netState().backupExcluded(s.name));
     out.put("backups", b.list(s.name).stream().map(Backups.Entry::json).toList());
+    return Response.json(out);
+  }
+
+  /** GET: Katalog bzw. Stand eines Servers; POST: eigenes Paket speichern/löschen. An/aus über /mc packs. */
+  private Response packs(Request req) throws IOException {
+    Packs pk = mgr.packs();
+    if (pk == null) {
+      return Response.error(503, "Pakete sind noch nicht bereit.");
+    }
+    if (req.method.equals("POST")) {
+      Map<String, Object> b = req.json();
+      String op = Json.str(b, "op");
+      if ("delete".equals(op)) {
+        pk.deleteCustom(Json.str(b, "id"));
+        rec(req.user, "pack delete", null, Json.str(b, "id"));
+        return Response.json(Map.of("ok", true));
+      }
+      List<String> slugs = new ArrayList<>();
+      for (Object o : Json.arr(b.get("slugs"))) {
+        slugs.add(String.valueOf(o));
+      }
+      String id = Json.str(b, "id");
+      Packs.Pack p = pk.saveCustom(Json.str(b, "name"), Json.str(b, "description"), slugs,
+          id == null || id.isBlank() ? null : id);
+      rec(req.user, "pack save", null, p.id() + ": " + String.join(", ", p.items().get("any")));
+      return Response.json(p.json());
+    }
+    String name = req.q("server");
+    Map<String, Object> out = new LinkedHashMap<>();
+    if (name == null || name.isBlank()) {
+      out.put("packs", pk.all().stream().map(Packs.Pack::json).toList());
+      return Response.json(out);
+    }
+    ManagedServer s = server(req);
+    java.util.Set<String> on = mgr.netState().serverPacks(s.name);
+    List<Object> list = new ArrayList<>();
+    for (Packs.Pack p : pk.all()) {
+      Map<String, Object> m = p.json();
+      m.put("enabled", on.contains(p.id()));
+      m.put("here", Packs.itemsFor(p, s));
+      list.add(m);
+    }
+    out.put("platform", Packs.platform(s));
+    out.put("packs", list);
+    out.put("installed", mgr.netState().packFiles(s.name));
+    out.put("running", s.running);
     return Response.json(out);
   }
 

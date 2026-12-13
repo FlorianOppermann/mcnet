@@ -242,3 +242,10 @@ table.perf td.right { text-align: right; }
 .card.settings .row select, .card.settings .row input[type=time] { width: auto; min-width: 180px; }
 .card.settings h3 + p { margin-top: 2px; }
 .card.settings .row + h3 { margin-top: 18px; }
+.row.wrap { flex-wrap: wrap; gap: 8px 18px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.chip.ok { color: var(--accent, #4ade80); border-color: currentColor; }
+.card.pack.on { border-color: var(--accent, #4ade80); }
+textarea { width: 100%; font: inherit; }
+.card + .card.form { margin-top: 14px; }

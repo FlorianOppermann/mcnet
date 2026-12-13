@@ -240,7 +240,7 @@ function shell(content) {
       nav('#/', 'Server'), nav('#/create', 'Neuer Server'), nav('#/templates', 'Vorlagen'),
       nav('#/stats', 'Statistik'), nav('#/perf', 'Leistung'), nav('#/moderation', 'Moderation'), nav('#/audit', 'Protokoll'),
       h('a', { class: 'nav', href: '/map/', target: '_blank', rel: 'noopener' }, 'Karte ↗'),
-      nav('#/backups', 'Backups'), nav('#/settings', 'Einstellungen'), nav('#/nodes', 'Knoten'), nav('#/setup', 'Einrichtung'),
+      nav('#/packs', 'Pakete'), nav('#/backups', 'Backups'), nav('#/settings', 'Einstellungen'), nav('#/nodes', 'Knoten'), nav('#/setup', 'Einrichtung'),
       h('div', { class: 'grow' }),
       h('div', { class: 'me' }, 'Angemeldet als ', h('b', {}, S.me), h('br'),
         h('a', { href: '#', onclick: async e => { e.preventDefault(); await api('/api/logout', { method: 'POST' }); showLogin(); } }, 'Abmelden'))),
@@ -596,6 +596,30 @@ function upload(url, blob) {
   });
 }
 
+function packCards(name, reloadFiles) {
+  const box = h('div', {}, h('p', { class: 'muted' }, 'Lädt Pakete …'));
+  const load = async () => {
+    let d;
+    try { d = await api('/api/packs?server=' + encodeURIComponent(name)); } catch (e) { box.replaceChildren(h('p', { class: 'err' }, e.message)); return; }
+    if (!d.platform) { box.replaceChildren(); return; }
+    box.replaceChildren(
+      h('div', { class: 'row spread' }, h('h2', {}, 'Pakete'), h('a', { href: '#/packs', class: 'btn small' }, 'Eigene Pakete …')),
+      h('div', { class: 'grid' }, d.packs.map(p => h('div', { class: 'card pack' + (p.enabled ? ' on' : '') },
+        h('div', { class: 'row spread' }, h('h3', {}, p.name),
+          h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: p.enabled, disabled: !p.here.length && !p.enabled, onchange: async e => {
+            await cmd('packs', name, e.target.checked ? 'on' : 'off', p.id);
+            setTimeout(() => { load(); if (reloadFiles) reloadFiles(); }, 3500);
+          } }))),
+        h('div', { class: 'muted small' }, p.description),
+        h('div', { class: 'chips' }, p.here.length ? p.here.map(x => h('span', { class: 'chip' + (d.installed[x] ? ' ok' : '') }, x))
+          : h('span', { class: 'muted small' }, 'Auf diesem Server nichts nötig.'))))),
+      h('p', { class: 'muted small' }, 'Pakete holen beim Start die neueste passende Version (samt Abhängigkeiten) und bleiben im Zwischenspeicher. '
+        + (d.running ? 'Änderungen wirken nach einem Neustart.' : '')));
+  };
+  load();
+  return box;
+}
+
 function tabPlugins(name) {
   const wrap = h('div');
   const results = h('div', { class: 'grid' });
@@ -627,7 +651,46 @@ function tabPlugins(name) {
       h('div', {}, ''), results);
   };
   load();
-  return wrap;
+  return [packCards(name, load), wrap];
+}
+
+function pagePacks() {
+  const box = h('div', {}, h('p', { class: 'muted' }, 'Lädt …'));
+  const load = async () => {
+    let d;
+    try { d = await api('/api/packs'); } catch (e) { box.replaceChildren(h('p', { class: 'err' }, e.message)); return; }
+    const editor = (p) => {
+      const name = h('input', { value: p ? p.name : '', placeholder: 'z. B. Survival-Basis' });
+      const desc = h('input', { value: p ? p.description : '', placeholder: 'Wofür ist das Paket? (optional)' });
+      const slugs = h('textarea', { rows: 4, placeholder: 'Modrinth-Namen oder -Links, je Zeile oder mit Komma\nz. B. simple-voice-chat, https://modrinth.com/plugin/chunky' }, p ? p.items.any.join('\n') : '');
+      return h('div', { class: 'card form' },
+        h('h3', { class: 'wide' }, p ? 'Paket „' + p.name + '“ bearbeiten' : 'Eigenes Paket anlegen'),
+        h('div', {}, h('label', {}, 'Name'), name), h('div', {}, h('label', {}, 'Beschreibung'), desc),
+        h('div', { class: 'wide' }, h('label', {}, 'Plugins/Mods'), slugs),
+        h('p', { class: 'wide muted small' }, 'mcnet nimmt je Server, was zu dessen Plattform und Version passt – Plugins auf Paper, Mods auf Fabric/NeoForge/Forge. Nicht Passendes wird übersprungen.'),
+        h('div', { class: 'wide row' }, h('button', { class: 'btn primary', onclick: async () => {
+          try {
+            await api('/api/packs', { method: 'POST', json: { id: p ? p.id : null, name: name.value, description: desc.value, slugs: slugs.value.split(/[\n,]+/) } });
+            toast('Paket gespeichert', 'ok'); load();
+          } catch (e) { toast(e.message, 'err'); }
+        } }, 'Speichern'),
+        p ? h('button', { class: 'btn danger', onclick: async () => {
+          if (!await confirmBox('Paket „' + p.name + '“ löschen? Auf Servern bleibt es liegen, bis man es dort ausschaltet.', 'Löschen')) return;
+          try { await api('/api/packs', { method: 'POST', json: { op: 'delete', id: p.id } }); load(); } catch (e) { toast(e.message, 'err'); }
+        } }, 'Löschen') : null));
+    };
+    const pf = { plugin: 'Paper/Purpur', fabric: 'Fabric', neoforge: 'NeoForge', forge: 'Forge' };
+    box.replaceChildren(
+      h('h2', {}, 'Eingebaut'),
+      h('div', { class: 'grid' }, d.packs.filter(p => p.builtin).map(p => h('div', { class: 'card' }, h('h3', {}, p.name),
+        h('div', { class: 'muted small' }, p.description),
+        ...Object.entries(p.items).map(([k, v]) => h('div', { class: 'small' }, h('b', {}, pf[k] + ': '), v.length ? v.join(', ') : '–'))))),
+      h('h2', {}, 'Eigene'),
+      ...d.packs.filter(p => !p.builtin).map(p => editor(p)),
+      editor(null));
+  };
+  load();
+  return [h('h1', {}, 'Pakete'), h('div', { class: 'sub' }, 'Plugin-/Mod-Bündel, die man je Server mit einem Schalter an- und ausmacht'), box];
 }
 
 function tabActions(name) {
@@ -696,6 +759,9 @@ function pageCreate() {
   const err = h('div', { class: 'err' });
   const packBox = h('div', { class: 'form wide' });
   const pregenHint = h('span');
+  const packChecks = h('div', { class: 'row wrap' });
+  api('/api/packs').then(d => packChecks.replaceChildren(...d.packs.map(p =>
+    h('label', { class: 'checkline', title: p.description }, h('input', { type: 'checkbox', value: p.id }), ' ' + p.name)))).catch(() => {});
   const form = h('form', { class: 'form', onsubmit: async e => {
     e.preventDefault(); err.textContent = '';
     const name = f.name.value.trim().toLowerCase();
@@ -712,6 +778,8 @@ function pageCreate() {
     opt('level', f.level.value); opt('seed', f.seed.value); opt('map', f.map.value);
     if (f.pregen.value.trim()) { opt('pregen', f.pregen.value); if (f.border.checked) opt('border', 'true'); }
     if (f.node.value && f.node.value !== 'local') opt('node', f.node.value);
+    const packIds = [...packChecks.querySelectorAll('input:checked')].map(i => i.value);
+    if (packIds.length) opt('packs', packIds.join(','));
     if (f.type.value === 'modpack') { opt('pack', f.pack.value); opt('loader', f.loader.value); }
     if (f.type.value === 'neoforge' || f.type.value === 'forge') opt('loaderversion', f.loaderversion.value);
     if (f.type.value === 'paper' && f.experimental.checked) opt('channel', 'experimental');
@@ -743,6 +811,7 @@ function pageCreate() {
       oninput: () => { const r = +f.pregen.value; pregenHint.textContent = r >= 100 ? '≈ ' + Math.round((2 * r / 16) ** 2).toLocaleString('de-DE') + ' Chunks – Server ist gesperrt, bis alles generiert ist' : ''; } })),
     h('div', {}, h('label', {}, ' '), h('label', { class: 'checkline' }, f.border = h('input', { type: 'checkbox' }), ' Weltgrenze auf den Radius setzen')),
     h('div', { class: 'wide muted small' }, pregenHint),
+    h('div', { class: 'wide' }, h('label', {}, 'Plugin-/Mod-Pakete ', h('a', { href: '#/packs', class: 'small' }, '(verwalten)')), packChecks),
     field('map', 'Map-Link (optional)', h('input', { placeholder: 'https://…/map.zip' }), true),
     field('modrinth', 'Modrinth-Projekte (optional)', h('input', { placeholder: 'z. B. lithium,worldedit' }), true),
     field('extra', 'Weitere Optionen (optional)', h('input', { placeholder: 'z. B. pvp=false view=12 java=21' }), true),
@@ -1617,6 +1686,7 @@ function route() {
   else if (parts[0] === 'stats') content = pageStats();
   else if (parts[0] === 'setup') content = pageSetup();
   else if (parts[0] === 'backups') content = pageBackups();
+  else if (parts[0] === 'packs') content = pagePacks();
   else if (parts[0] === 'perf' && parts[1] === 'node' && parts[2]) content = pagePerfNode(decodeURIComponent(parts[2]));
   else if (parts[0] === 'perf') content = pagePerf();
   else if (parts[0] === 'moderation') content = pageModeration();

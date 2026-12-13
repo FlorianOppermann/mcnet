@@ -58,6 +58,12 @@ public class DashDemo {
     Files.write(bkd.resolve("20261212-043000-auto.tar.gz"), new byte[1_700_000]);
     Files.write(bkd.resolve("20261211-191502-manual.tar.gz"), new byte[1_650_000]);
     mgr.setBackups(bk);
+    Packs packs = new Packs(root, new SelfTest3.NullLogger());
+    packs.source = new SelfTest17.Fake();
+    packs.saveCustom("Survival Basis", "Voice-Chat und Sitzen", java.util.List.of("simple-voice-chat", "gsit"), null);
+    mgr.setPacks(packs);
+    st.setServerPacks("survival", java.util.Set.of("komfort"));
+    st.setPackFiles("survival", java.util.Map.of("essentialsx", "essentialsx-1.0.jar", "luckperms", "luckperms-1.0.jar"));
     st.setBackupSchedule("04:30");
     st.setBackupLastRun(System.currentTimeMillis() - 3 * 3600_000L);
     st.setPregen("neu", new NetworkState.Pregen(2000, true, true, 42.3, "0:07:15"));

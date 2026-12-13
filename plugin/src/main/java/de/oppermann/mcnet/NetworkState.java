@@ -57,6 +57,9 @@ final class NetworkState {
   private long backupLastRun;
   private final java.util.Set<String> backupExcluded = new java.util.TreeSet<>();
   private final java.util.Set<String> backupDirty = new java.util.TreeSet<>();
+  /** Plugin-Pakete je Server (eingeschaltet) und die Dateien, die mcnet dafür hingelegt hat. */
+  private final Map<String, java.util.Set<String>> serverPacks = new java.util.TreeMap<>();
+  private final Map<String, Map<String, String>> packFiles = new java.util.TreeMap<>();
 
   /** Vorgenerierung: Radius in Blöcken, Weltgrenze setzen, schon gestartet, Fortschritt. */
   record Pregen(int radius, boolean border, boolean started, double percent, String eta) {
@@ -188,6 +191,19 @@ final class NetworkState {
       for (Object o : Json.arr(bk.get("dirty"))) {
         s.backupDirty.add(String.valueOf(o));
       }
+      Map<String, Object> pk = Json.obj(root.get("packs"));
+      for (Map.Entry<String, Object> e : Json.obj(pk.get("enabled")).entrySet()) {
+        java.util.Set<String> set = new java.util.TreeSet<>();
+        for (Object o : Json.arr(e.getValue())) {
+          set.add(String.valueOf(o));
+        }
+        s.serverPacks.put(e.getKey(), set);
+      }
+      for (Map.Entry<String, Object> e : Json.obj(pk.get("files")).entrySet()) {
+        Map<String, String> m = new java.util.TreeMap<>();
+        Json.obj(e.getValue()).forEach((k, v) -> m.put(k, String.valueOf(v)));
+        s.packFiles.put(e.getKey(), m);
+      }
       for (Map.Entry<String, Object> e : Json.obj(root.get("discordLinks")).entrySet()) {
         s.discordLinks.put(e.getKey(), String.valueOf(e.getValue()));
       }
@@ -303,6 +319,12 @@ final class NetworkState {
     bk.put("excluded", new ArrayList<>(backupExcluded));
     bk.put("dirty", new ArrayList<>(backupDirty));
     root.put("backups", bk);
+    Map<String, Object> pk = new LinkedHashMap<>();
+    Map<String, Object> en = new LinkedHashMap<>();
+    serverPacks.forEach((k, v) -> en.put(k, new ArrayList<>(v)));
+    pk.put("enabled", en);
+    pk.put("files", new LinkedHashMap<>(packFiles));
+    root.put("packs", pk);
     root.put("discordLinks", new LinkedHashMap<>(discordLinks));
     root.put("updateNotified", new LinkedHashMap<>(updateNotified));
     root.put("creators", new ArrayList<>(creators.values()));
@@ -568,6 +590,8 @@ final class NetworkState {
     changed |= pregens.remove(server) != null;
     changed |= backupExcluded.remove(server);
     changed |= backupDirty.remove(server);
+    changed |= serverPacks.remove(server) != null;
+    changed |= packFiles.remove(server) != null;
     changed |= serverMaint.remove(server) != null;
     if (changed) {
       save();
@@ -595,6 +619,34 @@ final class NetworkState {
 
   synchronized void setRestartTime(String t) {
     restartTime = t;
+    save();
+  }
+
+  // ---------------------------------------------------------------- Plugin-Pakete
+
+  synchronized java.util.Set<String> serverPacks(String server) {
+    return new java.util.TreeSet<>(serverPacks.getOrDefault(server, java.util.Set.of()));
+  }
+
+  synchronized void setServerPacks(String server, java.util.Set<String> packs) {
+    if (packs.isEmpty()) {
+      serverPacks.remove(server);
+    } else {
+      serverPacks.put(server, new java.util.TreeSet<>(packs));
+    }
+    save();
+  }
+
+  synchronized Map<String, String> packFiles(String server) {
+    return new java.util.TreeMap<>(packFiles.getOrDefault(server, Map.of()));
+  }
+
+  synchronized void setPackFiles(String server, Map<String, String> files) {
+    if (files.isEmpty()) {
+      packFiles.remove(server);
+    } else {
+      packFiles.put(server, new java.util.TreeMap<>(files));
+    }
     save();
   }
 

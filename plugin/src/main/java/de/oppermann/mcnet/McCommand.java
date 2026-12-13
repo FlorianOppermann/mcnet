@@ -26,7 +26,7 @@ final class McCommand implements SimpleCommand {
   private static final List<String> ADMIN_SUBS = List.of("create", "wizard", "start", "stop",
       "delete", "logs", "whitelist", "admins", "settings", "set", "motd", "op", "chat", "discord",
       "template", "clone", "reset", "map", "plugins", "restart", "always", "web", "nodes", "access", "creators",
-      "move", "update", "maintenance", "team", "log", "livemap", "setup", "pregen", "backup", "backups");
+      "move", "update", "maintenance", "team", "log", "livemap", "setup", "pregen", "backup", "backups", "packs");
   private static final Set<String> NAME_SUBS = Set.of("join", "start", "stop", "delete", "logs", "info",
       "clone", "reset", "map", "plugins", "restart", "always", "access", "move", "update", "maintenance", "pregen",
       "backup");
@@ -272,6 +272,11 @@ final class McCommand implements SimpleCommand {
         case "backups", "sicherungen" -> {
           if (requireAdmin(src)) {
             backups(src, a);
+          }
+        }
+        case "packs", "pakete", "pack-catalog" -> {
+          if (requireAdmin(src)) {
+            packs(src, a);
           }
         }
         case "nodes", "node", "knoten" -> {
@@ -538,6 +543,13 @@ final class McCommand implements SimpleCommand {
         }
         return a.length <= 2 || has(a, 2, "now", "jetzt") ? new String[] {"backup", a1, null} : null;
       }
+      case "packs", "pakete" -> {
+        if (has(a, 1, "create", "neu", "delete", "löschen")) {
+          return new String[] {"packs " + a1, null, join(a, 2)};
+        }
+        return has(a, 2, "on", "off") ? new String[] {"packs " + a[2].toLowerCase(Locale.ROOT), a1,
+            a.length > 3 ? a[3] : null} : null;
+      }
       case "backups", "sicherungen" -> {
         return has(a, 1, "schedule", "zeitplan", "node", "knoten", "ort", "now", "jetzt")
             ? new String[] {"backups " + a1, null, a.length > 2 ? a[2] : null} : null;
@@ -746,6 +758,7 @@ final class McCommand implements SimpleCommand {
       l.add(cmd("/mc pregen <server> [stop]", "Stand der Chunk-Vorgenerierung / abbrechen"));
       l.add(cmd("/mc backup <server> [list|restore <nr>|auto on|off]", "Backup jetzt / auflisten / einspielen"));
       l.add(cmd("/mc backups [schedule <zeit>|node <knoten>|now]", "Backup-Zeitplan und -Ort"));
+      l.add(cmd("/mc packs [<server> [on|off <paket>]]", "Plugin-/Mod-Pakete an- und ausschalten"));
     }
     send(src, l);
   }
@@ -778,6 +791,7 @@ final class McCommand implements SimpleCommand {
     l.add(" <aqua>loader=neoforge|forge|fabric</aqua> <gray>– Loader und Version stehen auf der Modpack-Seite</gray>");
     l.add(" <aqua>java=17</aqua> <gray>Java-Version erzwingen (sonst automatisch)</gray>");
     l.add(" <aqua>map=https://…zip</aqua> <gray>Welt aus einer Map-Zip</gray>");
+    l.add(" <aqua>packs=performance,komfort,bauen</aqua> <gray>Plugin-/Mod-Pakete gleich mit (siehe /mc packs)</gray>");
     l.add(" <aqua>pregen=2000</aqua> <gray>Welt im Radius (Blöcke) mit Chunky vorgenerieren – Server ist bis dahin gesperrt</gray>");
     l.add(" <aqua>border=true</aqua> <gray>dazu die Weltgrenze auf den Radius setzen</gray>");
     l.add(" <aqua>channel=experimental</aqua> <gray>Paper: Experimental-Builds (neue MC-Versionen vor dem Release)</gray>");
@@ -1526,6 +1540,79 @@ final class McCommand implements SimpleCommand {
                 + "<click:run_command:'/mc backups now'><green>[Alle jetzt sichern]</green></click>"));
       }
     }
+  }
+
+  /** /mc packs · /mc packs &lt;server&gt; [on|off &lt;paket&gt;] · /mc packs create &lt;name&gt; &lt;projekte&gt; · delete &lt;id&gt;. */
+  private void packs(CommandSource src, String[] a) {
+    Packs pk = mgr.packs();
+    if (pk == null) {
+      throw new UserException("Pakete sind noch nicht bereit.");
+    }
+    if (a.length < 2) {
+      List<String> l = new ArrayList<>();
+      l.add("<gold>Pakete</gold> <gray>– an/aus je Server: /mc packs <server></gray>");
+      for (Packs.Pack p : pk.all()) {
+        String items = p.builtin()
+            ? "Plugins: " + listOr(p.items().get("plugin")) + " · Fabric: " + listOr(p.items().get("fabric"))
+                + " · NeoForge: " + listOr(p.items().get("neoforge"))
+            : String.join(", ", p.items().get("any"));
+        l.add(" <aqua>" + p.id() + "</aqua> <white>" + Msg.esc(p.name()) + "</white>" + (p.builtin() ? "" : " <gray>(eigenes)</gray>"));
+        l.add("   <gray>" + Msg.esc(items) + "</gray>");
+      }
+      send(src, l);
+      return;
+    }
+    String first = a[1].toLowerCase(Locale.ROOT);
+    if (first.equals("create") || first.equals("neu")) {
+      if (a.length < 4) {
+        throw new UserException("Benutzung: /mc packs create <name> <projekt,projekt,…>");
+      }
+      Packs.Pack p = pk.saveCustom(a[2], "", List.of(join(a, 3)), null);
+      src.sendRichMessage(Msg.ok("Paket <aqua>" + p.id() + "</aqua> angelegt: " + Msg.esc(String.join(", ", p.items().get("any")))));
+      return;
+    }
+    if (first.equals("delete") || first.equals("löschen")) {
+      String id = arg(a, 2, "/mc packs delete <paket>");
+      pk.deleteCustom(id.toLowerCase(Locale.ROOT));
+      src.sendRichMessage(Msg.ok("Paket " + id + " gelöscht (bleibt auf Servern liegen, bis es dort ausgeschaltet wird)."));
+      return;
+    }
+    ManagedServer s = mgr.get(first);
+    if (s == null) {
+      throw new UserException("Server gibt es nicht. Benutzung: /mc packs <server> [on|off <paket>]");
+    }
+    if (a.length >= 4 && (a[2].equalsIgnoreCase("on") || a[2].equalsIgnoreCase("off"))) {
+      boolean on = a[2].equalsIgnoreCase("on");
+      String id = a[3].toLowerCase(Locale.ROOT);
+      src.sendRichMessage(Msg.info((on ? "Schalte " : "Entferne ") + id + " auf " + s.name + " …"));
+      mgr.setPack(s.name, id, on, m -> { }).whenComplete((r, err) -> {
+        if (err != null) {
+          src.sendRichMessage(Msg.error(Msg.describe(err)));
+          return;
+        }
+        src.sendRichMessage(Msg.ok("Paket " + id + (on ? " an" : " aus") + " auf " + s.name + ": " + Msg.esc(r.text())
+            + (s.running ? " <click:run_command:'/mc restart " + s.name + " 30'><yellow>[Jetzt neu starten]</yellow></click>"
+                : "")));
+      });
+      return;
+    }
+    java.util.Set<String> on = state.serverPacks(s.name);
+    String pf = Packs.platform(s);
+    List<String> l = new ArrayList<>();
+    l.add("<gold>Pakete auf " + s.name + "</gold> <gray>(" + (pf == null ? "kann keine Plugins/Mods laden" : pf) + ")</gray>");
+    for (Packs.Pack p : pk.all()) {
+      boolean enabled = on.contains(p.id());
+      List<String> items = Packs.itemsFor(p, s);
+      l.add(" " + (enabled ? "<green>●</green>" : "<gray>○</gray>") + " <white>" + Msg.esc(p.name()) + "</white> <gray>"
+          + Msg.esc(items.isEmpty() ? "– hier nichts nötig" : String.join(", ", items)) + "</gray> "
+          + "<click:run_command:'/mc packs " + s.name + (enabled ? " off " : " on ") + p.id() + "'>"
+          + (enabled ? "<red>[aus]</red>" : "<green>[an]</green>") + "</click>");
+    }
+    send(src, l);
+  }
+
+  private static String listOr(List<String> l) {
+    return l == null || l.isEmpty() ? "–" : String.join(", ", l);
   }
 
   private void always(CommandSource src, String[] a) {

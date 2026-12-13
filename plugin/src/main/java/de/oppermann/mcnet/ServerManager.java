@@ -59,7 +59,7 @@ final class ServerManager {
   /** Optionen, die nicht direkt eine Umgebungsvariable sind. */
   static final Set<String> SPECIAL_OPTIONS = Set.of("ram", "java", "modrinth", "pack", "loader",
       "loaderversion", "template", "map", "node", "packversion", "packlabel", "channel", "jar", "jarkind",
-      "jarsoftware", "publicport", "pregen", "border");
+      "jarsoftware", "publicport", "pregen", "border", "packs");
 
   /** Nur intern gesetzt (eigene Jars) – nicht per /mc create. */
   static final Set<String> INTERNAL_OPTIONS = Set.of("publicport");
@@ -431,6 +431,78 @@ final class ServerManager {
     }, executor);
   }
 
+  private volatile Packs packs;
+
+  void setPacks(Packs p) {
+    this.packs = p;
+  }
+
+  Packs packs() {
+    return packs;
+  }
+
+  /**
+   * Plugin-Pakete abgleichen (beim Start und nach dem Umschalten). Fehler stoppen den Start nicht –
+   * dann läuft der Server eben mit dem bisherigen Stand.
+   */
+  Packs.Report syncPacks(ManagedServer s, Consumer<String> progress) {
+    Packs pk = packs;
+    NetworkState ns = netState;
+    if (pk == null || ns == null) {
+      return null;
+    }
+    java.util.Set<String> enabled = ns.serverPacks(s.name);
+    Map<String, String> installed = ns.packFiles(s.name);
+    if (enabled.isEmpty() && installed.isEmpty()) {
+      return null;
+    }
+    try {
+      ServerFiles fs = filesOf(s);
+      String gv = s.mcVersion;
+      if (gv == null) {
+        try {
+          gv = PluginBrowser.gameVersion(s, fs);
+        } catch (UserException e) {
+          if (!"plugin".equals(Packs.platform(s))) {
+            throw e;
+          }
+        }
+      }
+      Packs.Report r = pk.sync(s, fs, enabled, installed, gv, progress);
+      ns.setPackFiles(s.name, installed);
+      if (r.changed() || !r.skipped().isEmpty()) {
+        log.info(s.name + ": Pakete – " + r.text());
+      }
+      return r;
+    } catch (IOException | RuntimeException e) {
+      log.warn(s.name + ": Pakete nicht abgeglichen: " + e.getMessage());
+      progress.accept("Pakete nicht abgeglichen: " + e.getMessage());
+      return null;
+    }
+  }
+
+  /** Paket für einen Server an- oder ausschalten und sofort abgleichen (wirkt nach dem nächsten Start). */
+  CompletableFuture<Packs.Report> setPack(String name, String packId, boolean on, Consumer<String> progress) {
+    ManagedServer s = require(name);
+    Packs pk = packs;
+    if (pk == null || pk.get(packId) == null) {
+      throw new UserException("Unbekanntes Paket '" + packId + "'. Vorhanden: /mc packs");
+    }
+    if (on && Packs.platform(s) == null) {
+      throw new UserException(s.name + " (" + s.options.getOrDefault("jarsoftware", s.type.id())
+          + ") kann keine Plugins oder Mods laden.");
+    }
+    java.util.Set<String> set = netState.serverPacks(s.name);
+    if (on ? !set.add(packId) : !set.remove(packId)) {
+      throw new UserException("Paket ist auf " + s.name + " schon " + (on ? "an." : "aus."));
+    }
+    netState.setServerPacks(s.name, set);
+    return busyCall(s.name, () -> {
+      Packs.Report r = syncPacks(s, progress);
+      return r == null ? new Packs.Report(List.of(), List.of(), List.of(), List.of()) : r;
+    });
+  }
+
   /** Meldung an Discord/Feed (für andere Klassen). */
   void event(String text) {
     emit(text, null);
@@ -552,6 +624,15 @@ final class ServerManager {
         throw new UserException("Vorgenerieren geht nicht bei Direktverbindung (Chunky braucht Paper, Fabric oder Forge).");
       }
     }
+    String packsOpt = r.options().get("packs");
+    if (packsOpt != null) {
+      Packs pk = packs;
+      for (String id : packsOpt.split(",")) {
+        if (pk == null || pk.get(id.strip()) == null) {
+          throw new UserException("Unbekanntes Paket '" + id.strip() + "'. Vorhanden: /mc packs");
+        }
+      }
+    }
     String border = r.options().get("border");
     if (border != null) {
       if (!border.equals("true") && !border.equals("false")) {
@@ -571,7 +652,8 @@ final class ServerManager {
         throw new UserException("Unbekannte Option '" + e.getKey() + "'. Möglich: ram, java, "
             + "modrinth, pack, loader, " + String.join(", ", OPTION_ENV.keySet()));
       }
-      if (e.getKey().equals("pack") || e.getKey().equals("map") || e.getKey().equals("jar")) {
+      if (e.getKey().equals("pack") || e.getKey().equals("map") || e.getKey().equals("jar")
+          || e.getKey().equals("packs")) {
         continue; // eigenes Format, eigene Prüfung
       }
       if (!OPTION_VALUE.matcher(e.getValue()).matches()) {
@@ -622,6 +704,7 @@ final class ServerManager {
     s.rconPassword = randomHex(16);
     s.options = new LinkedHashMap<>(r.options());
     s.options.remove("node"); // steht als eigenes Label am Container
+    String packsOpt = s.options.remove("packs"); // Zustand liegt in state.json
     if (s.type == ServerType.MODPACK) {
       s.pack = r.options().get("pack").trim();
       s.loader = Modpack.checkLoader(r.options().get("loader"));
@@ -699,6 +782,13 @@ final class ServerManager {
     }
     servers.put(s.name, s);
     register(s);
+    if (packsOpt != null && netState != null) {
+      java.util.Set<String> ids = new java.util.TreeSet<>();
+      for (String id : packsOpt.split(",")) {
+        ids.add(id.strip());
+      }
+      netState.setServerPacks(s.name, ids);
+    }
     String pregenOpt = s.options.get("pregen");
     if (pregenOpt != null && netState != null) {
       netState.setPregen(s.name, new NetworkState.Pregen(Integer.parseInt(pregenOpt),
@@ -1073,6 +1163,7 @@ final class ServerManager {
     boolean running = Boolean.TRUE.equals(Json.obj(info.get("State")).get("Running"));
     if (!running) {
       checkCapacity(s.name, s.ram, s.node);
+      syncPacks(s, m -> { });
       if (memoryModeOutdated(info)) {
         // Server von vor 0.17 (fester Heap) bzw. Einstellung geändert: Container mit neuem Speichermodell
         recreateContainer(s, () -> { });
@@ -1959,6 +2050,11 @@ final class ServerManager {
     return runPending(target, () -> {
       progress.accept("Kopiere " + src.name + " → " + target + " …");
       fs.copyServer(src.name, target);
+      NetworkState ns = netState;
+      if (ns != null) { // Pakete samt der schon hingelegten Dateien übernehmen
+        ns.setServerPacks(target, ns.serverPacks(src.name));
+        ns.setPackFiles(target, ns.packFiles(src.name));
+      }
       return doCreate(req, progress);
     });
   }
