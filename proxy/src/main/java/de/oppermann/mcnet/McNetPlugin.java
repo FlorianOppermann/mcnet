@@ -51,7 +51,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.slf4j.Logger;
 
-@Plugin(id = "mcnet", name = "mcnet", version = "0.21.0",
+@Plugin(id = "mcnet", name = "mcnet", version = BuildConstants.VERSION,
     description = "Minecraft-Server on the go: dynamische Server per Docker",
     authors = {"Florian Oppermann"})
 public final class McNetPlugin {

@@ -22,6 +22,8 @@ import java.util.Map;
 public final class DockerClient {
 
   public static final class DockerException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
     final int status;
 
     DockerException(int status, String message) {

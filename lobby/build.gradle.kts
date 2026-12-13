@@ -1,0 +1,53 @@
+// Paper-Plugin für die Lobby: Server-Kompass, Menüs, NPCs, Portale, Parkour, Bestenlisten.
+plugins {
+    java
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
+
+val bundled: Configuration by configurations.creating
+
+dependencies {
+    implementation(project(":common"))
+    bundled(project(":common"))
+    compileOnly(libs.paper.api)
+
+    testImplementation(libs.paper.api)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+tasks.compileJava {
+    options.release = 25 // Paper 26.x läuft auf Java 25
+    options.encoding = "UTF-8"
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Werror"))
+}
+
+tasks.compileTestJava {
+    options.release = 25
+    options.encoding = "UTF-8"
+}
+
+tasks.processResources {
+    val version = project.version.toString()
+    inputs.property("version", version)
+    filesMatching("plugin.yml") {
+        expand("version" to version)
+    }
+}
+
+tasks.jar {
+    archiveFileName = "mcnet-lobby.jar"
+    from(provider { bundled.map { zipTree(it) } })
+}
+
+tasks.test {
+    useJUnitPlatform()
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}

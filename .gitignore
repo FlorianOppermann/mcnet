@@ -22,3 +22,6 @@ audit.log
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Gradle
+.gradle/

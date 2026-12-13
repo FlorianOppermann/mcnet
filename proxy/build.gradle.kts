@@ -1,0 +1,86 @@
+// Velocity-Plugin: das "Gehirn" von mcnet (Server-Verwaltung, Befehle, Dashboard, Live-Karte …).
+plugins {
+    java
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
+
+/** Wird ins Plugin-Jar eingebettet (kein Shadow-Plugin nötig – common hat keine Abhängigkeiten). */
+val bundled: Configuration by configurations.creating
+
+dependencies {
+    implementation(project(":common"))
+    bundled(project(":common"))
+    compileOnly(libs.velocity.api)
+    annotationProcessor(libs.velocity.api) // erzeugt velocity-plugin.json aus @Plugin
+
+    testImplementation(libs.velocity.api)
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+// Version aus gradle.properties als Konstante für @Plugin(version = …)
+val generateBuildConstants by tasks.registering {
+    val outputDir = layout.buildDirectory.dir("generated/sources/buildConstants/java/main")
+    val version = project.version.toString()
+    inputs.property("version", version)
+    outputs.dir(outputDir)
+    doLast {
+        val file = outputDir.get().file("de/oppermann/mcnet/BuildConstants.java").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            |package de.oppermann.mcnet;
+            |
+            |/** Vom Build erzeugt – nicht von Hand ändern. */
+            |public final class BuildConstants {
+            |  public static final String VERSION = "$version";
+            |
+            |  private BuildConstants() {
+            |  }
+            |}
+            |""".trimMargin()
+        )
+    }
+}
+
+sourceSets.main {
+    java.srcDir(generateBuildConstants)
+}
+
+tasks.compileJava {
+    options.release = 21
+    options.encoding = "UTF-8"
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Werror"))
+}
+
+tasks.compileTestJava {
+    options.release = 21
+    options.encoding = "UTF-8"
+}
+
+tasks.jar {
+    archiveFileName = "mcnet-velocity.jar"
+    from(provider { bundled.map { zipTree(it) } })
+}
+
+tasks.test {
+    useJUnitPlatform()
+    maxHeapSize = "1g"
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+// Entwickler-Demo: Dashboard mit Beispieldaten auf http://localhost:8099 (./gradlew :proxy:dashboardDemo)
+tasks.register<JavaExec>("dashboardDemo") {
+    group = "application"
+    description = "Startet das Dashboard mit Beispieldaten (Port 8099, öffentliche Seiten auf 8100)."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "de.oppermann.mcnet.demo.DashboardDemo"
+    args("8099")
+}
