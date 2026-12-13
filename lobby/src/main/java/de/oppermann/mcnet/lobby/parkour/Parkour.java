@@ -18,10 +18,11 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.sound.Sound;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
@@ -288,7 +289,7 @@ public final class Parkour {
             + bestLine(c, p));
       }
     }
-    sound(p, Sound.BLOCK_NOTE_BLOCK_PLING, 1.2f);
+    sound(p, "block.note_block.pling", 1.2f);
   }
 
   private String bestLine(Course c, Player p) {
@@ -313,7 +314,7 @@ public final class Parkour {
     long t = System.currentTimeMillis() - run.startMs;
     p.sendRichMessage(Text.PREFIX + "<aqua>Checkpoint " + (index + 1) + "/" + c.checkpoints.size() + "</aqua> <gray>– "
         + time(t));
-    sound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f);
+    sound(p, "entity.experience_orb.pickup", 1.0f);
   }
 
   private void finish(Player p, Run run, Course c) {
@@ -340,7 +341,7 @@ public final class Parkour {
         + (run.fails > 0 ? " <gray>(" + run.fails + "× gestürzt)</gray>" : "")
         + (personal && before != null ? " <green>Neue Bestzeit! (vorher " + time(before.ms()) + ")</green>"
             : personal ? " <green>Erste Bestzeit!</green>" : " <gray>Bestzeit: " + time(before.ms()) + "</gray>"));
-    sound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1.0f);
+    sound(p, "ui.toast.challenge_complete", 1.0f);
     if (courseRecord) {
       String text = Text.PREFIX + "<gold>🏆 <white>" + Text.esc(p.getName()) + "</white> hat einen neuen Rekord auf „"
           + Text.esc(c.name) + "“ aufgestellt: <yellow>" + time(ms) + "</yellow>"
@@ -364,7 +365,7 @@ public final class Parkour {
       return;
     }
     teleport(p, l);
-    sound(p, Sound.ENTITY_ENDERMAN_TELEPORT, 1.4f);
+    sound(p, "entity.enderman.teleport", 1.4f);
   }
 
   /** Zum letzten Checkpoint (Hotbar). */
@@ -460,9 +461,10 @@ public final class Parkour {
     return true;
   }
 
-  private static void sound(Player p, Sound s, float pitch) {
+  /** Geräusch beim Spieler (Adventure-Sound per Schlüssel – braucht keine Server-Registry). */
+  private static void sound(Player p, String key, float pitch) {
     try {
-      p.playSound(p.getLocation(), s, 0.8f, pitch);
+      p.playSound(Sound.sound(Key.key(key), Sound.Source.MASTER, 0.8f, pitch));
     } catch (RuntimeException ignored) {
       // Sound ist Deko
     }
