@@ -103,7 +103,7 @@ final class ServerCommands {
     if (s == null) {
       throw new UserException(I18n.tr("servercommands.server_gibt_es_nicht", "name", name));
     }
-    String status = mgr.isPending(s.name) ? "startet" : mgr.isBusy(s.name) ? I18n.tr("servercommands.beschaeftigt")
+    String status = mgr.isPending(s.name) ? I18n.tr("common.starting") : mgr.isBusy(s.name) ? I18n.tr("servercommands.beschaeftigt")
         : s.running ? I18n.tr("servercommands.laeuft") : I18n.tr("servercommands.schlaeft_2");
     int players = s.registered == null ? 0 : s.registered.getPlayersConnected().size();
     String created = s.createdAt > 0
@@ -282,7 +282,7 @@ final class ServerCommands {
         List<String> m = state.members(server);
         src.sendRichMessage(Msg.info(I18n.tr("servercommands.text_4", "server", server, "value", (!state.hasAccessEntry(server)
             ? I18n.tr("servercommands.admin_server_fuer_alle_offen")
-            : I18n.tr("servercommands.eingeladen", "value", (state.isPrivate(server) ? I18n.tr("servercommands.privat") : I18n.tr("servercommands.offen")), "value2", (m.isEmpty() ? "niemand" : Msg.esc(String.join(", ", m))))))));
+            : I18n.tr("servercommands.eingeladen", "value", (state.isPrivate(server) ? I18n.tr("servercommands.privat") : I18n.tr("servercommands.offen")), "value2", (m.isEmpty() ? I18n.tr("common.nobody") : Msg.esc(String.join(", ", m))))))));
       }
     }
   }
@@ -317,7 +317,7 @@ final class ServerCommands {
       }
       default -> {
         List<String> c = state.creators();
-        src.sendRichMessage(Msg.info(I18n.tr("servercommands.duerfen_server_erstellen_max", "playerServers", state.playerServers(), "formatRam", Settings.formatRam(state.playerRamMb()), "value", (c.isEmpty() ? "niemand" : Msg.esc(String.join(", ", c))))));
+        src.sendRichMessage(Msg.info(I18n.tr("servercommands.duerfen_server_erstellen_max", "playerServers", state.playerServers(), "formatRam", Settings.formatRam(state.playerRamMb()), "value", (c.isEmpty() ? I18n.tr("common.nobody") : Msg.esc(String.join(", ", c))))));
       }
     }
   }

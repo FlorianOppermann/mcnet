@@ -13,6 +13,7 @@ import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
 import de.oppermann.mcnet.content.PluginBrowser;
 import de.oppermann.mcnet.docker.DockerClient;
+import de.oppermann.mcnet.i18n.Languages;
 import de.oppermann.mcnet.map.LiveMap;
 import de.oppermann.mcnet.moderation.AuditLog;
 import de.oppermann.mcnet.moderation.ModerationService;
@@ -93,6 +94,7 @@ public final class LobbyBridge {
     }
     Object id = req.get("id");
     String action = Json.str(req, "action");
+    String lang = Languages.of(p);
     try {
       Object data = handle(p, action == null ? "" : action, req);
       if (data instanceof java.util.concurrent.CompletableFuture<?> f) {
@@ -103,34 +105,37 @@ public final class LobbyBridge {
             } else {
               log.info("Lobby-Aktion '" + action + "': " + Msg.unwrap(err).getMessage());
             }
-            respondError(conn, id, Msg.isExpected(err) ? Msg.unwrap(err).getMessage()
+            respondError(conn, id, lang, Msg.isExpected(err) ? Msg.unwrap(err).getMessage()
                 : I18n.tr("lobbybridge.fehler", "message", Msg.unwrap(err).getMessage()));
           } else {
-            respond(conn, id, d);
+            respond(conn, id, lang, d);
           }
         });
         return;
       }
-      respond(conn, id, data);
+      respond(conn, id, lang, data);
     } catch (UserException ex) {
-      respondError(conn, id, ex.getMessage());
+      respondError(conn, id, lang, ex.getMessage());
     } catch (RuntimeException ex) {
       log.error("Lobby-Aktion '" + action + "' fehlgeschlagen", ex);
-      respondError(conn, id, I18n.tr("lobbybridge.interner_fehler", "message", ex.getMessage()));
+      respondError(conn, id, lang, I18n.tr("lobbybridge.interner_fehler", "message", ex.getMessage()));
     }
   }
 
-  private void respondError(ServerConnection conn, Object id, String error) {
+  private void respondError(ServerConnection conn, Object id, String lang, String error) {
     Map<String, Object> res = new LinkedHashMap<>();
     res.put("re", id);
+    res.put("lang", lang);
     res.put("ok", false);
     res.put("error", error);
     send(conn, id, res);
   }
 
-  private void respond(ServerConnection conn, Object id, Object data) {
+  /** Antwort an die Lobby; "lang" sagt ihr, in welcher Sprache sie diesem Spieler Texte zeigt. */
+  private void respond(ServerConnection conn, Object id, String lang, Object data) {
     Map<String, Object> res = new LinkedHashMap<>();
     res.put("re", id);
+    res.put("lang", lang);
     res.put("data", data);
     res.put("ok", true);
     send(conn, id, res);
@@ -140,14 +145,21 @@ public final class LobbyBridge {
     byte[] out = Json.write(res).getBytes(StandardCharsets.UTF_8);
     if (out.length > 30_000) {
       log.warn("Antwort an die Lobby zu groß (" + out.length + " Bytes) – gekürzt");
-      out = (I18n.tr("lobbybridge.re_ok_false_error_antwort", "write", Json.write(id)))
-          .getBytes(StandardCharsets.UTF_8);
+      Map<String, Object> err = new LinkedHashMap<>();
+      err.put("re", id);
+      err.put("ok", false);
+      err.put("error", I18n.tr("lobbybridge.answer_too_large"));
+      out = Json.write(err).getBytes(StandardCharsets.UTF_8);
     }
     conn.sendPluginMessage(CHANNEL, out);
   }
 
   /** Auch vom Web-Dashboard genutzt (src ist dann eine WebSource). */
   public Object handle(CommandSource p, String action, Map<String, Object> req) {
+    return I18n.with(Languages.of(p), () -> handleInLanguage(p, action, req));
+  }
+
+  private Object handleInLanguage(CommandSource p, String action, Map<String, Object> req) {
     boolean admin = mc.isAdmin(p);
     switch (action) {
       case "meta" -> {
@@ -547,7 +559,7 @@ public final class LobbyBridge {
     m.put("time", t.date(x.at));
     if (ModerationStore.BAN.equals(x.type) || ModerationStore.MUTE.equals(x.type)) {
       m.put("until", x.until);
-      m.put("duration", x.permanent() ? "dauerhaft" : ModerationStore.formatDuration(x.until - x.at));
+      m.put("duration", x.permanent() ? I18n.tr("common.permanent") : ModerationStore.formatDuration(x.until - x.at));
       m.put("active", x.isActive(now));
       if (x.isActive(now)) {
         m.put("remaining", ModerationStore.remaining(x, now));
@@ -663,7 +675,8 @@ public final class LobbyBridge {
   public void pushEvent(Player p, String event) {
     p.getCurrentServer().ifPresent(conn -> {
       if (conn.getServerInfo().getName().equals(mgr.settings().lobbyServer())) {
-        conn.sendPluginMessage(CHANNEL, Json.write(Map.of("event", event)).getBytes(StandardCharsets.UTF_8));
+        conn.sendPluginMessage(CHANNEL, Json.write(Map.of("event", event, "lang", Languages.of(p)))
+            .getBytes(StandardCharsets.UTF_8));
       }
     });
   }

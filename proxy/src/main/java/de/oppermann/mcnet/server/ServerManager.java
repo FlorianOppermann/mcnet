@@ -108,11 +108,12 @@ public final class ServerManager {
   private final DockerClient docker;
   volatile NodeRegistry nodes;
 
-  final ExecutorService executor = Executors.newCachedThreadPool(r -> {
+  /** Hintergrund-Aufgaben behalten die Sprache dessen, der sie ausgelöst hat. */
+  final ExecutorService executor = I18n.carrying(Executors.newCachedThreadPool(r -> {
     Thread t = new Thread(r, "mcnet-worker");
     t.setDaemon(true);
     return t;
-  });
+  }));
   final Map<String, ManagedServer> servers = new ConcurrentHashMap<>();
   private final Map<String, CompletableFuture<RegisteredServer>> pending = new ConcurrentHashMap<>();
   final Map<String, Long> emptySince = new ConcurrentHashMap<>();

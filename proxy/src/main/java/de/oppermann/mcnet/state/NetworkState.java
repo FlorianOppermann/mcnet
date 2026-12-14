@@ -38,6 +38,10 @@ public final class NetworkState {
   private Integer idleMinutes;
   private Integer ramReserveMb;
   private String motd;
+  /** Netzwerk-Standardsprache (null = aus der Umgebung, MCNET_LANGUAGE). */
+  private String language;
+  /** Sprache, die ein Spieler mit /lang gewählt hat (UUID → Sprache). */
+  private final Map<String, String> playerLanguages = new java.util.TreeMap<>();
   private String address;
   private String discordStatusMessage;
   private final java.util.Set<String> alwaysOn = new java.util.TreeSet<>();
@@ -155,6 +159,8 @@ public final class NetworkState {
       s.idleMinutes = intOrNull(st.get("idleMinutes"));
       s.ramReserveMb = intOrNull(st.get("ramReserveMb"));
       s.motd = Json.str(root, "motd");
+      s.language = Json.str(root, "language");
+      Json.obj(root.get("playerLanguages")).forEach((k, v) -> s.playerLanguages.put(k, String.valueOf(v)));
       s.address = Json.str(root, "address");
       s.discordStatusMessage = Json.str(root, "discordStatusMessage");
       for (Object o : Json.arr(root.get("liveMaps"))) {
@@ -288,6 +294,12 @@ public final class NetworkState {
     root.put("settings", st);
     if (motd != null) {
       root.put("motd", motd);
+    }
+    if (language != null) {
+      root.put("language", language);
+    }
+    if (!playerLanguages.isEmpty()) {
+      root.put("playerLanguages", new java.util.TreeMap<>(playerLanguages));
     }
     if (address != null) {
       root.put("address", address);
@@ -749,6 +761,31 @@ public final class NetworkState {
 
   public synchronized void setMotd(String motd) {
     this.motd = motd;
+    save();
+  }
+
+  // ---------------------------------------------------------------- Sprache
+
+  public synchronized String language() {
+    return language;
+  }
+
+  public synchronized void setLanguage(String language) {
+    this.language = language;
+    save();
+  }
+
+  /** Mit /lang gewählte Sprache, null = automatisch (Client-Sprache). */
+  public synchronized String playerLanguage(UUID player) {
+    return playerLanguages.get(player.toString());
+  }
+
+  public synchronized void setPlayerLanguage(UUID player, String language) {
+    if (language == null) {
+      playerLanguages.remove(player.toString());
+    } else {
+      playerLanguages.put(player.toString(), language);
+    }
     save();
   }
 

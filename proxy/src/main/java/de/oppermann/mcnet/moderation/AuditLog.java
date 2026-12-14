@@ -1,6 +1,5 @@
 package de.oppermann.mcnet.moderation;
 
-import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

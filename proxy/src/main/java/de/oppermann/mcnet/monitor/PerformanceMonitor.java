@@ -549,7 +549,7 @@ public final class PerformanceMonitor {
     }
     StringBuilder b = new StringBuilder("Discord:");
     for (AlertKind k : AlertKind.values()) {
-      b.append(' ').append(k.id).append('=').append(config.discord(k) ? "an" : "aus");
+      b.append(' ').append(k.id).append('=').append(config.discord(k) ? I18n.tr("common.on") : I18n.tr("common.off"));
     }
     return I18n.tr("performancemonitor.lag_tps_min_haengt_min", "b", b, "fmt", MonitorViews.fmt(config.lagTps), "lagMinutes", config.lagMinutes, "hangMinutes", config.hangMinutes, "ramPercent", config.ramPercent, "hostRamPercent", config.hostRamPercent, "diskPercent", config.diskPercent);
   }

@@ -3,6 +3,7 @@ package de.oppermann.mcnet.server;
 import com.velocitypowered.api.proxy.Player;
 import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.discord.DiscordBot;
+import de.oppermann.mcnet.i18n.Languages;
 import de.oppermann.mcnet.node.NodeRegistry;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.Msg;
@@ -80,11 +81,9 @@ public final class ServerScheduler {
   }
 
   /** Nachricht an alle Spieler auf einem Server. */
-  private void tell(ManagedServer s, String miniMessage) {
+  private void tell(ManagedServer s, java.util.function.Supplier<String> miniMessage) {
     if (s.registered != null) {
-      for (Player p : s.registered.getPlayersConnected()) {
-        p.sendRichMessage(miniMessage);
-      }
+      Languages.broadcast(s.registered.getPlayersConnected(), miniMessage);
     }
   }
 
@@ -101,7 +100,7 @@ public final class ServerScheduler {
     CompletableFuture<Void> done = new CompletableFuture<>();
     for (int mark : new int[] {300, 120, 60, 30, 10, 5, 3, 2, 1}) {
       if (mark <= delay) {
-        mgr.proxy.getScheduler().buildTask(mgr.plugin, () -> tell(s, I18n.tr("serverscheduler.neustart_in", "PREFIX", Msg.PREFIX, "reason", Msg.esc(reason), "value", (mark >= 60 ? I18n.tr("serverscheduler.min", "value", mark / 60) : mark + " s")))).delay(delay - mark, TimeUnit.SECONDS).schedule();
+        mgr.proxy.getScheduler().buildTask(mgr.plugin, () -> tell(s, () -> I18n.tr("serverscheduler.neustart_in", "PREFIX", Msg.PREFIX, "reason", Msg.esc(reason), "value", (mark >= 60 ? I18n.tr("serverscheduler.min", "value", mark / 60) : mark + " s")))).delay(delay - mark, TimeUnit.SECONDS).schedule();
       }
     }
     mgr.emit(I18n.tr("serverscheduler.wird_neu_gestartet", "name", s.name, "md", DiscordBot.md(reason), "value", (delay > 0 ? I18n.tr("serverscheduler.in_s", "delay", delay) : "")), null);
@@ -119,7 +118,7 @@ public final class ServerScheduler {
         }
         for (Player p : mgr.proxy.getAllPlayers()) {
           if (back.contains(p.getUniqueId())) {
-            p.sendRichMessage(Msg.ok(I18n.tr("serverscheduler.ist_wieder_da_verbinde", "name", s.name)));
+            Languages.run(p, () -> p.sendRichMessage(Msg.ok(I18n.tr("serverscheduler.ist_wieder_da_verbinde", "name", s.name))));
             p.createConnectionRequest(rs).fireAndForget();
           }
         }

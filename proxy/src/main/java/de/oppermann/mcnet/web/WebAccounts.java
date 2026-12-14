@@ -46,6 +46,8 @@ public final class WebAccounts {
   private final Map<String, Session> sessions = new ConcurrentHashMap<>();
   /** Fehlversuche pro Schlüssel (IP oder Name): [Anzahl, Fensterbeginn]. */
   private final Map<String, long[]> failures = new ConcurrentHashMap<>();
+  /** Gewählte Dashboard-Sprache pro Konto (fehlt = Browsersprache). */
+  private final Map<String, String> languages = new ConcurrentHashMap<>();
 
   public WebAccounts(Path file) {
     this.file = file;
@@ -68,6 +70,7 @@ public final class WebAccounts {
           accounts.put(key(a.name()), a);
         }
       }
+      Json.obj(root.get("languages")).forEach((k, v) -> languages.put(k, String.valueOf(v)));
     } catch (IOException | RuntimeException e) {
       throw new IllegalStateException(I18n.tr("webaccounts.web_accounts_json_nicht_lesbar", "message", e.getMessage()), e);
     }
@@ -90,11 +93,30 @@ public final class WebAccounts {
     try {
       Files.createDirectories(file.getParent());
       Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-      Files.writeString(tmp, Json.write(Map.of("accounts", list)), StandardCharsets.UTF_8);
+      Map<String, Object> root = new LinkedHashMap<>();
+      root.put("accounts", list);
+      if (!languages.isEmpty()) {
+        root.put("languages", new java.util.TreeMap<>(languages));
+      }
+      Files.writeString(tmp, Json.write(root), StandardCharsets.UTF_8);
       Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     } catch (IOException e) {
       throw new UserException(I18n.tr("webaccounts.konten_konnten_nicht_gespeichert_werden", "message", e.getMessage()));
     }
+  }
+
+  /** Dashboard-Sprache dieses Kontos, null = automatisch (Browser). */
+  public String language(String name) {
+    return name == null ? null : languages.get(key(name));
+  }
+
+  public void setLanguage(String name, String lang) {
+    if (lang == null) {
+      languages.remove(key(name));
+    } else {
+      languages.put(key(name), lang);
+    }
+    save();
   }
 
   static String key(String name) {

@@ -6,6 +6,7 @@ import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
 import de.oppermann.mcnet.discord.DiscordBot;
+import de.oppermann.mcnet.i18n.Languages;
 import de.oppermann.mcnet.node.HostStats;
 import de.oppermann.mcnet.node.NodeRegistry;
 import de.oppermann.mcnet.server.ManagedServer;
@@ -74,7 +75,7 @@ final class NetworkCommands {
     String op = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "";
     if (op.equals("list")) {
       List<String> names = acc.names();
-      src.sendRichMessage(Msg.info(I18n.tr("networkcommands.dashboard_konten", "value", (names.isEmpty() ? "keine"
+      src.sendRichMessage(Msg.info(I18n.tr("networkcommands.dashboard_konten", "value", (names.isEmpty() ? I18n.tr("common.none")
           : Msg.esc(String.join(", ", names))))));
       return;
     }
@@ -201,16 +202,17 @@ final class NetworkCommands {
   void showSettings(CommandSource src) {
     Settings c = mgr.settings();
     CommandSupport.send(src, List.of(
-        I18n.tr("networkcommands.einstellungen_aendern_mc_set").replace("<key> <wert>", "\\<key> \\<wert>"),
+        I18n.tr("networkcommands.einstellungen_aendern_mc_set"),
         I18n.tr("networkcommands.maxrunning_gleichzeitig_laufende_server", "maxRunning", c.maxRunning()),
         I18n.tr("networkcommands.defaultram_standard_ram", "defaultRam", c.defaultRam()),
         I18n.tr("networkcommands.maxram_maximal_ram_pro_server", "formatRam", Settings.formatRam(c.maxRamMb())),
         I18n.tr("networkcommands.idle_min_leere_server_schlafen", "idleMinutes", c.idleMinutes()),
         I18n.tr("networkcommands.reserve_ram_beim_starten_immer", "formatRam", Settings.formatRam(c.ramReserveMb())),
-        I18n.tr("networkcommands.restart_taeglicher_neustart_laufender_server", "value", (state.restartTime() == null ? "aus" : state.restartTime())),
+        I18n.tr("networkcommands.restart_taeglicher_neustart_laufender_server", "value", (state.restartTime() == null ? I18n.tr("common.off") : state.restartTime())),
         I18n.tr("networkcommands.immer_an", "value", (state.alwaysOn().isEmpty() ? "–" : String.join(", ", state.alwaysOn()))),
         I18n.tr("networkcommands.host", "hostText", hostText()),
-        I18n.tr("networkcommands.address_fuer_direktverbindungen_z_b", "value", (state.address() == null ? "–" : state.address()))));
+        I18n.tr("networkcommands.address_fuer_direktverbindungen_z_b", "value", (state.address() == null ? "–" : state.address())),
+        I18n.tr("lang.setting_line", "lang", I18n.defaultLanguage(), "languages", String.join(", ", I18n.languages()))));
   }
 
   /** Ändert eine Live-Einstellung, speichert sie und wendet sie sofort an. */
@@ -241,6 +243,13 @@ final class NetworkCommands {
             throw new UserException(I18n.tr("networkcommands.maxram_muss_mindestens_defaultram_sein", "defaultRam", c.defaultRam()));
           }
           state.setSettings(null, null, mb, null);
+        }
+        case "language", "sprache" -> {
+          String lang = val.equalsIgnoreCase("reset") ? null : I18n.normalize(val);
+          if (lang == null && !val.equalsIgnoreCase("reset")) {
+            throw new UserException(I18n.tr("lang.unknown", "lang", val, "languages", String.join(", ", I18n.languages())));
+          }
+          Languages.setNetworkDefault(lang);
         }
         case "address" -> {
           if (val.equalsIgnoreCase("reset")) {
@@ -285,7 +294,7 @@ final class NetworkCommands {
 
   static String hostText() {
     HostStats.Mem m = HostStats.memory();
-    return m == null ? "unbekannt" : I18n.tr("networkcommands.frei_von", "gb", HostStats.gb(m.availableMb()), "gb2", HostStats.gb(m.totalMb()));
+    return m == null ? I18n.tr("common.unknown") : I18n.tr("networkcommands.frei_von", "gb", HostStats.gb(m.availableMb()), "gb2", HostStats.gb(m.totalMb()));
   }
 
   void motd(CommandSource src, String[] a) {

@@ -8,6 +8,7 @@ import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.content.ModpackCreator;
 import de.oppermann.mcnet.discord.DiscordBot;
 import de.oppermann.mcnet.docker.DockerClient;
+import de.oppermann.mcnet.i18n.Languages;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.stats.GameStats;
 import de.oppermann.mcnet.util.Msg;
@@ -287,7 +288,7 @@ public final class ServerLifecycle {
   public CompletableFuture<Void> stop(String name, String reason) {
     ManagedServer s = mgr.require(name);
     return mgr.runBusy(s.name, () -> {
-      moveToLobby(s, I18n.tr("serverlifecycle.wird_gestoppt", "name", s.name, "reason", reason));
+      moveToLobby(s, () -> I18n.tr("serverlifecycle.wird_gestoppt", "name", s.name, "reason", reason));
       mgr.dockerOf(s).stop(s.container(), 60);
       s.running = false;
       mgr.emptySince.remove(s.name);
@@ -300,7 +301,7 @@ public final class ServerLifecycle {
   public CompletableFuture<Void> delete(String name) {
     ManagedServer s = mgr.require(name);
     return mgr.runBusy(s.name, () -> {
-      moveToLobby(s, I18n.tr("serverlifecycle.wird_geloescht", "name", s.name));
+      moveToLobby(s, () -> I18n.tr("serverlifecycle.wird_geloescht", "name", s.name));
       DockerClient docker = mgr.dockerOf(s);
       docker.stop(s.container(), 30);
       docker.remove(s.container());
@@ -328,7 +329,7 @@ public final class ServerLifecycle {
     });
   }
 
-  private void moveToLobby(ManagedServer s, String message) {
+  private void moveToLobby(ManagedServer s, java.util.function.Supplier<String> message) {
     if (s.registered == null) {
       return;
     }
@@ -336,7 +337,7 @@ public final class ServerLifecycle {
     boolean any = false;
     for (Player p : s.registered.getPlayersConnected()) {
       any = true;
-      p.sendRichMessage(Msg.info(Msg.esc(message)));
+      Languages.run(p, () -> p.sendRichMessage(Msg.info(Msg.esc(message.get()))));
       lobby.ifPresent(l -> p.createConnectionRequest(l).fireAndForget());
     }
     if (any) {

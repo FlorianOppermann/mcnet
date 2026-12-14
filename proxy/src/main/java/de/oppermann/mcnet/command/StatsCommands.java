@@ -54,14 +54,14 @@ public final class StatsCommands {
         return;
       }
       if (a.length < 3) {
-        throw new UserException(I18n.tr("statscommands.benutzung_mc_stats_public_on", "value", (gs.publicPage() ? "an" : "aus")));
+        throw new UserException(I18n.tr("statscommands.benutzung_mc_stats_public_on", "value", (gs.publicPage() ? I18n.tr("common.on") : I18n.tr("common.off"))));
       }
       boolean on = a[2].equalsIgnoreCase("on") || a[2].equalsIgnoreCase("an");
       gs.setPublicPage(on);
       gs.save();
       mc.audit(src, "stats", "public", on ? "on" : "off");
       String u = statsUrl();
-      src.sendRichMessage(Msg.ok(I18n.tr("statscommands.oeffentliche_statistik_seite_ist_jetzt", "value", (on ? "an" : "aus"), "value2", (on && u != null ? I18n.tr("statscommands.text", "u", u, "u2", Msg.esc(u)) : ""))));
+      src.sendRichMessage(Msg.ok(I18n.tr("statscommands.oeffentliche_statistik_seite_ist_jetzt", "value", (on ? I18n.tr("common.on") : I18n.tr("common.off")), "value2", (on && u != null ? I18n.tr("statscommands.text", "u", u, "u2", Msg.esc(u)) : ""))));
       return;
     }
     if (first.equals("top") || first.equals("rang") || first.equals("bestenliste")) {
@@ -84,8 +84,8 @@ public final class StatsCommands {
         }
       }
       Metric m = Metrics.metric(metric);
-      l.add("<gold>" + m.label() + "</gold> <gray>· " + (server == null ? "Netzwerk" : Msg.esc(server))
-          + " · " + (weekly ? I18n.tr("statscommands.diese_woche") : "gesamt") + "</gray>");
+      l.add("<gold>" + m.label() + "</gold> <gray>· " + (server == null ? I18n.tr("common.network") : Msg.esc(server))
+          + " · " + (weekly ? I18n.tr("statscommands.diese_woche") : I18n.tr("common.total")) + "</gray>");
       List<GameStats.Row> rows = gs.top(metric, server, weekly, 10);
       int rank = 1;
       for (GameStats.Row r : rows) {

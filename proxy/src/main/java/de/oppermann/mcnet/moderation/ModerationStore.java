@@ -545,7 +545,7 @@ public final class ModerationStore {
 
   /** "dauerhaft" oder "noch 2 Std.". */
   public static String remaining(Punishment p, long now) {
-    return p.permanent() ? "dauerhaft" : I18n.tr("moderationstore.noch", "formatDuration", formatDuration(p.until - now));
+    return p.permanent() ? I18n.tr("common.permanent") : I18n.tr("moderationstore.noch", "formatDuration", formatDuration(p.until - now));
   }
 
   public static String typeLabel(String type) {

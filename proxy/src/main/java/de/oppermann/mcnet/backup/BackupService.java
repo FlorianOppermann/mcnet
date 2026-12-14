@@ -105,7 +105,7 @@ public final class BackupService {
 
   public static String describeSchedule(String s) {
     if (s == null) {
-      return "aus";
+      return I18n.tr("common.off");
     }
     return s.endsWith("h") ? I18n.tr("backupservice.alle_stunden", "substring", s.substring(0, s.length() - 1)) : I18n.tr("backupservice.taeglich_um", "s", s);
   }

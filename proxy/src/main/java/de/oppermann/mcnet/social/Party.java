@@ -7,6 +7,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.ServerConnection;
 import de.oppermann.mcnet.command.McCommand;
 import de.oppermann.mcnet.common.I18n;
+import de.oppermann.mcnet.i18n.Languages;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.Msg;
@@ -64,9 +65,10 @@ public final class Party {
     return proxy.getPlayer(id).map(Player::getUsername).orElse("?");
   }
 
-  private void tell(Group g, String msg) {
+  /** Nachricht an alle in der Gruppe – für jeden in seiner Sprache erzeugt. */
+  private void tell(Group g, java.util.function.Supplier<String> msg) {
     for (UUID id : List.copyOf(g.members)) {
-      proxy.getPlayer(id).ifPresent(p -> p.sendRichMessage(msg));
+      proxy.getPlayer(id).ifPresent(p -> Languages.run(p, () -> p.sendRichMessage(msg.get())));
     }
   }
 
@@ -159,7 +161,7 @@ public final class Party {
     }
     g.members.add(p.getUniqueId());
     byPlayer.put(p.getUniqueId(), g);
-    tell(g, pre(I18n.tr("party.ist_party_beigetreten", "username", p.getUsername())));
+    tell(g, () -> pre(I18n.tr("party.ist_party_beigetreten", "username", p.getUsername())));
     // gleich zum Leiter holen
     proxy.getPlayer(g.leader()).flatMap(Player::getCurrentServer).ifPresent(sc -> follow(p, sc));
   }
@@ -187,7 +189,7 @@ public final class Party {
       g.members.clear();
       return;
     }
-    tell(g, pre(I18n.tr("party.hat_party_verlassen", "n", n, "value", (wasLeader ? I18n.tr("party.neuer_leiter", "name", name(g.leader())) : ""))));
+    tell(g, () -> pre(I18n.tr("party.hat_party_verlassen", "n", n, "value", (wasLeader ? I18n.tr("party.neuer_leiter", "name", name(g.leader())) : ""))));
   }
 
   private void kick(Player p, String targetName) {
@@ -200,7 +202,7 @@ public final class Party {
 
   private void disband(Player p) {
     Group g = requireLeader(p);
-    tell(g, pre(I18n.tr("party.party_wurde_aufgeloest")));
+    tell(g, () -> pre(I18n.tr("party.party_wurde_aufgeloest")));
     for (UUID id : List.copyOf(g.members)) {
       byPlayer.remove(id);
     }
@@ -229,7 +231,7 @@ public final class Party {
     if (text.isBlank()) {
       throw new UserException(I18n.tr("party.pc"));
     }
-    tell(g, I18n.tr("party.party_2", "username", Msg.esc(p.getUsername()), "text", Msg.esc(text)));
+    tell(g, () -> I18n.tr("party.party_2", "username", Msg.esc(p.getUsername()), "text", Msg.esc(text)));
   }
 
   private void list(Player p) {

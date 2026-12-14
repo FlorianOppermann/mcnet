@@ -7,6 +7,7 @@ import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.oppermann.mcnet.command.McCommand;
 import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.discord.DiscordBot;
+import de.oppermann.mcnet.i18n.Languages;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.state.NetworkState;
@@ -128,13 +129,14 @@ public final class ModerationService {
 
   // ---------------------------------------------------------------- Team benachrichtigen
 
-  private void notifyStaff(String message, CommandSource except) {
+  private void notifyStaff(java.util.function.Supplier<String> message, CommandSource except) {
     for (Player p : proxy.getAllPlayers()) {
       if (p != except && mc.isStaff(p)) {
-        p.sendRichMessage(message);
+        Languages.run(p, () -> p.sendRichMessage(message.get()));
       }
     }
   }
+
 
   // ================================================================ Wartung
 
@@ -181,7 +183,7 @@ public final class ModerationService {
         return;
       }
       src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen", "what", what)));
-      event(I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen_2", "md", DiscordBot.md(server == null ? "Netzwerk" : server)));
+      event(I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen_2", "md", DiscordBot.md(server == null ? I18n.tr("common.network") : server)));
       return;
     }
     long until = 0;
@@ -201,10 +203,9 @@ public final class ModerationService {
     state.setMaintenance(server, m);
     int moved = 0;
     if (server == null) {
-      Component screen = mm(maintenanceScreen(m));
       for (Player p : proxy.getAllPlayers()) {
         if (!mc.isStaff(p)) {
-          p.disconnect(screen);
+          Languages.run(p, () -> p.disconnect(mm(maintenanceScreen(m))));
           moved++;
         }
       }
@@ -214,15 +215,17 @@ public final class ModerationService {
       if (s != null && s.registered != null) {
         for (Player p : new ArrayList<>(s.registered.getPlayersConnected())) {
           if (!mc.isStaff(p)) {
-            p.sendRichMessage(Msg.info(I18n.tr("moderationservice.geht_in_wartung_ab_in", "server", server)));
+            String where = server;
+            Languages.run(p, () -> p.sendRichMessage(Msg.info(I18n.tr("moderationservice.geht_in_wartung_ab_in", "server",
+                where))));
             lobby.ifPresent(l -> p.createConnectionRequest(l).fireAndForget());
             moved++;
           }
         }
       }
     }
-    src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.ist_jetzt_in_wartung_admins", "what", what, "until", until(until), "value", (moved > 0 ? I18n.tr("moderationservice.spieler", "moved", moved, "value", (server == null ? "getrennt" : I18n.tr("moderationservice.in_lobby_geschickt"))) : ""))));
-    event(I18n.tr("moderationservice.wartung_2", "md", DiscordBot.md(server == null ? "Netzwerk" : server), "until", until(until), "value", (m.reason() == null ? "" : " – " + DiscordBot.md(m.reason()))));
+    src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.ist_jetzt_in_wartung_admins", "what", what, "until", until(until), "value", (moved > 0 ? I18n.tr("moderationservice.spieler", "moved", moved, "value", (server == null ? I18n.tr("common.disconnected") : I18n.tr("moderationservice.in_lobby_geschickt"))) : ""))));
+    event(I18n.tr("moderationservice.wartung_2", "md", DiscordBot.md(server == null ? I18n.tr("common.network") : server), "until", until(until), "value", (m.reason() == null ? "" : " – " + DiscordBot.md(m.reason()))));
   }
 
   String maintenanceScreen(NetworkState.Maint m) {
@@ -241,7 +244,7 @@ public final class ModerationService {
   /** Abgelaufene Wartungen beenden (alle 30 s). */
   public void tick() {
     for (String k : state.expireMaintenance(System.currentTimeMillis())) {
-      String what = k.isEmpty() ? "Netzwerk" : k;
+      String what = k.isEmpty() ? I18n.tr("common.network") : k;
       audit.record(AuditLog.SYSTEM, AuditLog.SYSTEM, "maintenance off", what, "Zeit abgelaufen");
       event(I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen_2", "md", DiscordBot.md(what)));
     }
@@ -276,7 +279,7 @@ public final class ModerationService {
   // ================================================================ Moderation
 
   String banScreen(ModerationStore.Punishment p, long now) {
-    return I18n.tr("moderationservice.du_bist_aus_dem_netzwerk", "value", (p.reason == null ? "–" : Msg.esc(p.reason)), "value2", (p.permanent() ? "dauerhaft" : ModerationStore.remaining(p, now) + " (" + until(p.until) + ")"), "by", Msg.esc(p.by));
+    return I18n.tr("moderationservice.du_bist_aus_dem_netzwerk", "value", (p.reason == null ? "–" : Msg.esc(p.reason)), "value2", (p.permanent() ? I18n.tr("common.permanent") : ModerationStore.remaining(p, now) + " (" + until(p.until) + ")"), "by", Msg.esc(p.by));
   }
 
   private String kickScreen(ModerationStore.Punishment p) {
@@ -370,7 +373,7 @@ public final class ModerationService {
     String server = online.flatMap(Player::getCurrentServer).map(c -> c.getServerInfo().getName()).orElse(null);
     ModerationStore.Punishment p = mod.add(type, name, online.map(Player::getUniqueId).orElse(null), reason, who(src),
         now, duration, server);
-    String dur = timed ? (p.permanent() ? "dauerhaft" : ModerationStore.formatDuration(duration)) : null;
+    String dur = timed ? (p.permanent() ? I18n.tr("common.permanent") : ModerationStore.formatDuration(duration)) : null;
     String reasonText = p.reason == null ? "" : ": " + Msg.esc(p.reason);
     switch (type) {
       case ModerationStore.BAN -> online.ifPresent(pl -> pl.disconnect(mm(banScreen(p, now))));
@@ -392,7 +395,7 @@ public final class ModerationService {
     };
     String tail = " " + done + (dur == null ? "" : " (" + dur + ")") + reasonText;
     src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.wurde", "name", name, "tail", tail, "value", (online.isEmpty() && !type.equals(ModerationStore.KICK) ? I18n.tr("moderationservice.gerade_offline") : ""))));
-    notifyStaff(Msg.info(I18n.tr("moderationservice.wurde_von", "name", name, "who", Msg.esc(who(src)), "tail", tail)), src);
+    notifyStaff(() -> Msg.info(I18n.tr("moderationservice.wurde_von", "name", name, "who", Msg.esc(who(src)), "tail", tail)), src);
     String icon = switch (type) {
       case ModerationStore.BAN -> "🔨";
       case ModerationStore.MUTE -> "🔇";
@@ -411,7 +414,7 @@ public final class ModerationService {
     }
     String done = type.equals(ModerationStore.BAN) ? "entbannt" : I18n.tr("moderationservice.nicht_mehr_stummgeschaltet");
     src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.ist", "name", p.name, "done", done)));
-    notifyStaff(Msg.info(I18n.tr("moderationservice.ist_von", "name", p.name, "done", done, "who", Msg.esc(who(src)))), src);
+    notifyStaff(() -> Msg.info(I18n.tr("moderationservice.ist_von", "name", p.name, "done", done, "who", Msg.esc(who(src)))), src);
     if (type.equals(ModerationStore.MUTE)) {
       proxy.getPlayer(p.name).ifPresent(pl -> {
         pl.sendRichMessage(Msg.ok(I18n.tr("moderationservice.du_darfst_wieder_schreiben")));
@@ -439,7 +442,7 @@ public final class ModerationService {
             : p.liftedAt != 0 ? I18n.tr("moderationservice.aufgehoben_von", "liftedBy", Msg.esc(p.liftedBy)) : I18n.tr("moderationservice.abgelaufen");
       }
       String dur = (p.type.equals(ModerationStore.BAN) || p.type.equals(ModerationStore.MUTE))
-          ? " " + (p.permanent() ? "dauerhaft" : ModerationStore.formatDuration(p.until - p.at)) : "";
+          ? " " + (p.permanent() ? I18n.tr("common.permanent") : ModerationStore.formatDuration(p.until - p.at)) : "";
       src.sendRichMessage(I18n.tr("moderationservice.von", "date", date(p.at), "typeLabel", ModerationStore.typeLabel(p.type), "dur", dur, "by", Msg.esc(p.by), "value", (p.reason == null ? "" : ": " + Msg.esc(p.reason)), "status", status));
     }
   }
@@ -471,7 +474,7 @@ public final class ModerationService {
     ModerationStore.Report r = mod.addReport(p.getUsername(), name, server, reason, now);
     long staffOnline = proxy.getAllPlayers().stream().filter(x -> x != p && mc.isStaff(x)).count();
     p.sendRichMessage(Msg.ok(I18n.tr("moderationservice.danke_dein_report_ist_beim", "id", r.id, "value", (staffOnline == 0 ? I18n.tr("moderationservice.gerade_ist_niemand_online_er") : ""))));
-    notifyStaff(I18n.tr("moderationservice.report_meldet_hin_verlauf_erledigt", "PREFIX", Msg.PREFIX, "id", r.id, "username", p.getUsername(), "target", r.target, "value", (server == null ? "" : " <gray>(" + server + ")</gray>"), "reason", Msg.esc(reason), "id2", r.id, "target2", r.target, "id3", r.id), p);
+    notifyStaff(() -> I18n.tr("moderationservice.report_meldet_hin_verlauf_erledigt", "PREFIX", Msg.PREFIX, "id", r.id, "username", p.getUsername(), "target", r.target, "value", (server == null ? "" : " <gray>(" + server + ")</gray>"), "reason", Msg.esc(reason), "id2", r.id, "target2", r.target, "id3", r.id), p);
     event(I18n.tr("moderationservice.report_meldet", "id", r.id, "md", DiscordBot.md(p.getUsername()), "md2", DiscordBot.md(r.target), "value", (server == null ? "" : " (" + DiscordBot.md(server) + ")"), "md3", DiscordBot.md(reason)));
   }
 
@@ -487,7 +490,7 @@ public final class ModerationService {
           throw new UserException(I18n.tr("moderationservice.report_gibt_es_nicht_oder", "id", id));
         }
         src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.report_erledigt", "id", id)));
-        notifyStaff(Msg.info(I18n.tr("moderationservice.report_wurde_von_erledigt", "id", id, "who", Msg.esc(who(src)))), src);
+        notifyStaff(() -> Msg.info(I18n.tr("moderationservice.report_wurde_von_erledigt", "id", id, "who", Msg.esc(who(src)))), src);
         proxy.getPlayer(r.reporter).ifPresent(rp -> rp.sendRichMessage(Msg.ok(I18n.tr("moderationservice.dein_report_ueber_wurde_bearbeitet", "id", id, "target", r.target))));
       }
       case "tp", "hin" -> {

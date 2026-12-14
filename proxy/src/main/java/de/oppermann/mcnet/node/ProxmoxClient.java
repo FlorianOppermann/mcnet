@@ -132,7 +132,7 @@ public final class ProxmoxClient {
   public String status() throws IOException {
     Map<String, Object> d = Json.obj(call("GET", vmPath() + "/status/current").get("data"));
     String s = Json.str(d, "status");
-    return s == null ? "unbekannt" : s;
+    return s == null ? I18n.tr("common.unknown") : s;
   }
 
   /**

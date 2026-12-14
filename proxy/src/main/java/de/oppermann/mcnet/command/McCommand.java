@@ -9,6 +9,7 @@ import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
 import de.oppermann.mcnet.content.ModpackCreator;
 import de.oppermann.mcnet.discord.DiscordBot;
+import de.oppermann.mcnet.i18n.Languages;
 import de.oppermann.mcnet.lobby.LobbyBridge;
 import de.oppermann.mcnet.map.LiveMap;
 import de.oppermann.mcnet.moderation.AuditLog;
@@ -108,7 +109,12 @@ public final class McCommand implements SimpleCommand {
   }
 
   /** Führt /mc mit diesen Argumenten aus (auch für Aktionen aus der Lobby-GUI). */
+  /** Führt /mc … aus – Texte in der Sprache des Absenders. */
   public void dispatch(CommandSource src, String[] a) {
+    Languages.run(src, () -> dispatchInLanguage(src, a));
+  }
+
+  private void dispatchInLanguage(CommandSource src, String[] a) {
     String sub = a.length == 0 ? "help" : a[0].toLowerCase(Locale.ROOT);
     boolean[] denied = {false};
     boolean[] outer = DENIED.get();
@@ -644,7 +650,7 @@ public final class McCommand implements SimpleCommand {
 
   @Override
   public List<String> suggest(Invocation inv) {
-    return completion.suggest(inv);
+    return I18n.with(Languages.of(inv.source()), () -> completion.suggest(inv));
   }
 
   /**

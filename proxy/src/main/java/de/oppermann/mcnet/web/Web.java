@@ -164,7 +164,7 @@ public final class Web {
       req.remote = c.getInetAddress() == null ? null : c.getInetAddress().getHostAddress();
       WebResponse res;
       try {
-        res = route(req);
+        res = routeInLanguage(req);
       } catch (UserException e) {
         res = WebResponse.error(400, e.getMessage());
       } catch (RuntimeException e) {
@@ -182,6 +182,70 @@ public final class Web {
     }
   }
 
+  // ================================================================ Sprache
+
+  /** Sprache einer Anfrage: ?lang=, sonst gewählte Sprache des Dashboard-Kontos, sonst Browser, sonst Standard. */
+  String requestLanguage(WebRequest req) {
+    String q = I18n.normalize(req.q("lang"));
+    if (q != null) {
+      return q;
+    }
+    if (!publicMap && accounts != null) {
+      String chosen = I18n.normalize(accounts.language(accounts.session(req.cookie(COOKIE))));
+      if (chosen != null) {
+        return chosen;
+      }
+    }
+    return browserLanguage(req.header("accept-language"));
+  }
+
+  /** "en-US,en;q=0.9,de;q=0.8" → erste vorhandene Sprache. */
+  static String browserLanguage(String acceptLanguage) {
+    if (acceptLanguage != null) {
+      for (String part : acceptLanguage.split(",")) {
+        String l = I18n.normalize(part.split(";")[0].trim());
+        if (l != null) {
+          return l;
+        }
+      }
+    }
+    return I18n.defaultLanguage();
+  }
+
+  private WebResponse routeInLanguage(WebRequest req) throws IOException {
+    IOException[] failed = new IOException[1];
+    WebResponse res = I18n.with(requestLanguage(req), () -> {
+      try {
+        return route(req);
+      } catch (IOException e) {
+        failed[0] = e;
+        return null;
+      }
+    });
+    if (failed[0] != null) {
+      throw failed[0];
+    }
+    return res;
+  }
+
+  /** Sprachwahl im Dashboard (GET: Stand, POST {lang}: speichern; null = automatisch). */
+  private WebResponse languageApi(WebRequest req, String user) throws IOException {
+    if (req.method.equals("POST")) {
+      String l = Json.str(req.json(), "lang");
+      accounts.setLanguage(user, l == null || l.isBlank() ? null : I18n.normalize(l));
+    }
+    String chosen = accounts.language(user);
+    return WebResponse.json(Map.of("lang", I18n.with(requestLanguage(req), I18n::lang), "chosen",
+        chosen == null ? "" : chosen, "languages", List.copyOf(I18n.languages()), "network", I18n.defaultLanguage()));
+  }
+
+  /** Texte fürs Dashboard bzw. die öffentlichen Seiten (Präfix dash./pub.). */
+  WebResponse textsApi(WebRequest req, String prefix) {
+    WebResponse r = WebResponse.json(Map.of("lang", I18n.lang(), "texts", I18n.all(I18n.lang(), prefix)));
+    r.headers.put("Cache-Control", "no-cache");
+    return r;
+  }
+
   // ================================================================ Routen
 
   WebResponse route(WebRequest req) throws IOException {
@@ -193,6 +257,9 @@ public final class Web {
         r.status = 302;
         r.headers.put("Location", "/map/");
         return r;
+      }
+      if (p.equals("/api/i18n") && req.method.equals("GET")) {
+        return textsApi(req, "pub.");
       }
       ModpackCreator mp = modpacks;
       if (mp != null && p.startsWith("/pack/") && req.method.equals("GET")) {
@@ -219,6 +286,9 @@ public final class Web {
       return WebResponse.error(403, "Fehlender Header");
     }
     switch (p) {
+      case "/api/i18n" -> {
+        return textsApi(req, "dash.");
+      }
       case "/api/register" -> {
         Map<String, Object> b = req.json();
         String name = accounts.register(Json.str(b, "code"), Json.str(b, "password"));
@@ -263,6 +333,7 @@ public final class Web {
     req.user = user;
     return switch (p) {
       case "/api/me" -> WebResponse.json(Map.of("name", user, "web", true));
+      case "/api/lang" -> languageApi(req, user);
       case "/api/action" -> commandApi.action(req);
       case "/api/feed" -> commandApi.feed(req);
       case "/api/logs" -> serverApi.logs(req);

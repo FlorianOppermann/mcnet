@@ -448,7 +448,7 @@ public final class LiveMap {
       throw new TimeoutException("abgebrochen");
     } catch (java.util.concurrent.ExecutionException e) {
       Throwable c = e.getCause();
-      throw c instanceof IOException io ? io : new IOException(c == null ? "Fehler" : c.getMessage());
+      throw c instanceof IOException io ? io : new IOException(c == null ? I18n.tr("common.error") : c.getMessage());
     }
   }
 

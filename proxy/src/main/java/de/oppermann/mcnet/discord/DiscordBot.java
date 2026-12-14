@@ -5,6 +5,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
+import de.oppermann.mcnet.i18n.Languages;
 import de.oppermann.mcnet.moderation.AuditLog;
 import de.oppermann.mcnet.node.HostStats;
 import de.oppermann.mcnet.server.HealthWatch;
@@ -280,7 +281,7 @@ public final class DiscordBot {
 
   public String statusText() {
     if (!enabled) {
-      return "aus";
+      return I18n.tr("common.off");
     }
     return lastError == null ? I18n.tr("discordbot.verbunden_bot_id", "botUserId", botUserId) : I18n.tr("discordbot.fehler", "lastError", lastError);
   }
@@ -458,12 +459,12 @@ public final class DiscordBot {
   }
 
   private void broadcastFromDiscord(String name, String text) {
-    String line = I18n.tr("discordbot.discord", "name", Msg.esc(name), "text", Msg.esc(text));
     for (Player p : proxy.getAllPlayers()) {
       String srv = NetworkChat.serverOf(p);
       NetworkChat nc = networkChat;
       if (srv != null && !state.isChatExcluded(srv) && (nc == null || !nc.isLocal(p.getUniqueId()))) {
-        p.sendRichMessage(line);
+        Languages.run(p, () -> p.sendRichMessage(I18n.tr("discordbot.discord", "name", Msg.esc(name), "text",
+            Msg.esc(text))));
       }
     }
   }
@@ -509,7 +510,7 @@ public final class DiscordBot {
       String text;
       if (mgr.isPending(s.name)) {
         icon = "🟡";
-        text = "startet";
+        text = I18n.tr("common.starting");
       } else if (s.running) {
         icon = "🟢";
         int n = s.registered == null ? 0 : s.registered.getPlayersConnected().size();
