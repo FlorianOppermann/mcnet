@@ -1,10 +1,11 @@
 package de.oppermann.mcnet.admin.enchant;
 
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import org.bukkit.Registry;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
@@ -24,7 +25,7 @@ public final class Enchanting {
   /** Alle Verzauberungen des Servers (auch die aus Datapacks), nach Namen sortiert. */
   public static List<Enchantment> all() {
     List<Enchantment> l = new ArrayList<>();
-    Registry.ENCHANTMENT.iterator().forEachRemaining(l::add);
+    RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).iterator().forEachRemaining(l::add);
     l.sort(Comparator.comparing(e -> e.getKey().toString()));
     return l;
   }
