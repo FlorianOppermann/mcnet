@@ -263,6 +263,8 @@ Bündel, die man je Server mit einem Schalter an- und ausmacht – im Dashboard 
 | `performance` | – (spark & Optimierungen sind eingebaut) | spark, Lithium, FerriteCore, ModernFix, Krypton | spark, (Lithium), FerriteCore, ModernFix |
 | `komfort` | EssentialsX, LuckPerms, TAB | Essential Commands, LuckPerms, TAB | LuckPerms, TAB |
 | `bauen` | WorldEdit, CoreProtect, GriefPrevention | WorldEdit, Ledger, Flan | WorldEdit, Flan |
+| `admin` | mcnet-admin (mitgeliefert, siehe unten) | – | – |
+| `economy` | mcnet-economy + VaultUnlocked (mitgeliefert) | – | – |
 
 Eigene Pakete legt man im Dashboard unter „Pakete“ an (Modrinth-Namen oder -Links) oder mit
 `/mc packs create <name> <projekt,projekt>`. Bei jedem Start holt mcnet die neueste Version, die zur
@@ -270,6 +272,41 @@ Plattform und Minecraft-Version passt – samt Pflicht-Abhängigkeiten – aus e
 Zwischenspeicher (`data/…/plugin-cache`) bzw. von Modrinth. Ausschalten entfernt nur Dateien, die mcnet
 selbst hingelegt hat; was schon liegt (Modpack, von Hand), wird nicht doppelt installiert. Ist
 Modrinth nicht erreichbar, bleibt alles, wie es ist.
+
+### Mitgelieferte Plugins: Admin-Menü und Geld
+
+Zwei Plugins bringt mcnet selbst mit (im Velocity-Jar, kein Download nötig). Sie laufen auf
+Paper/Purpur ab 1.21 und werden wie die anderen Pakete pro Server eingeschaltet (`admin`, `economy`).
+
+**Admin-Menü (`/admin`, für OPs):**
+- Spielregeln, Schwierigkeit, Zeit und Wetter (siehe auch [Spielregeln](#spielregeln) – das geht ohne Plugin auf jedem Server)
+- Spieler: Inventar und Endertruhe live ansehen und ändern, heilen & sättigen, Spielmodus, hin- und herteleportieren
+- Köpfe: von jedem Spielernamen oder aus einer Textur (Wert von minecraft-heads.com, Textur-Link oder Hash)
+- Verzaubern: das Item in der Hand mit jeder Verzauberung, auch über dem Maximum (bis 255) und auf Items,
+  die sie normalerweise nicht bekommen; Shift-Klick entfernt
+- Kurzbefehle: `/admin invsee|endersee|heal <spieler>`, `/admin head <name|textur>`, `/admin enchant <verzauberung> <stufe>`
+- Eigene Verzauberungen mit neuer Wirkung sind vorbereitet (`admin/…/enchant/CustomEnchant`), eingebaut ist noch keine.
+
+**Geld (`economy`)** – Nachfolger von SimpleEconomy: `/money [spieler]`, `/pay <spieler> <betrag>`,
+`/baltop`, für OPs `/eco give|take|set|reset`. Kontostände gelten je Server (`plugins/mcnet-economy/balances.json`),
+Währung und Startguthaben in `config.json` daneben. Über [VaultUnlocked](https://modrinth.com/plugin/vaultunlocked)
+(kommt mit dem Paket) nutzen Shops, Jobs- und Grundstücks-Plugins dasselbe Geld.
+
+### Spielregeln
+
+Für jeden laufenden Server – Paper, Fabric/Vanilla, Modpacks – über RCON: im Dashboard beim Server der
+Reiter **Spielregeln**, in der Lobby im Server-Menü (auch Besitzer von Spieler-Servern) oder mit
+
+```
+/mc rules <server>                       Liste mit Schaltern zum Anklicken
+/mc rules <server> players_sleeping_percentage 50
+/mc rules <server> random_tick_speed 10
+/mc rules <server> difficulty hard       (auch time day|night, weather clear|rain)
+```
+
+Dabei sind u. a. Schlafen (Prozent der Spieler), Zufallsticks, Tag-Nacht-Zyklus, Wetter, Inventar behalten,
+Mob-Griefing, PvP, Phantome, Feuer und Fallschaden. Seit Minecraft 1.21.11 heißen die Spielregeln anders
+(`keep_inventory` statt `keepInventory`); mcnet erkennt das selbst und nimmt für jeden Server die richtigen Namen.
 
 ### Backups
 

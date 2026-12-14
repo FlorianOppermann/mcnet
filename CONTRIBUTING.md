@@ -15,9 +15,10 @@ JDK 25 is required. Every push is built by GitHub Actions (`.github/workflows/ci
 
 | Module | Purpose |
 |---|---|
-| `common` | Dependency-free code shared by both plugins; embedded into both jars |
+| `common` | Dependency-free code shared by all plugins (Java 21); embedded into each jar |
 | `proxy` | Velocity plugin (`compileOnly` velocity-api, plugin descriptor generated from `@Plugin`) |
 | `lobby` | Paper plugin (`compileOnly` paper-api, `plugin.yml` gets the version at build time) |
+| `admin`, `economy` | Paper plugins for game servers, built against the oldest supported Paper (1.21.8, Java 21) and bundled into the Velocity jar (`bundled/mcnet-*.jar`); the packs `admin` and `economy` install them |
 
 Dependency versions live in `gradle/libs.versions.toml`.
 
