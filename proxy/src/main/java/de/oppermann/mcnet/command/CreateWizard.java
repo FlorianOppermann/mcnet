@@ -91,7 +91,7 @@ public final class CreateWizard {
     }
 
     public String[] toCreateArgs() {
-      List<String> a = new ArrayList<>(List.of("create", name, type, version, I18n.tr("createwizard.ram", "ram", ram),
+      List<String> a = new ArrayList<>(List.of("create", name, type, version, "ram=" + ram,
           "mode=" + mode, "difficulty=" + difficulty, "level=" + level));
       if (!seed.isEmpty()) {
         a.add("seed=" + seed);
@@ -108,7 +108,7 @@ public final class CreateWizard {
     List<String> l = new ArrayList<>();
     l.add(I18n.tr("createwizard.neuer_server_klick_dich_durch"));
     l.add(I18n.tr("createwizard.name", "value", (d.name.isEmpty() ? I18n.tr("createwizard.fehlt") : "<white>" + d.name + "</white>"), "suggest", suggest("/mc wizard name ", I18n.tr("createwizard.aendern"))));
-    l.add(row("Typ", "type", TYPES, d.type));
+    l.add(row(I18n.tr("createwizard.label.type"), "type", TYPES, d.type));
     if (d.type.equals("modpack")) {
       l.add(I18n.tr("createwizard.modpack", "value", (d.pack.isEmpty() ? I18n.tr("createwizard.fehlt")
           : "<white>" + Msg.esc(d.pack) + "</white>"), "suggest", suggest("/mc wizard pack curseforge:", "[CurseForge]"), "suggest2", suggest("/mc wizard pack modrinth:", "[Modrinth]")));
@@ -119,7 +119,7 @@ public final class CreateWizard {
     if (!versions.contains(d.version)) {
       versions.add(d.version);
     }
-    l.add(row("Version", "version", versions, d.version) + " " + suggest(I18n.tr("createwizard.mc_wizard_version"), "[andere]"));
+    l.add(row(I18n.tr("createwizard.label.version"), "version", versions, d.version) + " " + suggest("/mc wizard version ", I18n.tr("createwizard.other")));
     List<String> rams = new ArrayList<>();
     for (String r : RAMS) {
       if (MinecraftVersions.parseRamMb(r) <= cfg.maxRamMb()) {
@@ -130,9 +130,9 @@ public final class CreateWizard {
       rams.add(d.ram);
     }
     l.add(row("RAM", "ram", rams, d.ram));
-    l.add(row("Modus", "mode", MODES, d.mode));
-    l.add(row("Schwierigkeit", "difficulty", DIFFICULTIES, d.difficulty));
-    l.add(row("Welt", "level", LEVELS, d.level));
+    l.add(row(I18n.tr("createwizard.label.mode"), "mode", MODES, d.mode));
+    l.add(row(I18n.tr("createwizard.label.difficulty"), "difficulty", DIFFICULTIES, d.difficulty));
+    l.add(row(I18n.tr("createwizard.label.level"), "level", LEVELS, d.level));
     l.add(I18n.tr("createwizard.seed", "value", (d.seed.isEmpty() ? I18n.tr("createwizard.zufaellig")
         : "<white>" + d.seed + "</white>"), "suggest", suggest("/mc wizard seed ", I18n.tr("createwizard.aendern"))));
     l.add(I18n.tr("createwizard.erstellen_abbrechen"));

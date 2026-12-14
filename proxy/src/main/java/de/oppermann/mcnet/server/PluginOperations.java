@@ -75,7 +75,7 @@ public final class PluginOperations {
     }
     java.util.Set<String> set = mgr.netState.serverPacks(s.name);
     if (on ? !set.add(packId) : !set.remove(packId)) {
-      throw new UserException(I18n.tr("pluginoperations.paket_ist_auf_schon", "name", s.name, "value", (on ? "an." : "aus.")));
+      throw new UserException(I18n.tr("pluginoperations.paket_ist_auf_schon", "name", s.name, "value", (on ? I18n.tr("common.on") : I18n.tr("common.off")) + "."));
     }
     mgr.netState.setServerPacks(s.name, set);
     return mgr.busyCall(s.name, () -> {

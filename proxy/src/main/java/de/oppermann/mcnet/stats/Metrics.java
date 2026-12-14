@@ -53,9 +53,9 @@ public final class Metrics {
     }
     m.put("zeit", PLAYTIME);
     m.put("mobs", "mob_kills");
-    m.put(I18n.tr("metrics.bloecke"), "mined");
+    m.put("blöcke", "mined"); // i18n-ignore (Befehlsalias)
     m.put("bloecke", "mined");
-    m.put(I18n.tr("metrics.fuss"), "walk");
+    m.put("fuß", "walk"); // i18n-ignore (Befehlsalias)
     m.put("km", "distance");
     return m;
   }

@@ -343,12 +343,7 @@ public final class ModerationService {
   /** /mc ban|mute|kick|warn <spieler> [dauer] [grund…] */
   public void punish(CommandSource src, String type, String[] a) {
     long now = System.currentTimeMillis();
-    String verb = switch (type) {
-      case ModerationStore.BAN -> "bannen";
-      case ModerationStore.MUTE -> "stummschalten";
-      case ModerationStore.KICK -> "kicken";
-      default -> "verwarnen";
-    };
+    String verb = I18n.tr("moderation.verb." + type); // bannen, stummschalten, kicken, verwarnen
     boolean timed = type.equals(ModerationStore.BAN) || type.equals(ModerationStore.MUTE);
     String usage = I18n.tr("moderationservice.text_9", "type", type, "value", (timed ? I18n.tr("moderationservice.30m_2h_3d_dauerhaft") : ""), "value2", (type.equals(ModerationStore.WARN) ? I18n.tr("moderationservice.text_8") : I18n.tr("moderationservice.grund_2")));
     String name = target(a, usage);
@@ -390,22 +385,18 @@ public final class ModerationService {
         mod.markNotified(p);
       });
     }
-    String done = switch (type) {
-      case ModerationStore.BAN -> "gebannt";
-      case ModerationStore.MUTE -> "stummgeschaltet";
-      case ModerationStore.KICK -> "gekickt";
-      default -> "verwarnt";
-    };
-    String tail = " " + done + (dur == null ? "" : " (" + dur + ")") + reasonText;
-    src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.wurde", "name", name, "tail", tail, "value", (online.isEmpty() && !type.equals(ModerationStore.KICK) ? I18n.tr("moderationservice.gerade_offline") : ""))));
-    notifyStaff(() -> Msg.info(I18n.tr("moderationservice.wurde_von", "name", name, "who", Msg.esc(who(src)), "tail", tail)), src);
+    // gebannt, stummgeschaltet, gekickt, verwarnt – je Empfänger in seiner Sprache
+    java.util.function.Supplier<String> tail = () -> " " + I18n.tr("moderation.done." + type)
+        + (dur == null ? "" : " (" + dur + ")") + reasonText;
+    src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.wurde", "name", name, "tail", tail.get(), "value", (online.isEmpty() && !type.equals(ModerationStore.KICK) ? I18n.tr("moderationservice.gerade_offline") : ""))));
+    notifyStaff(() -> Msg.info(I18n.tr("moderationservice.wurde_von", "name", name, "who", Msg.esc(who(src)), "tail", tail.get())), src);
     String icon = switch (type) {
       case ModerationStore.BAN -> "🔨";
       case ModerationStore.MUTE -> "🔇";
       case ModerationStore.KICK -> "👢";
       default -> "⚠️";
     };
-    event(I18n.shared(() -> I18n.tr("moderationservice.wurde_von_2", "icon", icon, "md", DiscordBot.md(name), "md2", DiscordBot.md(who(src)), "done", done, "value", (dur == null ? "" : " (" + dur + ")"), "value2", (p.reason == null ? "" : ": " + DiscordBot.md(p.reason)))));
+    event(I18n.shared(() -> I18n.tr("moderationservice.wurde_von_2", "icon", icon, "md", DiscordBot.md(name), "md2", DiscordBot.md(who(src)), "done", I18n.tr("moderation.done." + type), "value", (dur == null ? "" : " (" + dur + ")"), "value2", (p.reason == null ? "" : ": " + DiscordBot.md(p.reason)))));
   }
 
   /** /mc unban|unmute <spieler> */
@@ -413,18 +404,19 @@ public final class ModerationService {
     String name = target(a, "/" + (type.equals(ModerationStore.BAN) ? "unban" : "unmute") + " <spieler>");
     ModerationStore.Punishment p = mod.lift(type, name, who(src), System.currentTimeMillis());
     if (p == null) {
-      throw new UserException(I18n.tr("moderationservice.ist_nicht", "name", name, "value", (type.equals(ModerationStore.BAN) ? "gebannt" : "stummgeschaltet")));
+      throw new UserException(I18n.tr("moderationservice.ist_nicht", "name", name, "value", I18n.tr("moderation.done." + type)));
     }
-    String done = type.equals(ModerationStore.BAN) ? "entbannt" : I18n.tr("moderationservice.nicht_mehr_stummgeschaltet");
-    src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.ist", "name", p.name, "done", done)));
-    notifyStaff(() -> Msg.info(I18n.tr("moderationservice.ist_von", "name", p.name, "done", done, "who", Msg.esc(who(src)))), src);
+    java.util.function.Supplier<String> done = () -> type.equals(ModerationStore.BAN) ? I18n.tr("moderation.done.unban")
+        : I18n.tr("moderationservice.nicht_mehr_stummgeschaltet");
+    src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.ist", "name", p.name, "done", done.get())));
+    notifyStaff(() -> Msg.info(I18n.tr("moderationservice.ist_von", "name", p.name, "done", done.get(), "who", Msg.esc(who(src)))), src);
     if (type.equals(ModerationStore.MUTE)) {
       proxy.getPlayer(p.name).ifPresent(pl -> {
         pl.sendRichMessage(Msg.ok(I18n.tr("moderationservice.du_darfst_wieder_schreiben")));
         lobbyRefresh.accept(pl);
       });
     }
-    event(I18n.shared(() -> I18n.tr("moderationservice.ist_von_2", "value", ((type.equals(ModerationStore.BAN) ? "🔓 **" : "🔊 **") + DiscordBot.md(p.name)), "done", done, "md", DiscordBot.md(who(src)))));
+    event(I18n.shared(() -> I18n.tr("moderationservice.ist_von_2", "value", ((type.equals(ModerationStore.BAN) ? "🔓 **" : "🔊 **") + DiscordBot.md(p.name)), "done", done.get(), "md", DiscordBot.md(who(src)))));
   }
 
   /** /mc history <spieler> */

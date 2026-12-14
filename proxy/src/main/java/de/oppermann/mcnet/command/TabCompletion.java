@@ -48,7 +48,7 @@ final class TabCompletion {
         types.add("vanilla");
         return CommandSupport.filter(types, last);
       }
-      List<String> opts = new ArrayList<>(List.of(I18n.tr("tabcompletion.ram"), "seed=", "mode=", "difficulty=",
+      List<String> opts = new ArrayList<>(List.of("ram=", "seed=", "mode=", "difficulty=",
           "level=", "modrinth=", "java=", "hardcore=", "pvp=", "view=", "maxplayers=",
           "pack=curseforge:", "pack=modrinth:", "loader=neoforge", "loader=forge", "loader=fabric"));
       if (a.length == 4) {

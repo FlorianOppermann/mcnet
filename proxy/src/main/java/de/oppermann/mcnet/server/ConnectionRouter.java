@@ -162,7 +162,7 @@ public final class ConnectionRouter {
   /** Direkt-Server: Adresse zum Hinzufügen im Mehrspieler-Menü. */
   void sendDirectHint(Player p, ManagedServer s, boolean ready) {
     String addr = Msg.esc(connectAddress(s));
-    p.sendRichMessage(Msg.info(I18n.tr("connectionrouter.laeuft_ohne_netzwerk_anbindung_fuege", "value", (ready ? I18n.tr("connectionrouter.ist_bereit", "name", s.name) : ""), "orDefault", Msg.esc(s.options.getOrDefault("jarsoftware", "Diese Server-Jar")), "addr", addr, "addr2", addr)));
+    p.sendRichMessage(Msg.info(I18n.tr("connectionrouter.laeuft_ohne_netzwerk_anbindung_fuege", "value", (ready ? I18n.tr("connectionrouter.ist_bereit", "name", s.name) : ""), "orDefault", Msg.esc(s.options.getOrDefault("jarsoftware", I18n.tr("connectionrouter.this_jar"))), "addr", addr, "addr2", addr)));
   }
 
   /** Hinweis, dass Modpack-Server das Pack im Launcher und die Direktadresse brauchen. */

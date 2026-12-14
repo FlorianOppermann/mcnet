@@ -96,7 +96,7 @@ final class ServerAdminCommands {
         if (s == null) {
           throw new UserException(I18n.tr("serveradmincommands.server_gibt_es_nicht"));
         }
-        boolean withWorld = a.length > 4 && a[4].equalsIgnoreCase("mitwelt");
+        boolean withWorld = a.length > 4 && (a[4].equalsIgnoreCase("mitwelt") || a[4].equalsIgnoreCase("withworld"));
         if (withWorld && (s.running || mgr.isPending(s.name))) {
           throw new UserException(I18n.tr("serveradmincommands.mit_welt_nur_wenn_server", "name", s.name));
         }

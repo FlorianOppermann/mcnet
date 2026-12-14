@@ -246,7 +246,7 @@ public final class LobbyBridge {
             m.put("direct", mgr.routing().directAddress(s.name));
           }
           if (s.type == ServerType.CUSTOM) {
-            m.put(I18n.tr("lobbybridge.software"), s.options.getOrDefault("jarsoftware", "eigene Jar"));
+            m.put("software", s.options.getOrDefault("jarsoftware", "eigene Jar"));
             if (s.direct()) {
               m.put("directOnly", true);
               m.put("direct", mgr.routing().connectAddress(s));

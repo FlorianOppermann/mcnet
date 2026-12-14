@@ -37,13 +37,13 @@ public final class ContainerSpecs {
       env.addAll(src.env());
       String pv = options.get("packversion");
       if (pv != null && pv.matches("[A-Za-z0-9]{1,40}")) {
-        env.add((src.platform() == ModpackInstaller.Platform.CURSEFORGE ? "CF_FILE_ID=" : I18n.tr("containerspecs.modrinth_version")) + pv);
+        env.add((src.platform() == ModpackInstaller.Platform.CURSEFORGE ? "CF_FILE_ID=" : "MODRINTH_VERSION=") + pv);
       }
     } else {
       env.add("TYPE=" + s.type.itzgType);
     }
     if (s.type == ServerType.CUSTOM) {
-      env.add(I18n.tr("containerspecs.custom_server_data", "FILE_NAME", JarInstaller.FILE_NAME));
+      env.add("CUSTOM_SERVER=/data/" + JarInstaller.FILE_NAME);
     }
     if (s.type == ServerType.PAPER && "experimental".equals(options.get("channel"))) {
       env.add("PAPER_CHANNEL=experimental");
@@ -53,12 +53,12 @@ public final class ContainerSpecs {
       env.add("MAX_TICK_TIME=-1");       // kein Watchdog-Absturz bei schwerer Weltgenerierung
       String lv = options.get("loaderversion");
       if (lv != null && s.type == ServerType.NEOFORGE) {
-        env.add(I18n.tr("containerspecs.neoforge_version", "lv", lv));
+        env.add("NEOFORGE_VERSION=" + lv);
       } else if (lv != null && s.type == ServerType.FORGE) {
-        env.add(I18n.tr("containerspecs.forge_version", "lv", lv));
+        env.add("FORGE_VERSION=" + lv);
       }
     }
-    env.add(I18n.tr("containerspecs.version", "version", s.version));
+    env.add("VERSION=" + s.version);
     int heap = MinecraftVersions.parseRamMb(s.ram);
     if (mgr.cfg.dynamicHeap()) {
       // klein starten, nach Bedarf wachsen und freien Speicher im Leerlauf ans System zurückgeben

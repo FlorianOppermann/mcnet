@@ -480,15 +480,15 @@ public final class McCommand implements SimpleCommand {
       }
       case "backup", "sicherung" -> {
         if (CommandSupport.has(a, 2, "restore", "einspielen")) {
-          return a.length > 4 && a[4].equalsIgnoreCase("confirm") ? new String[] {I18n.tr("mccommand.backup_restore"), a1, a[3]} : null;
+          return a.length > 4 && a[4].equalsIgnoreCase("confirm") ? new String[] {"backup restore", a1, a[3]} : null;
         }
         if (CommandSupport.has(a, 2, "auto")) {
-          return new String[] {I18n.tr("mccommand.backup_auto"), a1, a.length > 3 ? a[3] : null};
+          return new String[] {"backup auto", a1, a.length > 3 ? a[3] : null};
         }
         return a.length <= 2 || CommandSupport.has(a, 2, "now", "jetzt") ? new String[] {"backup", a1, null} : null;
       }
       case "packs", "pakete" -> {
-        if (CommandSupport.has(a, 1, "create", "neu", "delete", I18n.tr("mccommand.loeschen"))) {
+        if (CommandSupport.has(a, 1, "create", "neu", "delete", "löschen")) {
           return new String[] {"packs " + a1, null, CommandSupport.joinFrom(a, 2)};
         }
         return CommandSupport.has(a, 2, "on", "off") ? new String[] {"packs " + a[2].toLowerCase(Locale.ROOT), a1,
@@ -496,13 +496,13 @@ public final class McCommand implements SimpleCommand {
       }
       case "backups", "sicherungen" -> {
         return CommandSupport.has(a, 1, "schedule", "zeitplan", "node", "knoten", "ort", "now", "jetzt")
-            ? new String[] {I18n.tr("mccommand.backups", "a1", a1), null, a.length > 2 ? a[2] : null} : null;
+            ? new String[] {"backups " + a1, null, a.length > 2 ? a[2] : null} : null;
       }
       case "update", "updates" -> {
         return CommandSupport.has(a, 2, "confirm") ? new String[] {"update", a1, null} : null;
       }
       case "plugins", "mods" -> {
-        return CommandSupport.has(a, 2, "add", "remove") ? new String[] {I18n.tr("mccommand.plugins", "ROOT", a[2].toLowerCase(Locale.ROOT)), a1, CommandSupport.joinFrom(a, 3)} : null;
+        return CommandSupport.has(a, 2, "add", "remove") ? new String[] {"plugins " + a[2].toLowerCase(Locale.ROOT), a1, CommandSupport.joinFrom(a, 3)} : null;
       }
       case "access", "zugang" -> {
         return a.length > 2 ? new String[] {"access " + a[2].toLowerCase(Locale.ROOT), a1, CommandSupport.joinFrom(a, 3)} : null;

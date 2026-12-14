@@ -129,7 +129,7 @@ public final class DockerClient {
       name = image.substring(0, colon);
       tag = image.substring(colon + 1);
     }
-    String text = call("POST", I18n.tr("dockerclient.images_create_fromimage_tag", "enc", enc(name), "enc2", enc(tag)), null,
+    String text = call("POST", "/images/create?fromImage=" + enc(name) + "&tag=" + enc(tag), null,
         Duration.ofMinutes(15), 200);
     // Fehler beim Pull kommen trotz HTTP 200 als {"error": "..."} im Stream
     for (String line : text.split("\n")) {
@@ -172,7 +172,7 @@ public final class DockerClient {
   }
 
   public Usage stats(String container) {
-    HttpResponse<byte[]> r = send("GET", I18n.tr("dockerclient.containers_stats_stream_false", "enc", enc(container)),
+    HttpResponse<byte[]> r = send("GET", "/containers/" + enc(container) + "/stats?stream=false",
         null, Duration.ofSeconds(15));
     if (r.statusCode() != 200) {
       return null;
@@ -237,7 +237,7 @@ public final class DockerClient {
   }
 
   public boolean archiveExists(String container, String path) {
-    HttpResponse<byte[]> r = send("HEAD", I18n.tr("dockerclient.containers_archive_path", "enc", enc(container), "enc2", enc(path)), null, Duration.ofSeconds(30));
+    HttpResponse<byte[]> r = send("HEAD", "/containers/" + enc(container) + "/archive?path=" + enc(path), null, Duration.ofSeconds(30));
     if (r.statusCode() == 200) {
       return true;
     }
@@ -336,7 +336,7 @@ public final class DockerClient {
   }
 
   public String logs(String container, int tail) {
-    HttpResponse<byte[]> r = send("GET", I18n.tr("dockerclient.containers_logs_stdout_true_stderr", "enc", enc(container), "tail", tail), null, Duration.ofSeconds(15));
+    HttpResponse<byte[]> r = send("GET", "/containers/" + enc(container) + "/logs?stdout=true&stderr=true&tail=" + tail, null, Duration.ofSeconds(15));
     if (r.statusCode() != 200) {
       throw new DockerException(r.statusCode(),
           errorMessage(r.statusCode(), new String(r.body(), StandardCharsets.UTF_8)));

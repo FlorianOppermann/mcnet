@@ -221,7 +221,7 @@ public class ModerationTest {
 
     // ============================================================ Mute
     mc.dispatch(mia, new String[] {"mute", "Max", "30m", "Caps"});
-    assertTrue(tools.muteText(max) != null && got("Max", "stummgeschaltet") && pluginMsgs.contains("Max:{\"event\":\"refresh\"}"),
+    assertTrue(tools.muteText(max) != null && got("Max", "stummgeschaltet") && pluginMsgs.stream().anyMatch(m -> m.startsWith("Max:") && m.contains("\"event\":\"refresh\"")),
         "Max ist stumm, die Lobby lädt seine Infos neu");
     Map<String, Object> meta = Json.obj(bridge.handle(max, "meta", Map.of()));
     assertTrue(String.valueOf(meta.get("muted")).contains("stummgeschaltet") && Boolean.FALSE.equals(meta.get("staff")), "Lobby-Meta: muted");

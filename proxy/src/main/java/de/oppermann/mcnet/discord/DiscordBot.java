@@ -485,7 +485,7 @@ public final class DiscordBot {
           call("PATCH", "/channels/" + statusChannel + "/messages/" + statusMessageId, body);
           return;
         } catch (IOException e) {
-          if (!e.getMessage().startsWith("Kanal oder Nachricht")) {
+          if (!I18n.languages().stream().anyMatch(l -> I18n.trIn(l, "discordbot.kanal_oder_nachricht_nicht_gefunden").equals(e.getMessage()))) {
             throw e;
           }
           statusMessageId = null; // gelöscht → neu anlegen

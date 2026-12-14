@@ -1434,7 +1434,7 @@ function perfCharts(kind, name) {
     if (kind === 'node') {
       charts.replaceChildren(
         lineChart('CPU', d, [{ i: f('cpu'), label: 'CPU', cls: 's1' }], { max: 100, unit: ' %' }),
-        lineChart(t('dash.arbeitsspeicher'), d, [{ i: f('mem'), label: 'belegt', cls: 's2', scale: 1 / 1024 }, { i: f(t('dash.memmax')), label: 'gesamt', cls: 's4', scale: 1 / 1024 }],
+        lineChart(t('dash.arbeitsspeicher'), d, [{ i: f('mem'), label: 'belegt', cls: 's2', scale: 1 / 1024 }, { i: f('memMax'), label: 'gesamt', cls: 's4', scale: 1 / 1024 }],
           { unit: ' GB', digits: 1, refs: [] }),
         lineChart(t('dash.platte'), d, [{ i: f('disk'), label: 'belegt', cls: 's3' }], { max: 100, unit: ' %', refs: [{ v: c.diskPercent, label: t('dash.warnung', { diskPercent: c.diskPercent }) }] }));
       return;
@@ -1445,7 +1445,7 @@ function perfCharts(kind, name) {
       lineChart(t('dash.tick_zeit'), d, [{ i: f('mspt'), label: 'Ø', cls: 's2' }, { i: f('p95'), label: '95 %', cls: 's3' }],
         { unit: ' ms', digits: 1, refs: [{ v: 50, label: t('dash.50_ms_grenze_fuer_20') }] }),
       lineChart('CPU', d, [{ i: f('cpu'), label: 'CPU', cls: 's1' }], { unit: ' %' }),
-      lineChart(t('dash.arbeitsspeicher'), d, [{ i: f('mem'), label: 'belegt', cls: 's2', scale: 1 / 1024 }, { i: f(t('dash.memmax')), label: t('dash.grenze'), cls: 's4', scale: 1 / 1024 }],
+      lineChart(t('dash.arbeitsspeicher'), d, [{ i: f('mem'), label: 'belegt', cls: 's2', scale: 1 / 1024 }, { i: f('memMax'), label: t('dash.grenze'), cls: 's4', scale: 1 / 1024 }],
         { unit: ' GB', digits: 1 }),
       lineChart(t('dash.spieler'), d, [{ i: f('players'), label: t('dash.spieler'), cls: 's1' }], {}),
       lineChart(t('dash.entities'), d, [{ i: f('entities'), label: t('dash.entities'), cls: 's3' }], {}),
@@ -1663,10 +1663,10 @@ function alertSettings(cfg, kinds, reload) {
     h('p', { class: 'muted small' }, t('dash.im_dashboard_erscheint_jede_warnung')),
     h('div', { class: 'row' }, checks),
     h('div', { class: 'rules' },
-      h('div', {}, t('dash.lag_wenn_tps_unter'), inp(t('dash.lagtps'), 1, 19.5, 0.5), t('dash.fuer'), inp(t('dash.lagminutes'), 1, 60), t('dash.min_2')),
-      h('div', {}, t('dash.haengt_wenn'), inp(t('dash.hangminutes'), 1, 60), t('dash.min_keine_antwort_kommt')),
-      h('div', {}, t('dash.ram_warnung_ab'), inp(t('dash.rampercent'), 50, 100), t('dash.server_bzw'), inp(t('dash.hostrampercent'), 50, 100), t('dash.knoten_4')),
-      h('div', {}, t('dash.platte_ab'), inp(t('dash.diskpercent'), 50, 100), ' %')),
+      h('div', {}, t('dash.lag_wenn_tps_unter'), inp('lagTps', 1, 19.5, 0.5), t('dash.fuer'), inp('lagMinutes', 1, 60), t('dash.min_2')),
+      h('div', {}, t('dash.haengt_wenn'), inp('hangMinutes', 1, 60), t('dash.min_keine_antwort_kommt')),
+      h('div', {}, t('dash.ram_warnung_ab'), inp('ramPercent', 50, 100), t('dash.server_bzw'), inp('hostRamPercent', 50, 100), t('dash.knoten_4')),
+      h('div', {}, t('dash.platte_ab'), inp('diskPercent', 50, 100), ' %')),
     h('button', { class: 'btn primary', onclick: async () => {
       const body = { discord: {} };
       box.querySelectorAll('input[data-kind]').forEach(i => { body.discord[i.dataset.kind] = i.checked; });
