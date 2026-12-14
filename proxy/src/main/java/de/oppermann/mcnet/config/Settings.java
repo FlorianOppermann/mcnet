@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.config;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.server.MinecraftVersions;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -40,12 +41,12 @@ public record Settings(
   public static Settings fromMap(Map<String, String> env) {
     String secret = get(env, "VELOCITY_FORWARDING_SECRET", "");
     if (secret.isBlank()) {
-      throw new IllegalStateException("VELOCITY_FORWARDING_SECRET ist nicht gesetzt");
+      throw new IllegalStateException(I18n.tr("settings.velocity_forwarding_secret_ist_nicht"));
     }
     String hostDir = get(env, "MCNET_HOST_SERVERS_DIR", "");
     if (hostDir.isBlank() || !hostDir.startsWith("/")) {
       throw new IllegalStateException(
-          "MCNET_HOST_SERVERS_DIR muss ein absoluter Pfad auf dem Host sein (ist: '" + hostDir + "')");
+          I18n.tr("settings.mcnet_host_servers_dir_muss", "hostDir", hostDir));
     }
     String adminsRaw = get(env, "MCNET_ADMINS", "");
     Set<String> admins = Arrays.stream(adminsRaw.split(","))
@@ -56,7 +57,7 @@ public record Settings(
     String defaultRam = get(env, "MCNET_DEFAULT_RAM", "2G");
     int maxRam = MinecraftVersions.parseRamMb(get(env, "MCNET_MAX_RAM", "4G"));
     if (MinecraftVersions.parseRamMb(defaultRam) > maxRam) {
-      throw new IllegalStateException("MCNET_DEFAULT_RAM ist größer als MCNET_MAX_RAM");
+      throw new IllegalStateException(I18n.tr("settings.mcnet_default_ram_ist_groesser"));
     }
     return new Settings(
         get(env, "MCNET_DOCKER_URL", "http://docker-proxy:2375"),

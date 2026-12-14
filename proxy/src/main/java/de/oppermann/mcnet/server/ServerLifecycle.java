@@ -3,6 +3,7 @@ package de.oppermann.mcnet.server;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.proxy.server.ServerPing;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.content.ModpackCreator;
 import de.oppermann.mcnet.discord.DiscordBot;
@@ -39,11 +40,11 @@ public final class ServerLifecycle {
     ManagedServer s = mgr.get(name);
     if (s == null) {
       return CompletableFuture.failedFuture(
-          new UserException("Server '" + name + "' gibt es nicht. Siehe /mc list"));
+          new UserException(I18n.tr("serverlifecycle.server_gibt_es_nicht_siehe", "name", name)));
     }
     if (mgr.busy.contains(s.name)) {
       return CompletableFuture.failedFuture(
-          new UserException("'" + s.name + "' wird gerade gestoppt oder gelöscht."));
+          new UserException(I18n.tr("serverlifecycle.wird_gerade_gestoppt_oder_geloescht", "name", s.name)));
     }
     return mgr.runPending(s.name, () -> start(s));
   }
@@ -55,8 +56,7 @@ public final class ServerLifecycle {
     }
     Map<String, Object> info = docker.inspect(s.container());
     if (info == null) {
-      throw new UserException("Container für '" + s.name + "' fehlt. Aufräumen mit /mc delete "
-          + s.name + " confirm");
+      throw new UserException(I18n.tr("serverlifecycle.container_fuer_fehlt_aufraeumen_mit", "name", s.name, "name2", s.name));
     }
     boolean running = Boolean.TRUE.equals(Json.obj(info.get("State")).get("Running"));
     if (!running) {
@@ -80,7 +80,7 @@ public final class ServerLifecycle {
     if (!running) {
       applyOps(s);
       applyDirectWhitelist(s);
-      mgr.emit("🟢 **" + s.name + "** ist online", null);
+      mgr.emit(I18n.tr("serverlifecycle.ist_online", "name", s.name), null);
     }
     if (mgr.pregen.pregenActive(s.name)) {
       mgr.pregen.startPregen(s); // auch nach einem Neustart mitten im Vorgenerieren
@@ -161,16 +161,16 @@ public final class ServerLifecycle {
     ManagedServer s = mgr.require(server);
     return CompletableFuture.supplyAsync(() -> {
       if (!s.running) {
-        throw new UserException("'" + s.name + "' läuft gerade nicht – erst starten.");
+        throw new UserException(I18n.tr("serverlifecycle.laeuft_gerade_nicht_erst_starten", "name", s.name));
       }
       String password = s.rconPassword != null ? s.rconPassword : readRconPasswordFile(s);
       if (password == null) {
-        throw new UserException("Kein RCON-Passwort für " + s.name + " gefunden.");
+        throw new UserException(I18n.tr("serverlifecycle.kein_rcon_passwort_fuer_gefunden", "name", s.name));
       }
       try {
         return RconClient.run(mgr.rconHost(s), mgr.rconPort(s), password, List.of("op " + player)).get(0).strip();
       } catch (IOException e) {
-        throw new UserException("RCON zu " + s.name + " fehlgeschlagen: " + e.getMessage());
+        throw new UserException(I18n.tr("serverlifecycle.rcon_zu_fehlgeschlagen", "name", s.name, "message", e.getMessage()));
       }
     }, mgr.executor);
   }
@@ -267,7 +267,7 @@ public final class ServerLifecycle {
         // noch nicht bereit
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
-        throw new UserException("Start abgebrochen");
+        throw new UserException(I18n.tr("serverlifecycle.start_abgebrochen"));
       }
       Map<String, Object> info = mgr.dockerOf(s).inspect(s.container());
       Map<String, Object> state = Json.obj(info == null ? null : info.get("State"));
@@ -275,34 +275,32 @@ public final class ServerLifecycle {
         s.running = false;
         Object exit = state.getOrDefault("ExitCode", "?");
         boolean oom = Boolean.TRUE.equals(state.get("OOMKilled"));
-        String why = oom ? "zu wenig RAM – mehr ram= geben" : "Exit-Code " + exit;
-        mgr.crashEvent(s.name, "💥 **" + s.name + "** ist beim Start abgestürzt (" + why + ")", mgr.tailLogs(s));
-        throw new UserException("'" + s.name + "' ist beim Start abgestürzt (" + why
-            + "). Details: /mc logs " + s.name);
+        String why = oom ? I18n.tr("serverlifecycle.zu_wenig_ram_mehr_ram") : "Exit-Code " + exit;
+        mgr.crashEvent(s.name, I18n.tr("serverlifecycle.ist_beim_start_abgestuerzt", "name", s.name, "why", why), mgr.tailLogs(s));
+        throw new UserException(I18n.tr("serverlifecycle.ist_beim_start_abgestuerzt_details", "name", s.name, "why", why, "name2", s.name));
       }
       ServerManager.sleep(3000);
     }
-    throw new UserException("'" + s.name + "' ist nach " + timeout
-        + " s noch nicht erreichbar. Details: /mc logs " + s.name);
+    throw new UserException(I18n.tr("serverlifecycle.ist_nach_s_noch_nicht", "name", s.name, "timeout", timeout, "name2", s.name));
   }
 
   public CompletableFuture<Void> stop(String name, String reason) {
     ManagedServer s = mgr.require(name);
     return mgr.runBusy(s.name, () -> {
-      moveToLobby(s, "'" + s.name + "' wird gestoppt (" + reason + ").");
+      moveToLobby(s, I18n.tr("serverlifecycle.wird_gestoppt", "name", s.name, "reason", reason));
       mgr.dockerOf(s).stop(s.container(), 60);
       s.running = false;
       mgr.emptySince.remove(s.name);
       mgr.log.info("Server " + s.name + " gestoppt (" + reason + ")");
-      mgr.emit(reason.contains("leer") ? "💤 **" + s.name + "** schläft (" + reason + ")"
-          : "⏹ **" + s.name + "** wurde gestoppt (" + DiscordBot.md(reason) + ")", null);
+      mgr.emit(reason.contains("leer") ? I18n.tr("serverlifecycle.schlaeft", "name", s.name, "reason", reason)
+          : I18n.tr("serverlifecycle.wurde_gestoppt", "name", s.name, "md", DiscordBot.md(reason)), null);
     });
   }
 
   public CompletableFuture<Void> delete(String name) {
     ManagedServer s = mgr.require(name);
     return mgr.runBusy(s.name, () -> {
-      moveToLobby(s, "'" + s.name + "' wird gelöscht.");
+      moveToLobby(s, I18n.tr("serverlifecycle.wird_geloescht", "name", s.name));
       DockerClient docker = mgr.dockerOf(s);
       docker.stop(s.container(), 30);
       docker.remove(s.container());
@@ -315,7 +313,7 @@ public final class ServerLifecycle {
       try {
         mgr.filesOf(s).delete(s.name);
       } catch (IOException e) {
-        throw new UserException("Container gelöscht, aber Ordner nicht: " + e.getMessage());
+        throw new UserException(I18n.tr("serverlifecycle.container_geloescht_aber_ordner_nicht", "message", e.getMessage()));
       }
       ModpackCreator mp = mgr.modpacks;
       if (mp != null) {
@@ -326,7 +324,7 @@ public final class ServerLifecycle {
         gs.forget(s.name);
       }
       mgr.log.info("Server " + s.name + " gelöscht");
-      mgr.emit("🗑 **" + s.name + "** wurde gelöscht", null);
+      mgr.emit(I18n.tr("serverlifecycle.wurde_geloescht", "name", s.name), null);
     });
   }
 

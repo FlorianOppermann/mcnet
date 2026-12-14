@@ -7,6 +7,7 @@ import com.velocitypowered.api.proxy.ServerConnection;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import de.oppermann.mcnet.command.CreateWizard;
 import de.oppermann.mcnet.command.McCommand;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
@@ -103,7 +104,7 @@ public final class LobbyBridge {
               log.info("Lobby-Aktion '" + action + "': " + Msg.unwrap(err).getMessage());
             }
             respondError(conn, id, Msg.isExpected(err) ? Msg.unwrap(err).getMessage()
-                : "Fehler: " + Msg.unwrap(err).getMessage());
+                : I18n.tr("lobbybridge.fehler", "message", Msg.unwrap(err).getMessage()));
           } else {
             respond(conn, id, d);
           }
@@ -115,7 +116,7 @@ public final class LobbyBridge {
       respondError(conn, id, ex.getMessage());
     } catch (RuntimeException ex) {
       log.error("Lobby-Aktion '" + action + "' fehlgeschlagen", ex);
-      respondError(conn, id, "Interner Fehler: " + ex.getMessage());
+      respondError(conn, id, I18n.tr("lobbybridge.interner_fehler", "message", ex.getMessage()));
     }
   }
 
@@ -139,7 +140,7 @@ public final class LobbyBridge {
     byte[] out = Json.write(res).getBytes(StandardCharsets.UTF_8);
     if (out.length > 30_000) {
       log.warn("Antwort an die Lobby zu groß (" + out.length + " Bytes) – gekürzt");
-      out = ("{\"re\":" + Json.write(id) + ",\"ok\":false,\"error\":\"Antwort zu groß\"}")
+      out = (I18n.tr("lobbybridge.re_ok_false_error_antwort", "write", Json.write(id)))
           .getBytes(StandardCharsets.UTF_8);
     }
     conn.sendPluginMessage(CHANNEL, out);
@@ -160,8 +161,7 @@ public final class LobbyBridge {
         if (t != null && p instanceof Player mp) {
           ModerationStore.Punishment mute = t.activeMute(mp);
           if (mute != null) {
-            m.put("muted", "Du bist stummgeschaltet (" + ModerationStore.remaining(mute, System.currentTimeMillis()) + ")"
-                + (mute.reason == null ? "" : ": " + mute.reason));
+            m.put("muted", I18n.tr("lobbybridge.du_bist_stummgeschaltet", "remaining", ModerationStore.remaining(mute, System.currentTimeMillis()), "value", (mute.reason == null ? "" : ": " + mute.reason)));
           }
         }
         // Bedrock-Spieler (Floodgate: UUID beginnt mit Nullen) bekommen den Chat-Assistenten statt Dialogen
@@ -320,7 +320,7 @@ public final class LobbyBridge {
         requireAdmin(admin);
         SetupAssistant s = setup;
         if (s == null) {
-          throw new UserException("Assistent nicht verfügbar.");
+          throw new UserException(I18n.tr("lobbybridge.assistent_nicht_verfuegbar"));
         }
         s.apply(Json.str(req, "op"), Json.str(req, "step"));
         return s.status();
@@ -376,7 +376,7 @@ public final class LobbyBridge {
         String name = Json.str(req, "server");
         ManagedServer s = mgr.get(name);
         if (s == null) {
-          throw new UserException("Server gibt es nicht.");
+          throw new UserException(I18n.tr("lobbybridge.server_gibt_es_nicht"));
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("kind", PluginBrowser.usesPlugins(s) ? "Plugins" : "Mods");
@@ -389,7 +389,7 @@ public final class LobbyBridge {
         String name = Json.str(req, "server");
         String q = Json.str(req, "query");
         if (q == null || q.isBlank()) {
-          throw new UserException("Suchbegriff fehlt.");
+          throw new UserException(I18n.tr("lobbybridge.suchbegriff_fehlt"));
         }
         return mgr.plugins().pluginSearch(name, q.strip()).thenApply(hits -> {
           List<Object> out = new ArrayList<>();
@@ -407,7 +407,7 @@ public final class LobbyBridge {
       case "stats" -> {
         PlaytimeStats st = stats;
         if (st == null) {
-          throw new UserException("Statistik ist nicht verfügbar.");
+          throw new UserException(I18n.tr("lobbybridge.statistik_ist_nicht_verfuegbar"));
         }
         if (admin && Boolean.TRUE.equals(req.get("full"))) {
           return st.summary();
@@ -428,7 +428,7 @@ public final class LobbyBridge {
           args.add(String.valueOf(o));
         }
         if (args.isEmpty()) {
-          throw new UserException("Leerer Befehl");
+          throw new UserException(I18n.tr("lobbybridge.leerer_befehl"));
         }
         if (p instanceof Player) {
           McCommand.VIA.set(AuditLog.MENU);
@@ -448,7 +448,7 @@ public final class LobbyBridge {
         requireStaff(p);
         String name = Json.str(req, "name");
         if (name == null || !McCommand.PLAYER_NAME.matcher(name).matches()) {
-          throw new UserException("Ungültiger Spielername.");
+          throw new UserException(I18n.tr("lobbybridge.ungueltiger_spielername"));
         }
         return historyData(name, p instanceof Player);
       }
@@ -472,12 +472,12 @@ public final class LobbyBridge {
       case "parkour" -> {
         // Lobby meldet eine Bestzeit; nur neue Strecken-Rekorde gehen nach Discord
         if (!(p instanceof Player pl)) {
-          throw new UserException("Nur aus der Lobby.");
+          throw new UserException(I18n.tr("lobbybridge.nur_aus_lobby"));
         }
         String course = Json.str(req, "course");
         long ms = req.get("ms") instanceof Number n ? n.longValue() : -1;
         if (course == null || course.length() > 32 || ms <= 0) {
-          throw new UserException("Ungültige Parkour-Meldung.");
+          throw new UserException(I18n.tr("lobbybridge.ungueltige_parkour_meldung"));
         }
         if (Boolean.TRUE.equals(req.get("record"))) {
           ModerationService t = tools;
@@ -487,7 +487,7 @@ public final class LobbyBridge {
         }
         return Map.of("ok", true);
       }
-      default -> throw new UserException("Unbekannte Aktion: " + action);
+      default -> throw new UserException(I18n.tr("lobbybridge.unbekannte_aktion", "action", action));
     }
   }
 
@@ -510,14 +510,14 @@ public final class LobbyBridge {
   private ModerationService requireTools() {
     ModerationService t = tools;
     if (t == null) {
-      throw new UserException("Moderation ist nicht verfügbar.");
+      throw new UserException(I18n.tr("lobbybridge.moderation_ist_nicht_verfuegbar"));
     }
     return t;
   }
 
   private void requireStaff(CommandSource src) {
     if (!mc.isStaff(src)) {
-      throw new UserException("Nur für Admins und Moderatoren.");
+      throw new UserException(I18n.tr("lobbybridge.nur_fuer_admins_und_moderatoren"));
     }
   }
 
@@ -679,7 +679,7 @@ public final class LobbyBridge {
 
   private static void requireAdmin(boolean admin) {
     if (!admin) {
-      throw new UserException("Nur für Admins.");
+      throw new UserException(I18n.tr("lobbybridge.nur_fuer_admins"));
     }
   }
 }

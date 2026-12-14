@@ -2,6 +2,7 @@ package de.oppermann.mcnet.command;
 
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.proxy.Player;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.util.UserException;
 import de.oppermann.mcnet.web.WebCommandSource;
 import java.util.LinkedHashMap;
@@ -33,7 +34,7 @@ final class CommandSupport {
 
   static String arg(String[] a, int i, String usage) {
     if (a.length <= i || a[i].isBlank()) {
-      throw new UserException("Benutzung: " + usage);
+      throw new UserException(I18n.tr("commandsupport.benutzung", "usage", usage));
     }
     return a[i].toLowerCase(Locale.ROOT);
   }
@@ -47,7 +48,7 @@ final class CommandSupport {
     for (int i = from; i < a.length; i++) {
       int eq = a[i].indexOf('=');
       if (eq <= 0 || eq == a[i].length() - 1) {
-        throw new UserException("Option '" + a[i] + "' muss die Form key=value haben.");
+        throw new UserException(I18n.tr("commandsupport.option_muss_form_key_value", "value", a[i]));
       }
       opts.put(a[i].substring(0, eq).toLowerCase(Locale.ROOT), a[i].substring(eq + 1));
     }
@@ -69,7 +70,7 @@ final class CommandSupport {
 
   static String playerArg(String[] a, int i, String usage) {
     if (a.length <= i || !McCommand.PLAYER_NAME.matcher(a[i]).matches()) {
-      throw new UserException("Benutzung: " + usage + " (gültiger Minecraft-Name)");
+      throw new UserException(I18n.tr("commandsupport.benutzung_gueltiger_minecraft_name", "usage", usage));
     }
     return a[i];
   }

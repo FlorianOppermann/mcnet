@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.monitor;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.docker.DockerClient;
 import de.oppermann.mcnet.node.HostStats;
@@ -339,7 +340,7 @@ public final class PerformanceMonitor {
       if (l.rconSeen) {
         l.rconFails++;
         if (l.rconFails >= config.hangMinutes) {
-          alerts.raise(AlertKind.CRASH, s.name, "🧊 **" + s.name + "** reagiert nicht mehr (seit " + l.rconFails + " min)", null);
+          alerts.raise(AlertKind.CRASH, s.name, I18n.tr("performancemonitor.reagiert_nicht_mehr_seit_min", "name", s.name, "rconFails", l.rconFails), null);
         }
       }
     }
@@ -406,14 +407,12 @@ public final class PerformanceMonitor {
     if (tps < config.lagTps) {
       l.lowTps++;
       if (l.lowTps >= config.lagMinutes) {
-        alerts.raise(AlertKind.LAG, name, "🐢 **" + name + "** laggt: TPS " + t
-            + (Double.isNaN(mspt) ? "" : " · " + Math.round(mspt) + " ms pro Tick")
-            + " (seit " + l.lowTps + " min unter " + MonitorViews.fmt(config.lagTps) + ")", null);
+        alerts.raise(AlertKind.LAG, name, I18n.tr("performancemonitor.laggt_tps_seit_min_unter", "name", name, "t", t, "value", (Double.isNaN(mspt) ? "" : " · " + Math.round(mspt) + " ms pro Tick"), "lowTps", l.lowTps, "fmt", MonitorViews.fmt(config.lagTps)), null);
       }
     } else {
       l.lowTps = 0;
       if (tps >= Math.min(19.5, config.lagTps + 3)) {
-        alerts.resolve(AlertKind.LAG, name, "✅ **" + name + "** läuft wieder flüssig (TPS " + t + ")");
+        alerts.resolve(AlertKind.LAG, name, I18n.tr("performancemonitor.laeuft_wieder_fluessig_tps", "name", name, "t", t));
       }
     }
   }
@@ -426,13 +425,12 @@ public final class PerformanceMonitor {
     if (pct >= config.ramPercent) {
       l.highRam++;
       if (l.highRam >= 3) {
-        alerts.raise(AlertKind.RAM, name, "🧠 **" + name + "** braucht fast den ganzen RAM: " + MonitorViews.gb(mem) + " / " + MonitorViews.gb(max)
-            + " (" + Math.round(pct) + " %) – Absturz droht", null);
+        alerts.raise(AlertKind.RAM, name, I18n.tr("performancemonitor.braucht_fast_den_ganzen_ram", "name", name, "gb", MonitorViews.gb(mem), "gb2", MonitorViews.gb(max), "round", Math.round(pct)), null);
       }
     } else {
       l.highRam = 0;
       if (pct < config.ramPercent - 5) {
-        alerts.resolve(AlertKind.RAM, name, "✅ RAM von **" + name + "** wieder im grünen Bereich (" + Math.round(pct) + " %)");
+        alerts.resolve(AlertKind.RAM, name, I18n.tr("performancemonitor.ram_von_wieder_im_gruenen", "name", name, "round", Math.round(pct)));
       }
     }
   }
@@ -463,21 +461,20 @@ public final class PerformanceMonitor {
       double pct = 100 * row[2] / row[3];
       if (pct >= config.hostRamPercent) {
         if (++h.highRam >= 3) {
-          alerts.raise(AlertKind.RAM, subject, "🧠 Knoten **" + lbl + "** hat kaum noch freien RAM: " + MonitorViews.gb(row[2]) + " / "
-              + MonitorViews.gb(row[3]) + " belegt", null);
+          alerts.raise(AlertKind.RAM, subject, I18n.tr("performancemonitor.knoten_hat_kaum_noch_freien", "lbl", lbl, "gb", MonitorViews.gb(row[2]), "gb2", MonitorViews.gb(row[3])), null);
         }
       } else {
         h.highRam = 0;
         if (pct < config.hostRamPercent - 5) {
-          alerts.resolve(AlertKind.RAM, subject, "✅ RAM auf **" + lbl + "** wieder entspannt (" + Math.round(pct) + " %)");
+          alerts.resolve(AlertKind.RAM, subject, I18n.tr("performancemonitor.ram_auf_wieder_entspannt", "lbl", lbl, "round", Math.round(pct)));
         }
       }
     }
     if (!Double.isNaN(row[4])) {
       if (row[4] >= config.diskPercent) {
-        alerts.raise(AlertKind.DISK, subject, "💾 Platte auf **" + lbl + "** ist zu " + Math.round(row[4]) + " % voll", null);
+        alerts.raise(AlertKind.DISK, subject, I18n.tr("performancemonitor.platte_auf_ist_zu_voll", "lbl", lbl, "round", Math.round(row[4])), null);
       } else if (row[4] < config.diskPercent - 3) {
-        alerts.resolve(AlertKind.DISK, subject, "✅ Platte auf **" + lbl + "** wieder bei " + Math.round(row[4]) + " %");
+        alerts.resolve(AlertKind.DISK, subject, I18n.tr("performancemonitor.platte_auf_wieder_bei", "lbl", lbl, "round", Math.round(row[4])));
       }
     }
   }
@@ -554,8 +551,7 @@ public final class PerformanceMonitor {
     for (AlertKind k : AlertKind.values()) {
       b.append(' ').append(k.id).append('=').append(config.discord(k) ? "an" : "aus");
     }
-    return b + " · Lag <" + MonitorViews.fmt(config.lagTps) + " TPS/" + config.lagMinutes + " min · hängt " + config.hangMinutes
-        + " min · RAM " + config.ramPercent + "/" + config.hostRamPercent + " % · Platte " + config.diskPercent + " %";
+    return I18n.tr("performancemonitor.lag_tps_min_haengt_min", "b", b, "fmt", MonitorViews.fmt(config.lagTps), "lagMinutes", config.lagMinutes, "hangMinutes", config.hangMinutes, "ramPercent", config.ramPercent, "hostRamPercent", config.hostRamPercent, "diskPercent", config.diskPercent);
   }
 
   // ---------------------------------------------------------------- Dashboard

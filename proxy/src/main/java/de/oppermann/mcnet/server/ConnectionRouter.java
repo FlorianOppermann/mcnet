@@ -5,6 +5,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.proxy.server.ServerPing;
 import com.velocitypowered.api.scheduler.ScheduledTask;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.util.Msg;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -71,7 +72,7 @@ public final class ConnectionRouter {
     }
     if (s != null && !mayJoin(e.getPlayer(), name)) {
       e.setResult(ServerPreConnectEvent.ServerResult.denied());
-      e.getPlayer().sendRichMessage(Msg.error("<white>" + name + "</white> ist privat – frag den Besitzer nach einer Einladung."));
+      e.getPlayer().sendRichMessage(Msg.error(I18n.tr("connectionrouter.ist_privat_frag_den_besitzer", "name", name)));
       return;
     }
     if (s != null && mgr.pregen.pregenActive(name)) {
@@ -104,11 +105,11 @@ public final class ConnectionRouter {
   public void connectWhenReady(Player p, String name, CompletableFuture<RegisteredServer> f) {
     long t0 = System.currentTimeMillis();
     sendModpackHint(p, mgr.get(name));
-    p.sendRichMessage(Msg.info("<aqua>" + name + "</aqua> startet – du wirst automatisch verbunden …"));
+    p.sendRichMessage(Msg.info(I18n.tr("connectionrouter.startet_du_wirst_automatisch_verbunden", "name", name)));
     ScheduledTask reminder = mgr.proxy.getScheduler().buildTask(mgr.plugin, () -> {
       if (p.isActive()) {
         long sec = (System.currentTimeMillis() - t0) / 1000;
-        p.sendRichMessage(Msg.info("… " + name + " fährt noch hoch (" + sec + " s)"));
+        p.sendRichMessage(Msg.info(I18n.tr("connectionrouter.faehrt_noch_hoch_s", "name", name, "sec", sec)));
       }
     }).delay(20, TimeUnit.SECONDS).repeat(20, TimeUnit.SECONDS).schedule();
     f.whenComplete((rs, err) -> {
@@ -132,7 +133,7 @@ public final class ConnectionRouter {
         sendDirectHint(p, ms, true);
         return;
       }
-      p.sendRichMessage(Msg.ok("<aqua>" + name + "</aqua> ist bereit – verbinde …"));
+      p.sendRichMessage(Msg.ok(I18n.tr("connectionrouter.ist_bereit_verbinde", "name", name)));
       // kurz warten, damit ViaVersion die Version des frisch gestarteten Servers erkannt hat
       mgr.proxy.getScheduler().buildTask(mgr.plugin, () -> {
         if (p.isActive()) {
@@ -145,7 +146,7 @@ public final class ConnectionRouter {
   /** Adresse, über die man direkt auf diesen Server kommt (Name als erste Subdomain). */
   public String directAddress(String name) {
     String a = mgr.addressSupplier.get();
-    return name + "." + (a == null ? "<deine-ip>.nip.io" : a);
+    return name + "." + (a == null ? I18n.tr("connectionrouter.nip_io") : a);
   }
 
   /** Adresse für Spieler: bei Direkt-Servern IP:Port, bei Mod-Servern die Subdomain. */
@@ -161,20 +162,14 @@ public final class ConnectionRouter {
   /** Direkt-Server: Adresse zum Hinzufügen im Mehrspieler-Menü. */
   void sendDirectHint(Player p, ManagedServer s, boolean ready) {
     String addr = Msg.esc(connectAddress(s));
-    p.sendRichMessage(Msg.info((ready ? "<aqua>" + s.name + "</aqua> ist bereit. " : "")
-        + "<yellow>" + Msg.esc(s.options.getOrDefault("jarsoftware", "Diese Server-Jar"))
-        + "</yellow> läuft ohne Netzwerk-Anbindung – füge im Mehrspieler-Menü "
-        + "<click:copy_to_clipboard:'" + addr + "'><white><u>" + addr + "</u></white></click> hinzu "
-        + "<gray>(Klick kopiert)</gray>."));
+    p.sendRichMessage(Msg.info(I18n.tr("connectionrouter.laeuft_ohne_netzwerk_anbindung_fuege", "value", (ready ? I18n.tr("connectionrouter.ist_bereit", "name", s.name) : ""), "orDefault", Msg.esc(s.options.getOrDefault("jarsoftware", "Diese Server-Jar")), "addr", addr, "addr2", addr)));
   }
 
   /** Hinweis, dass Modpack-Server das Pack im Launcher und die Direktadresse brauchen. */
   public void sendModpackHint(Player p, ManagedServer s) {
     if (s != null && s.type.isModded()) {
-      String what = s.pack != null ? Msg.esc(s.pack) : "denselben Mods";
-      p.sendRichMessage(Msg.info("<yellow>Mod-Server:</yellow> starte einen Client mit <white>" + what
-          + "</white> (" + s.loader + " " + s.version + ") und verbinde dich direkt mit "
-          + "<white>" + Msg.esc(directAddress(s.name)) + "</white>"));
+      String what = s.pack != null ? Msg.esc(s.pack) : I18n.tr("connectionrouter.denselben_mods");
+      p.sendRichMessage(Msg.info(I18n.tr("connectionrouter.mod_server_starte_einen_client", "what", what, "loader", s.loader, "version", s.version, "directAddress", Msg.esc(directAddress(s.name)))));
     }
   }
 
@@ -203,23 +198,22 @@ public final class ConnectionRouter {
     }
     String gate = joinDenial(p, s.name);
     if (gate != null) {
-      return s.name + " ist gerade in Wartung. Über die Lobby (" + (mgr.addressSupplier.get() == null ? "Hauptadresse"
-          : mgr.addressSupplier.get()) + ") kommst du auf die anderen Server.";
+      return I18n.tr("connectionrouter.ist_gerade_in_wartung_ueber", "name", s.name, "value", (mgr.addressSupplier.get() == null ? "Hauptadresse"
+          : mgr.addressSupplier.get()));
     }
     if (s.running && !mgr.isPending(s.name)) {
       return null;
     }
     if (mgr.busy.contains(s.name)) {
-      return s.name + " wird gerade gestoppt. Bitte gleich nochmal versuchen.";
+      return I18n.tr("connectionrouter.wird_gerade_gestoppt_bitte_gleich", "name", s.name);
     }
     boolean already = mgr.isPending(s.name);
     mgr.lifecycle().ensureRunning(s.name).exceptionally(t -> {
       mgr.log.warn("Start von " + s.name + " (Direktverbindung) fehlgeschlagen: " + Msg.unwrap(t).getMessage());
       return null;
     });
-    String wait = s.type.isModded() ? "ein paar Minuten" : "etwa eine Minute";
-    return s.name + (already ? " startet noch" : " wird gestartet") + " – verbinde dich in " + wait
-        + " nochmal.";
+    String wait = s.type.isModded() ? I18n.tr("connectionrouter.paar_minuten") : I18n.tr("connectionrouter.etwa_minute");
+    return I18n.tr("connectionrouter.verbinde_dich_in_nochmal", "name", (s.name + (already ? I18n.tr("connectionrouter.startet_noch") : I18n.tr("connectionrouter.wird_gestartet"))), "wait", wait);
   }
 
   void refreshLobbyVersion() {
@@ -287,16 +281,13 @@ public final class ConnectionRouter {
       return null;
     }
     if (mgr.busy.contains(s.name)) {
-      return s.name + " wird gerade gestoppt. Bitte gleich nochmal versuchen.";
+      return I18n.tr("connectionrouter.wird_gerade_gestoppt_bitte_gleich", "name", s.name);
     }
     mgr.lifecycle().ensureRunning(s.name).exceptionally(t -> {
       mgr.log.warn("Start von " + s.name + " (Client " + cv + ") fehlgeschlagen: " + Msg.unwrap(t).getMessage());
       return null;
     });
-    return "Die Lobby läuft noch auf " + (lobbyVersion != null ? lobbyVersion : "einer älteren Version")
-        + " – dein Minecraft " + cv + " passt dort nicht. " + s.name + " (" + s.versionLabel()
-        + ") wird gestartet – verbinde dich in " + (s.type.isModded() ? "ein paar Minuten" : "etwa einer Minute")
-        + " nochmal, dann landest du direkt dort.";
+    return I18n.tr("connectionrouter.lobby_laeuft_noch_auf_dein", "value", (lobbyVersion != null ? lobbyVersion : I18n.tr("connectionrouter.einer_aelteren_version")), "cv", cv, "name", s.name, "versionLabel", s.versionLabel(), "value2", (s.type.isModded() ? I18n.tr("connectionrouter.paar_minuten") : I18n.tr("connectionrouter.etwa_einer_minute")));
   }
 
   /** Beim Login gemerkter Server für einen zu neuen Client (einmalig). */
@@ -308,8 +299,7 @@ public final class ConnectionRouter {
     }
     String lv = lobbyVersion;
     CompletableFuture.delayedExecutor(3, TimeUnit.SECONDS).execute(() -> p.sendRichMessage(Msg.info(
-        "Die Lobby läuft noch auf " + Msg.esc(lv != null ? lv : "einer älteren Version")
-        + " – deshalb bist du direkt auf <aqua>" + s.name + "</aqua>. Andere Server mit deiner Version: <white>/mc list</white>.")));
+        I18n.tr("connectionrouter.lobby_laeuft_noch_auf_deshalb", "value", Msg.esc(lv != null ? lv : I18n.tr("connectionrouter.einer_aelteren_version")), "name", s.name))));
     return s;
   }
 

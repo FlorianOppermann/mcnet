@@ -23,6 +23,7 @@ import com.velocitypowered.api.proxy.server.ServerPing;
 import de.oppermann.mcnet.backup.BackupService;
 import de.oppermann.mcnet.command.McCommand;
 import de.oppermann.mcnet.command.StatsCommands;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
 import de.oppermann.mcnet.content.ModpackCreator;
@@ -312,7 +313,7 @@ public final class McNetPlugin {
     }
     log.info(p.getUsername() + " abgewiesen (nicht auf der Whitelist)");
     e.setResult(ResultedEvent.ComponentResult.denied(
-        Component.text("Du stehst nicht auf der Whitelist dieses Netzwerks.")));
+        Component.text(I18n.tr("mcnetplugin.du_stehst_nicht_auf_whitelist"))));
   }
 
   /** Direktverbindung (name.adresse): schlafenden Server wecken und Login mit Hinweis beenden. */
@@ -407,10 +408,7 @@ public final class McNetPlugin {
         t.onJoin(p);
       }
       if (p.isActive() && manager != null) {
-        p.sendRichMessage(Msg.PREFIX + "<gray>Willkommen! </gray>"
-            + "<click:run_command:'/mc list'><aqua>/mc list</aqua></click><gray> zeigt alle Server, "
-            + "</gray><click:run_command:'/mc help'><aqua>/mc help</aqua></click><gray> alle "
-            + "Befehle.</gray>");
+        p.sendRichMessage(I18n.tr("mcnetplugin.willkommen_mc_list_zeigt_alle", "PREFIX", Msg.PREFIX));
       }
     }).delay(2, TimeUnit.SECONDS).schedule();
   }

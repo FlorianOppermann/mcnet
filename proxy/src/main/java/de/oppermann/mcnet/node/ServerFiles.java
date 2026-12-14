@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.node;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.docker.DockerClient;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.util.FileUtils;
@@ -66,18 +67,18 @@ public interface ServerFiles {
   /** Prüft einen relativen Pfad: keine "..", kein absoluter Pfad, nur harmlose Zeichen. */
   static String check(String rel) {
     if (rel == null) {
-      throw new UserException("Pfad fehlt.");
+      throw new UserException(I18n.tr("serverfiles.pfad_fehlt"));
     }
     String r = rel.replace('\\', '/');
     while (r.endsWith("/")) {
       r = r.substring(0, r.length() - 1);
     }
     if (r.isEmpty() || r.startsWith("/")) {
-      throw new UserException("Ungültiger Pfad.");
+      throw new UserException(I18n.tr("serverfiles.ungueltiger_pfad"));
     }
     for (String seg : r.split("/")) {
       if (seg.equals(".") || seg.equals("..") || !SEGMENT.matcher(seg).matches()) {
-        throw new UserException("Ungültiger Pfad: " + rel);
+        throw new UserException(I18n.tr("serverfiles.ungueltiger_pfad_2", "rel", rel));
       }
     }
     return r;
@@ -95,7 +96,7 @@ public interface ServerFiles {
     Path resolve(String rel) {
       Path p = root.resolve(check(rel)).normalize();
       if (!p.startsWith(root.normalize())) {
-        throw new UserException("Ungültiger Pfad.");
+        throw new UserException(I18n.tr("serverfiles.ungueltiger_pfad"));
       }
       return p;
     }
@@ -226,8 +227,7 @@ public interface ServerFiles {
       cmd.addAll(List.of(args));
       DockerClient.JobResult r = docker.runJob(JOB_IMAGE, cmd, List.of(hostDir + ":/servers"), 600);
       if (r.exitCode() != 0) {
-        throw new IOException("Befehl auf dem Knoten fehlgeschlagen (" + r.exitCode() + "): "
-            + r.output().strip());
+        throw new IOException(I18n.tr("serverfiles.befehl_auf_dem_knoten_fehlgeschlagen", "exitCode", r.exitCode(), "strip", r.output().strip()));
       }
       return r.output();
     }

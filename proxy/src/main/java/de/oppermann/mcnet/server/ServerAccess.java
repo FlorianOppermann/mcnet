@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.node.NodeRegistry;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.util.UserException;
@@ -38,7 +39,7 @@ public final class ServerAccess {
   public void writeFile(String server, String sub, java.io.InputStream in, long size) throws IOException {
     ManagedServer s = mgr.require(server);
     if (sub == null || sub.isBlank()) {
-      throw new UserException("Dateiname fehlt.");
+      throw new UserException(I18n.tr("serveraccess.dateiname_fehlt"));
     }
     mgr.filesOf(s).write(rel(s, sub), in, size);
   }
@@ -46,7 +47,7 @@ public final class ServerAccess {
   public void deleteFile(String server, String sub) throws IOException {
     ManagedServer s = mgr.require(server);
     if (sub == null || sub.isBlank()) {
-      throw new UserException("Den ganzen Server löschst du mit /mc delete.");
+      throw new UserException(I18n.tr("serveraccess.den_ganzen_server_loeschst_du"));
     }
     mgr.filesOf(s).delete(rel(s, sub));
   }
@@ -64,7 +65,7 @@ public final class ServerAccess {
     }
     String password = s.rconPassword != null ? s.rconPassword : mgr.lifecycle().readRconPasswordFile(s);
     if (password == null) {
-      throw new IOException("Kein RCON-Passwort für " + s.name);
+      throw new IOException(I18n.tr("serveraccess.kein_rcon_passwort_fuer", "name", s.name));
     }
     return RconClient.run(mgr.rconHost(s), mgr.rconPort(s), password, commands);
   }
@@ -80,16 +81,16 @@ public final class ServerAccess {
     ManagedServer s = mgr.require(server);
     return CompletableFuture.supplyAsync(() -> {
       if (!s.running) {
-        throw new UserException("'" + s.name + "' läuft nicht.");
+        throw new UserException(I18n.tr("serveraccess.laeuft_nicht", "name", s.name));
       }
       String password = s.rconPassword != null ? s.rconPassword : mgr.lifecycle().readRconPasswordFile(s);
       if (password == null) {
-        throw new UserException("Kein RCON-Passwort für " + s.name + " gefunden.");
+        throw new UserException(I18n.tr("serveraccess.kein_rcon_passwort_fuer_gefunden", "name", s.name));
       }
       try {
         return RconClient.run(mgr.rconHost(s), mgr.rconPort(s), password, List.of(command)).get(0);
       } catch (IOException e) {
-        throw new UserException("RCON zu " + s.name + " fehlgeschlagen: " + e.getMessage());
+        throw new UserException(I18n.tr("serveraccess.rcon_zu_fehlgeschlagen", "name", s.name, "message", e.getMessage()));
       }
     }, mgr.executor);
   }

@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.stats;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.util.UserException;
 import de.oppermann.mcnet.web.WebResponse;
 import java.io.IOException;
@@ -47,9 +48,9 @@ public final class GameStatsWeb {
         case "player" -> {
           String name = q.get("name");
           Map<String, Object> p = name == null ? null : gameStats.profile(name);
-          yield p == null ? WebResponse.error(404, "Spieler unbekannt") : WebResponse.json(p);
+          yield p == null ? WebResponse.error(404, I18n.tr("gamestatsweb.spieler_unbekannt")) : WebResponse.json(p);
         }
-        default -> WebResponse.error(404, "Nicht gefunden");
+        default -> WebResponse.error(404, I18n.tr("gamestatsweb.nicht_gefunden"));
       };
     } catch (UserException e) {
       return WebResponse.error(400, e.getMessage());
@@ -59,7 +60,7 @@ public final class GameStatsWeb {
   /** Öffentliche Seite unter /stats/ auf dem Karten-Port. */
   public WebResponse servePublic(String path, Map<String, String> q) throws IOException {
     if (!gameStats.publicPage()) {
-      return WebResponse.error(404, "Die Statistik-Seite ist ausgeschaltet.");
+      return WebResponse.error(404, I18n.tr("gamestatsweb.statistik_seite_ist_ausgeschaltet"));
     }
     if (path.equals("/stats")) {
       WebResponse r = new WebResponse();
@@ -77,11 +78,11 @@ public final class GameStatsWeb {
       default -> null;
     };
     if (f == null) {
-      return WebResponse.error(404, "Nicht gefunden");
+      return WebResponse.error(404, I18n.tr("gamestatsweb.nicht_gefunden"));
     }
     try (java.io.InputStream in = GameStats.class.getResourceAsStream("/stats/" + f)) {
       if (in == null) {
-        return WebResponse.error(404, "Nicht gefunden");
+        return WebResponse.error(404, I18n.tr("gamestatsweb.nicht_gefunden"));
       }
       WebResponse r = new WebResponse();
       r.body = in.readAllBytes();

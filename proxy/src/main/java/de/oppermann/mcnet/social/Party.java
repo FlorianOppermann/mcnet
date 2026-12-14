@@ -6,6 +6,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.ServerConnection;
 import de.oppermann.mcnet.command.McCommand;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.Msg;
@@ -70,14 +71,14 @@ public final class Party {
   }
 
   private static String pre(String s) {
-    return "<dark_gray>[<light_purple>Party</light_purple>]</dark_gray> " + s;
+    return I18n.tr("party.party", "s", s);
   }
 
   // ---------------------------------------------------------------- Befehle
 
   public void command(CommandSource src, String[] a) {
     if (!(src instanceof Player p)) {
-      src.sendRichMessage(Msg.error("Nur für Spieler."));
+      src.sendRichMessage(Msg.error(I18n.tr("party.nur_fuer_spieler")));
       return;
     }
     String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
@@ -87,7 +88,7 @@ public final class Party {
         case "accept", "join", "annehmen" -> accept(p, a.length > 1 ? a[1] : null);
         case "deny", "ablehnen" -> {
           invites.remove(p.getUniqueId());
-          p.sendRichMessage(pre("<gray>Einladung abgelehnt."));
+          p.sendRichMessage(pre(I18n.tr("party.einladung_abgelehnt")));
         }
         case "leave", "verlassen" -> leave(p.getUniqueId(), true);
         case "kick" -> kick(p, arg(a, 1));
@@ -97,59 +98,55 @@ public final class Party {
         default -> help(p);
       }
     } catch (UserException e) {
-      p.sendRichMessage(pre("<red>" + Msg.esc(e.getMessage())));
+      p.sendRichMessage(pre(I18n.tr("party.text", "message", Msg.esc(e.getMessage()))));
     }
   }
 
   private static String arg(String[] a, int i) {
     if (a.length <= i || !McCommand.PLAYER_NAME.matcher(a[i]).matches()) {
-      throw new UserException("Spielername fehlt.");
+      throw new UserException(I18n.tr("party.spielername_fehlt"));
     }
     return a[i];
   }
 
   private void help(Player p) {
-    p.sendRichMessage(pre("<white>/party invite \\<spieler></white> <gray>einladen</gray> · "
-        + "<white>/party accept</white> · <white>/party leave</white> · <white>/party kick \\<spieler></white> · "
-        + "<white>/party list</white> · <white>/pc \\<text></white> <gray>Party-Chat</gray>"));
-    p.sendRichMessage(pre("<gray>Wechselt der Leiter den Server, kommt die Party automatisch mit.</gray>"));
+    p.sendRichMessage(pre(I18n.tr("party.party_invite_einladen_party_accept")));
+    p.sendRichMessage(pre(I18n.tr("party.wechselt_leiter_den_server_kommt")));
   }
 
   void invite(Player p, String targetName) {
-    Player t = proxy.getPlayer(targetName).orElseThrow(() -> new UserException(targetName + " ist nicht online."));
+    Player t = proxy.getPlayer(targetName).orElseThrow(() -> new UserException(I18n.tr("party.ist_nicht_online", "targetName", targetName)));
     if (t.getUniqueId().equals(p.getUniqueId())) {
-      throw new UserException("Dich selbst kannst du nicht einladen.");
+      throw new UserException(I18n.tr("party.dich_selbst_kannst_du_nicht"));
     }
     Group g = byPlayer.get(p.getUniqueId());
     if (g != null && !g.leader().equals(p.getUniqueId())) {
-      throw new UserException("Nur der Leiter (" + name(g.leader()) + ") kann einladen.");
+      throw new UserException(I18n.tr("party.nur_leiter_kann_einladen", "name", name(g.leader())));
     }
     if (g != null && g.members.size() >= MAX_SIZE) {
-      throw new UserException("Die Party ist voll (" + MAX_SIZE + ").");
+      throw new UserException(I18n.tr("party.party_ist_voll", "MAX_SIZE", MAX_SIZE));
     }
     if (g != null && g.members.contains(t.getUniqueId())) {
-      throw new UserException(t.getUsername() + " ist schon in deiner Party.");
+      throw new UserException(I18n.tr("party.ist_schon_in_deiner_party", "username", t.getUsername()));
     }
     invites.put(t.getUniqueId(), Map.entry(p.getUniqueId(), System.currentTimeMillis() + INVITE_MS));
-    p.sendRichMessage(pre("Einladung an <white>" + t.getUsername() + "</white> verschickt."));
-    t.sendRichMessage(pre("<white>" + p.getUsername() + "</white> lädt dich in die Party ein. "
-        + "<click:run_command:'/party accept " + p.getUsername() + "'><green>[Annehmen]</green></click> "
-        + "<click:run_command:'/party deny'><red>[Ablehnen]</red></click> <gray>(2 min)"));
+    p.sendRichMessage(pre(I18n.tr("party.einladung_an_verschickt", "username", t.getUsername())));
+    t.sendRichMessage(pre(I18n.tr("party.laedt_dich_in_party_annehmen", "username", p.getUsername(), "username2", p.getUsername())));
   }
 
   void accept(Player p, String fromName) {
     Map.Entry<UUID, Long> inv = invites.get(p.getUniqueId());
     if (inv == null || inv.getValue() < System.currentTimeMillis()) {
       invites.remove(p.getUniqueId());
-      throw new UserException("Keine gültige Einladung.");
+      throw new UserException(I18n.tr("party.keine_gueltige_einladung"));
     }
     if (fromName != null && !name(inv.getKey()).equalsIgnoreCase(fromName)) {
-      throw new UserException("Keine Einladung von " + fromName + ".");
+      throw new UserException(I18n.tr("party.keine_einladung_von", "fromName", fromName));
     }
     invites.remove(p.getUniqueId());
     UUID leader = inv.getKey();
     if (proxy.getPlayer(leader).isEmpty()) {
-      throw new UserException("Der Einladende ist nicht mehr online.");
+      throw new UserException(I18n.tr("party.einladende_ist_nicht_mehr_online"));
     }
     leave(p.getUniqueId(), false);
     Group g = byPlayer.computeIfAbsent(leader, k -> {
@@ -158,11 +155,11 @@ public final class Party {
       return n;
     });
     if (g.members.size() >= MAX_SIZE) {
-      throw new UserException("Die Party ist voll.");
+      throw new UserException(I18n.tr("party.party_ist_voll_2"));
     }
     g.members.add(p.getUniqueId());
     byPlayer.put(p.getUniqueId(), g);
-    tell(g, pre("<white>" + p.getUsername() + "</white> ist der Party beigetreten."));
+    tell(g, pre(I18n.tr("party.ist_party_beigetreten", "username", p.getUsername())));
     // gleich zum Leiter holen
     proxy.getPlayer(g.leader()).flatMap(Player::getCurrentServer).ifPresent(sc -> follow(p, sc));
   }
@@ -172,7 +169,7 @@ public final class Party {
     Group g = byPlayer.remove(id);
     if (g == null) {
       if (announce) {
-        proxy.getPlayer(id).ifPresent(p -> p.sendRichMessage(pre("<gray>Du bist in keiner Party.")));
+        proxy.getPlayer(id).ifPresent(p -> p.sendRichMessage(pre(I18n.tr("party.du_bist_in_keiner_party"))));
       }
       return;
     }
@@ -180,31 +177,30 @@ public final class Party {
     g.members.remove(id);
     String n = name(id);
     if (announce) {
-      proxy.getPlayer(id).ifPresent(p -> p.sendRichMessage(pre("Du hast die Party verlassen.")));
+      proxy.getPlayer(id).ifPresent(p -> p.sendRichMessage(pre(I18n.tr("party.du_hast_party_verlassen"))));
     }
     if (g.members.size() <= 1) {
       for (UUID rest : List.copyOf(g.members)) {
         byPlayer.remove(rest);
-        proxy.getPlayer(rest).ifPresent(p -> p.sendRichMessage(pre("<gray>Die Party wurde aufgelöst.")));
+        proxy.getPlayer(rest).ifPresent(p -> p.sendRichMessage(pre(I18n.tr("party.party_wurde_aufgeloest"))));
       }
       g.members.clear();
       return;
     }
-    tell(g, pre("<white>" + n + "</white> hat die Party verlassen."
-        + (wasLeader ? " Neuer Leiter: <white>" + name(g.leader()) + "</white>" : "")));
+    tell(g, pre(I18n.tr("party.hat_party_verlassen", "n", n, "value", (wasLeader ? I18n.tr("party.neuer_leiter", "name", name(g.leader())) : ""))));
   }
 
   private void kick(Player p, String targetName) {
     Group g = requireLeader(p);
     UUID t = g.members.stream().filter(id -> name(id).equalsIgnoreCase(targetName)).findFirst()
-        .orElseThrow(() -> new UserException(targetName + " ist nicht in deiner Party."));
-    proxy.getPlayer(t).ifPresent(x -> x.sendRichMessage(pre("<red>Du wurdest aus der Party entfernt.")));
+        .orElseThrow(() -> new UserException(I18n.tr("party.ist_nicht_in_deiner_party", "targetName", targetName)));
+    proxy.getPlayer(t).ifPresent(x -> x.sendRichMessage(pre(I18n.tr("party.du_wurdest_aus_party_entfernt"))));
     leave(t, false);
   }
 
   private void disband(Player p) {
     Group g = requireLeader(p);
-    tell(g, pre("<gray>Die Party wurde aufgelöst."));
+    tell(g, pre(I18n.tr("party.party_wurde_aufgeloest")));
     for (UUID id : List.copyOf(g.members)) {
       byPlayer.remove(id);
     }
@@ -214,26 +210,26 @@ public final class Party {
   private Group requireLeader(Player p) {
     Group g = byPlayer.get(p.getUniqueId());
     if (g == null) {
-      throw new UserException("Du bist in keiner Party.");
+      throw new UserException(I18n.tr("party.du_bist_in_keiner_party_2"));
     }
     if (!g.leader().equals(p.getUniqueId())) {
-      throw new UserException("Das darf nur der Leiter (" + name(g.leader()) + ").");
+      throw new UserException(I18n.tr("party.darf_nur_leiter", "name", name(g.leader())));
     }
     return g;
   }
 
   public void chat(Player p, String text) {
     if (muteCheck.apply(p) != null) {
-      throw new UserException("Du bist stummgeschaltet.");
+      throw new UserException(I18n.tr("party.du_bist_stummgeschaltet"));
     }
     Group g = byPlayer.get(p.getUniqueId());
     if (g == null) {
-      throw new UserException("Du bist in keiner Party. /party invite <spieler>");
+      throw new UserException(I18n.tr("party.du_bist_in_keiner_party_3"));
     }
     if (text.isBlank()) {
-      throw new UserException("/pc <text>");
+      throw new UserException(I18n.tr("party.pc"));
     }
-    tell(g, "<light_purple>[Party] <white>" + Msg.esc(p.getUsername()) + "</white>: <gray>" + Msg.esc(text));
+    tell(g, I18n.tr("party.party_2", "username", Msg.esc(p.getUsername()), "text", Msg.esc(text)));
   }
 
   private void list(Player p) {
@@ -270,11 +266,10 @@ public final class Party {
           return;
         }
         if (!mgr.routing().mayJoin(m, server)) {
-          m.sendRichMessage(pre("<yellow>" + p.getUsername() + " ist auf " + server
-              + " – dort hast du keinen Zugang."));
+          m.sendRichMessage(pre(I18n.tr("party.ist_auf_dort_hast_du", "username", p.getUsername(), "server", server)));
           return;
         }
-        m.sendRichMessage(pre("Du folgst <white>" + p.getUsername() + "</white> nach <aqua>" + server + "</aqua> …"));
+        m.sendRichMessage(pre(I18n.tr("party.du_folgst_nach", "username", p.getUsername(), "server", server)));
         proxy.getServer(server).ifPresent(rs -> m.createConnectionRequest(rs).fireAndForget());
       });
     }
@@ -293,26 +288,24 @@ public final class Party {
   /** /invite <spieler>: auf den eigenen aktuellen Server einladen (bei eigenem Privat-Server mit Zugang). */
   public void serverInvite(Player p, String targetName, McCommand mc, NetworkState state) {
     String server = p.getCurrentServer().map(c -> c.getServerInfo().getName())
-        .orElseThrow(() -> new UserException("Du bist auf keinem Server."));
+        .orElseThrow(() -> new UserException(I18n.tr("party.du_bist_auf_keinem_server")));
     if (mgr.get(server) == null) {
-      throw new UserException("In die Lobby muss niemand eingeladen werden – geh auf einen Server und versuch es dort.");
+      throw new UserException(I18n.tr("party.in_lobby_muss_niemand_eingeladen"));
     }
     boolean granted = false;
     if (state.isPrivate(server) && (mc.isAdmin(p) || mc.isOwner(p.getUsername(), server))) {
       granted = state.addMember(server, targetName);
     } else if (state.isPrivate(server) && !state.isMember(server, targetName)) {
-      throw new UserException(server + " ist privat – nur der Besitzer kann einladen.");
+      throw new UserException(I18n.tr("party.ist_privat_nur_besitzer_kann", "server", server));
     }
     Optional<Player> t = proxy.getPlayer(targetName);
     if (t.isEmpty()) {
-      p.sendRichMessage(Msg.ok(granted ? targetName + " darf jetzt auf " + server + " (ist gerade offline)."
-          : targetName + " ist nicht online."));
+      p.sendRichMessage(Msg.ok(granted ? I18n.tr("party.darf_jetzt_auf_ist_gerade", "targetName", targetName, "server", server)
+          : I18n.tr("party.ist_nicht_online", "targetName", targetName)));
       return;
     }
-    t.get().sendRichMessage(Msg.info("<white>" + Msg.esc(p.getUsername()) + "</white> lädt dich auf <aqua>"
-        + server + "</aqua> ein. <click:run_command:'/mc join " + server + "'><green>[Beitreten]</green></click>"));
-    p.sendRichMessage(Msg.ok("Einladung an " + Msg.esc(t.get().getUsername()) + " verschickt"
-        + (granted ? " (Zugang erteilt)." : ".")));
+    t.get().sendRichMessage(Msg.info(I18n.tr("party.laedt_dich_auf_beitreten", "username", Msg.esc(p.getUsername()), "server", server, "server2", server)));
+    p.sendRichMessage(Msg.ok(I18n.tr("party.einladung_an_verschickt_2", "username", Msg.esc(t.get().getUsername()), "value", (granted ? I18n.tr("party.zugang_erteilt") : "."))));
   }
 
   // ---------------------------------------------------------------- Velocity-Befehle
@@ -327,7 +320,7 @@ public final class Party {
         try {
           party.chat(p, String.join(" ", inv.arguments()));
         } catch (UserException e) {
-          p.sendRichMessage(pre("<red>" + Msg.esc(e.getMessage())));
+          p.sendRichMessage(pre(I18n.tr("party.text", "message", Msg.esc(e.getMessage()))));
         }
       }
     };
@@ -340,7 +333,7 @@ public final class Party {
       }
       try {
         if (inv.arguments().length < 1 || !McCommand.PLAYER_NAME.matcher(inv.arguments()[0]).matches()) {
-          throw new UserException("/invite <spieler> – lädt auf deinen aktuellen Server ein");
+          throw new UserException(I18n.tr("party.invite_laedt_auf_deinen_aktuellen"));
         }
         party.serverInvite(p, inv.arguments()[0], mc, state);
       } catch (UserException e) {

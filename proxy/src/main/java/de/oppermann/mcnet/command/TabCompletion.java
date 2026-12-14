@@ -3,6 +3,7 @@ package de.oppermann.mcnet.command;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.server.ServerType;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +48,7 @@ final class TabCompletion {
         types.add("vanilla");
         return CommandSupport.filter(types, last);
       }
-      List<String> opts = new ArrayList<>(List.of("ram=", "seed=", "mode=", "difficulty=",
+      List<String> opts = new ArrayList<>(List.of(I18n.tr("tabcompletion.ram"), "seed=", "mode=", "difficulty=",
           "level=", "modrinth=", "java=", "hardcore=", "pvp=", "view=", "maxplayers=",
           "pack=curseforge:", "pack=modrinth:", "loader=neoforge", "loader=forge", "loader=fabric"));
       if (a.length == 4) {

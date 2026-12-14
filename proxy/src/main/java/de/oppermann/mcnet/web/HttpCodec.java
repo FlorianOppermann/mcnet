@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.web;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.util.Tar;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
@@ -83,7 +84,7 @@ final class HttpCodec {
         b.write(c);
       }
       if (b.size() > 16384) {
-        throw new IOException("Zeile zu lang");
+        throw new IOException(I18n.tr("httpcodec.zeile_zu_lang"));
       }
     }
     if (c < 0 && b.size() == 0) {

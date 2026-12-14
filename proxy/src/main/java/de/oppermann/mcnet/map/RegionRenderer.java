@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.map;
 
+import de.oppermann.mcnet.common.I18n;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -133,7 +134,7 @@ public final class RegionRenderer {
     while (pos + 21 <= end) {
       for (int i = 0; i < 8; i++) {
         if (src[pos + i] != magic[i]) {
-          throw new IOException("kein LZ4-Block");
+          throw new IOException(I18n.tr("regionrenderer.kein_lz4_block"));
         }
       }
       int token = src[pos + 8] & 0xFF;
@@ -176,7 +177,7 @@ public final class RegionRenderer {
         } while (b == 255);
       }
       if (pos + lit > end || d + lit > dlen) {
-        throw new IOException("LZ4: Literale zu lang");
+        throw new IOException(I18n.tr("regionrenderer.lz4_literale_zu_lang"));
       }
       System.arraycopy(src, pos, dst, d, lit);
       pos += lit;
@@ -196,14 +197,14 @@ public final class RegionRenderer {
       }
       ml += 4;
       if (offset == 0 || offset > d || d + ml > dlen) {
-        throw new IOException("LZ4: ungültiger Rückverweis");
+        throw new IOException(I18n.tr("regionrenderer.lz4_ungueltiger_rueckverweis"));
       }
       for (int i = 0; i < ml; i++, d++) {
         dst[d] = dst[d - offset];
       }
     }
     if (d != dlen) {
-      throw new IOException("LZ4: falsche Länge");
+      throw new IOException(I18n.tr("regionrenderer.lz4_falsche_laenge"));
     }
     return dst;
   }
@@ -585,7 +586,7 @@ public final class RegionRenderer {
   /** Liest RGBA-PNGs (8 Bit, ohne Interlace) – reicht für die eigenen Kacheln. */
   public static int[] unpng(byte[] png, int w, int h) throws IOException {
     if (png.length < 8 || !Arrays.equals(Arrays.copyOf(png, 8), SIGNATURE)) {
-      throw new IOException("kein PNG");
+      throw new IOException(I18n.tr("regionrenderer.kein_png"));
     }
     ByteBuffer bb = ByteBuffer.wrap(png, 8, png.length - 8);
     ByteArrayOutputStream idat = new ByteArrayOutputStream();
@@ -603,7 +604,7 @@ public final class RegionRenderer {
       if (type.equals("IHDR")) {
         ByteBuffer d = ByteBuffer.wrap(data);
         if (d.getInt() != w || d.getInt() != h || d.get() != 8 || d.get() != 6) {
-          throw new IOException("PNG-Format passt nicht");
+          throw new IOException(I18n.tr("regionrenderer.png_format_passt_nicht"));
         }
       } else if (type.equals("IDAT")) {
         idat.writeBytes(data);

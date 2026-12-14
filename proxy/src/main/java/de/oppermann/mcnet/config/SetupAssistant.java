@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.config;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.state.NetworkState;
@@ -23,14 +24,19 @@ import java.util.stream.Stream;
  */
 public final class SetupAssistant {
 
-  public record Step(String id, String label, String hint) {
+  /** Ein Schritt des Assistenten; Titel und Hinweis kommen aus der Sprachdatei (setup.step.&lt;id&gt;.*). */
+  public record Step(String id) {
+    public String label() {
+      return I18n.tr("setup.step." + id + ".label");
+    }
+
+    public String hint() {
+      return I18n.tr("setup.step." + id + ".hint");
+    }
   }
 
-  public static final List<Step> STEPS = List.of(
-      new Step("server", "Ersten Server anlegen", "Typ, Version und RAM wählen – danach kannst du direkt drauf"),
-      new Step("rules", "Regeln & Grenzen", "Wer darf rein und Server anlegen, RAM-Grenzen, Schlafmodus"),
-      new Step("lobby", "Lobby gestalten", "Spawn setzen, NPCs oder Portale zu deinen Servern, Text in der Serverliste"),
-      new Step("extras", "Extras verbinden", "Dashboard, Discord, Bedrock-Crossplay, Live-Karte"));
+  public static final List<Step> STEPS = List.of(new Step("server"), new Step("rules"), new Step("lobby"),
+      new Step("extras"));
 
   private final ServerManager mgr;
   private final NetworkState state;
@@ -102,13 +108,13 @@ public final class SetupAssistant {
       case "", "status" -> {
         // nur lesen
       }
-      default -> throw new UserException("Unbekannt: " + op);
+      default -> throw new UserException(I18n.tr("setupassistant.unbekannt", "op", op));
     }
   }
 
   private static void requireStep(String step) {
     if (step == null || !known(step)) {
-      throw new UserException("Schritt gibt es nicht: " + step);
+      throw new UserException(I18n.tr("setupassistant.schritt_gibt_es_nicht", "step", step));
     }
   }
 

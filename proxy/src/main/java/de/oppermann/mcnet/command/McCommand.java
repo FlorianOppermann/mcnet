@@ -4,6 +4,7 @@ import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
 import de.oppermann.mcnet.content.ModpackCreator;
@@ -327,17 +328,15 @@ public final class McCommand implements SimpleCommand {
         }
         case "modpack", "clientpack" -> {
           ModpackCreator mp = mgr.modpacks();
-          String n = CommandSupport.arg(a, 1, "/mc modpack <server>").toLowerCase(Locale.ROOT);
+          String n = CommandSupport.arg(a, 1, I18n.tr("mccommand.mc_modpack")).toLowerCase(Locale.ROOT);
           if (mp == null || mgr.get(n) == null || !mp.exists(n)) {
-            throw new UserException("Für " + n + " gibt es kein eigenes Modpack – anlegen im Dashboard beim Server (Reiter „Modpack“).");
+            throw new UserException(I18n.tr("mccommand.fuer_gibt_es_kein_eigenes", "n", n));
           }
           try {
             ModpackCreator.Manifest m = mp.get(n);
             String link = mp.export().link(m);
-            src.sendRichMessage(link == null ? Msg.info("Modpack von " + n + " ist noch nicht übernommen (Dashboard → Übernehmen).")
-                : Msg.info("<gold>" + Msg.esc(m.name) + "</gold> v" + m.version + " (" + ModpackCreator.label(m.loader) + " " + m.mcVersion
-                    + ") – <click:open_url:'" + link + "'><aqua><u>Client-Pack herunterladen</u></aqua></click>"
-                    + " <gray>(in Prism Launcher oder der Modrinth App importieren)</gray>"));
+            src.sendRichMessage(link == null ? Msg.info(I18n.tr("mccommand.modpack_von_ist_noch_nicht", "n", n))
+                : Msg.info(I18n.tr("mccommand.v_client_pack_herunterladen_in", "name", Msg.esc(m.name), "version", m.version, "ModpackCreator", ModpackCreator.label(m.loader), "mcVersion", m.mcVersion, "link", link)));
           } catch (java.io.IOException e) {
             throw new UserException(e.getMessage());
           }
@@ -378,7 +377,7 @@ public final class McCommand implements SimpleCommand {
   LiveMap map() {
     LiveMap m = mapRef;
     if (m == null) {
-      throw new UserException("Die Live-Karte ist aus (MCNET_MAP_PORT=0).");
+      throw new UserException(I18n.tr("mccommand.live_karte_ist_aus_mcnet"));
     }
     return m;
   }
@@ -400,7 +399,7 @@ public final class McCommand implements SimpleCommand {
   ModerationService tools() {
     ModerationService t = toolsRef;
     if (t == null) {
-      throw new UserException("Moderation ist nicht initialisiert.");
+      throw new UserException(I18n.tr("mccommand.moderation_ist_nicht_initialisiert"));
     }
     return t;
   }
@@ -426,7 +425,7 @@ public final class McCommand implements SimpleCommand {
       return true;
     }
     markDenied();
-    src.sendRichMessage(Msg.error("Das dürfen nur Admins und Moderatoren."));
+    src.sendRichMessage(Msg.error(I18n.tr("mccommand.duerfen_nur_admins_und_moderatoren")));
     return false;
   }
 
@@ -475,15 +474,15 @@ public final class McCommand implements SimpleCommand {
       }
       case "backup", "sicherung" -> {
         if (CommandSupport.has(a, 2, "restore", "einspielen")) {
-          return a.length > 4 && a[4].equalsIgnoreCase("confirm") ? new String[] {"backup restore", a1, a[3]} : null;
+          return a.length > 4 && a[4].equalsIgnoreCase("confirm") ? new String[] {I18n.tr("mccommand.backup_restore"), a1, a[3]} : null;
         }
         if (CommandSupport.has(a, 2, "auto")) {
-          return new String[] {"backup auto", a1, a.length > 3 ? a[3] : null};
+          return new String[] {I18n.tr("mccommand.backup_auto"), a1, a.length > 3 ? a[3] : null};
         }
         return a.length <= 2 || CommandSupport.has(a, 2, "now", "jetzt") ? new String[] {"backup", a1, null} : null;
       }
       case "packs", "pakete" -> {
-        if (CommandSupport.has(a, 1, "create", "neu", "delete", "löschen")) {
+        if (CommandSupport.has(a, 1, "create", "neu", "delete", I18n.tr("mccommand.loeschen"))) {
           return new String[] {"packs " + a1, null, CommandSupport.joinFrom(a, 2)};
         }
         return CommandSupport.has(a, 2, "on", "off") ? new String[] {"packs " + a[2].toLowerCase(Locale.ROOT), a1,
@@ -491,13 +490,13 @@ public final class McCommand implements SimpleCommand {
       }
       case "backups", "sicherungen" -> {
         return CommandSupport.has(a, 1, "schedule", "zeitplan", "node", "knoten", "ort", "now", "jetzt")
-            ? new String[] {"backups " + a1, null, a.length > 2 ? a[2] : null} : null;
+            ? new String[] {I18n.tr("mccommand.backups", "a1", a1), null, a.length > 2 ? a[2] : null} : null;
       }
       case "update", "updates" -> {
         return CommandSupport.has(a, 2, "confirm") ? new String[] {"update", a1, null} : null;
       }
       case "plugins", "mods" -> {
-        return CommandSupport.has(a, 2, "add", "remove") ? new String[] {"plugins " + a[2].toLowerCase(Locale.ROOT), a1, CommandSupport.joinFrom(a, 3)} : null;
+        return CommandSupport.has(a, 2, "add", "remove") ? new String[] {I18n.tr("mccommand.plugins", "ROOT", a[2].toLowerCase(Locale.ROOT)), a1, CommandSupport.joinFrom(a, 3)} : null;
       }
       case "access", "zugang" -> {
         return a.length > 2 ? new String[] {"access " + a[2].toLowerCase(Locale.ROOT), a1, CommandSupport.joinFrom(a, 3)} : null;
@@ -590,7 +589,7 @@ public final class McCommand implements SimpleCommand {
       return true;
     }
     markDenied();
-    src.sendRichMessage(Msg.error("Das dürfen nur Admins oder der Besitzer des Servers."));
+    src.sendRichMessage(Msg.error(I18n.tr("mccommand.duerfen_nur_admins_oder_besitzer")));
     return false;
   }
 
@@ -613,7 +612,7 @@ public final class McCommand implements SimpleCommand {
       return true;
     }
     markDenied();
-    src.sendRichMessage(Msg.error("Das dürfen nur Admins (MCNET_ADMINS)."));
+    src.sendRichMessage(Msg.error(I18n.tr("mccommand.duerfen_nur_admins_mcnet_admins")));
     return false;
   }
 

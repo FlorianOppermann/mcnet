@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.util.FileUtils;
@@ -66,7 +67,7 @@ public final class Templates {
 
   public static void checkName(String name) {
     if (name == null || !ServerManager.NAME.matcher(name).matches()) {
-      throw new UserException("Vorlagen-Name: nur a-z, 0-9 und '-', max. 24 Zeichen.");
+      throw new UserException(I18n.tr("templates.vorlagen_name_nur_a_z"));
     }
   }
 

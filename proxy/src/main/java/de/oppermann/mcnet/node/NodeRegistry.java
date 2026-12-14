@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.node;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.docker.DockerClient;
 import de.oppermann.mcnet.server.MinecraftVersions;
 import de.oppermann.mcnet.util.UserException;
@@ -121,7 +122,7 @@ public final class NodeRegistry {
         p.load(r);
       }
     } catch (IOException e) {
-      return "nodes.properties nicht lesbar: " + e.getMessage();
+      return I18n.tr("noderegistry.nodes_properties_nicht_lesbar", "message", e.getMessage());
     }
     Map<String, Node> fresh = new LinkedHashMap<>();
     List<String> errors = new ArrayList<>();
@@ -140,31 +141,30 @@ public final class NodeRegistry {
     next.put(LOCAL, nodes.get(LOCAL));
     next.putAll(fresh);
     nodes = java.util.Collections.unmodifiableMap(next);
-    return fresh.size() + " zusätzliche(r) Knoten" + (fresh.isEmpty() ? "" : ": " + String.join(", ", fresh.keySet()))
-        + (errors.isEmpty() ? "" : " – Fehler: " + String.join("; ", errors));
+    return I18n.tr("noderegistry.zusaetzliche_r_knoten", "size", fresh.size(), "value", (fresh.isEmpty() ? "" : ": " + String.join(", ", fresh.keySet())), "value2", (errors.isEmpty() ? "" : I18n.tr("noderegistry.fehler", "join", String.join("; ", errors))));
   }
 
   public static Node parse(String name, Properties p) {
     if (!NAME.matcher(name).matches() || name.equals(LOCAL)) {
-      throw new UserException("Knotenname ungültig (a-z, 0-9, -).");
+      throw new UserException(I18n.tr("noderegistry.knotenname_ungueltig_a_z_0"));
     }
     String docker = p.getProperty(name + ".docker", "").trim();
     if (!docker.matches("http://[A-Za-z0-9.:\\-\\[\\]]+(:[0-9]{1,5})?/?")) {
-      throw new UserException("docker= muss http://<tailscale-ip>:2375 sein.");
+      throw new UserException(I18n.tr("noderegistry.docker_muss_http_2375_sein"));
     }
     String address = p.getProperty(name + ".address", "").trim();
     if (!IP.matcher(address).matches()) {
-      throw new UserException("address= fehlt (Tailscale-IP des Knotens).");
+      throw new UserException(I18n.tr("noderegistry.address_fehlt_tailscale_ip_des"));
     }
     String dir = p.getProperty(name + ".dir", "/opt/mcnet-node/servers").trim();
     if (!dir.matches("/[A-Za-z0-9_./\\-]+")) {
-      throw new UserException("dir= muss ein absoluter Pfad sein.");
+      throw new UserException(I18n.tr("noderegistry.dir_muss_absoluter_pfad_sein"));
     }
     int maxRam;
     try {
       maxRam = MinecraftVersions.parseRamMb(p.getProperty(name + ".maxram", "4G").trim());
     } catch (RuntimeException e) {
-      throw new UserException("maxram= ungültig (z. B. 8G).");
+      throw new UserException(I18n.tr("noderegistry.maxram_ungueltig_z_b_8g"));
     }
     int from = 25600;
     int to = 25699;
@@ -175,10 +175,10 @@ public final class NodeRegistry {
         from = Integer.parseInt(pp[0].trim());
         to = Integer.parseInt(pp[1].trim());
       } catch (RuntimeException e) {
-        throw new UserException("ports= muss z. B. 25600-25699 sein.");
+        throw new UserException(I18n.tr("noderegistry.ports_muss_z_b_25600"));
       }
       if (from < 1024 || to > 65000 || to - from < 3) {
-        throw new UserException("ports= außerhalb 1024–65000 oder zu klein.");
+        throw new UserException(I18n.tr("noderegistry.ports_ausserhalb_102465000_oder_zu"));
       }
     }
     DockerClient dc = new DockerClient(docker);
@@ -186,32 +186,32 @@ public final class NodeRegistry {
     String pve = p.getProperty(name + ".proxmox", "").trim();
     if (!pve.isEmpty()) {
       if (!pve.matches("https://[A-Za-z0-9.:\\-\\[\\]]+(:[0-9]{1,5})?/?")) {
-        throw new UserException("proxmox= muss https://<ip>:8006 sein.");
+        throw new UserException(I18n.tr("noderegistry.proxmox_muss_https_8006_sein"));
       }
       String token = p.getProperty(name + ".proxmox.token", "").trim();
       if (!token.matches("[A-Za-z0-9._@\\-]+![A-Za-z0-9._\\-]+=[0-9a-fA-F\\-]{36}")) {
-        throw new UserException("proxmox.token muss user@pam!tokenname=<uuid> sein.");
+        throw new UserException(I18n.tr("noderegistry.proxmox_token_muss_user_pam"));
       }
       String pveNode = p.getProperty(name + ".proxmox.node", "pve").trim();
       if (!pveNode.matches("[A-Za-z0-9.\\-]{1,63}")) {
-        throw new UserException("proxmox.node ungültig.");
+        throw new UserException(I18n.tr("noderegistry.proxmox_node_ungueltig"));
       }
       int vmid;
       try {
         vmid = Integer.parseInt(p.getProperty(name + ".proxmox.vmid", "").trim());
       } catch (NumberFormatException e) {
-        throw new UserException("proxmox.vmid fehlt (z. B. 113).");
+        throw new UserException(I18n.tr("noderegistry.proxmox_vmid_fehlt_z_b"));
       }
       String type = p.getProperty(name + ".proxmox.type", "lxc").trim();
       if (!type.equals("lxc") && !type.equals("qemu")) {
-        throw new UserException("proxmox.type muss lxc oder qemu sein.");
+        throw new UserException(I18n.tr("noderegistry.proxmox_type_muss_lxc_oder"));
       }
       n.proxmox = new ProxmoxClient(pve, token, pveNode, vmid, type,
           p.getProperty(name + ".proxmox.fingerprint", "").trim());
       try {
         n.powerIdleMinutes = Integer.parseInt(p.getProperty(name + ".proxmox.idle", "15").trim());
       } catch (NumberFormatException e) {
-        throw new UserException("proxmox.idle muss eine Zahl (Minuten, 0 = nie aus) sein.");
+        throw new UserException(I18n.tr("noderegistry.proxmox_idle_muss_zahl_minuten"));
       }
     }
     return n;

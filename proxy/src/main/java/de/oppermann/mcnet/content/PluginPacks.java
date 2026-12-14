@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.content;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.server.JarInstaller;
@@ -47,12 +48,23 @@ import org.slf4j.Logger;
 public final class PluginPacks {
 
   /** Paket: für eingebaute Plattform → Projekte; für eigene "any" → Projekte. */
+  /** Ein Paket; bei mitgelieferten Paketen kommen Name und Beschreibung aus der Sprachdatei (pack.&lt;id&gt;.*). */
   public record Pack(String id, String name, String description, boolean builtin, Map<String, List<String>> items) {
+    @Override
+    public String name() {
+      return builtin ? I18n.tr("pack." + id + ".name") : name;
+    }
+
+    @Override
+    public String description() {
+      return builtin ? I18n.tr("pack." + id + ".description") : description;
+    }
+
     public Map<String, Object> json() {
       Map<String, Object> m = new LinkedHashMap<>();
       m.put("id", id);
-      m.put("name", name);
-      m.put("description", description);
+      m.put("name", name());
+      m.put("description", description());
       m.put("builtin", builtin);
       m.put("items", items);
       return m;
@@ -76,17 +88,14 @@ public final class PluginPacks {
       "https?://(?:www\\.)?modrinth\\.com/(?:mod|plugin|datapack|project)/([A-Za-z0-9_.-]+).*");
 
   static final List<Pack> BUILTIN = List.of(
-      new Pack("performance", "Performance & Diagnose",
-          "Schnellere Ticks, weniger RAM, Profiler (spark). Paper hat das meiste schon eingebaut.", true,
+      new Pack("performance", null, null, true,
           platforms(List.of(), List.of("spark", "lithium", "ferrite-core", "modernfix", "krypton"),
               List.of("spark", "lithium", "ferrite-core", "modernfix"), List.of("spark", "ferrite-core", "modernfix"))),
-      new Pack("komfort", "Komfort & Rechte",
-          "Homes, TPA, Spawn & Co., Rechteverwaltung (LuckPerms), Tablist (TAB).", true,
+      new Pack("komfort", null, null, true,
           platforms(List.of("essentialsx", "luckperms", "tab-was-taken"),
               List.of("essential-commands", "luckperms", "tab-was-taken"),
               List.of("luckperms", "tab-was-taken"), List.of("luckperms", "tab-was-taken"))),
-      new Pack("bauen", "Bauen & Schutz",
-          "WorldEdit, Protokoll & Rollback (CoreProtect / Ledger), Grundstücke (GriefPrevention / Flan).", true,
+      new Pack("bauen", null, null, true,
           platforms(List.of("worldedit", "coreprotect", "griefprevention"),
               List.of("worldedit", "ledger", "flan"), List.of("worldedit", "flan"), List.of("worldedit", "flan"))));
 
@@ -177,17 +186,17 @@ public final class PluginPacks {
   /** Eigenes Paket anlegen oder ändern; slugs = Modrinth-Namen oder -Links. */
   public synchronized Pack saveCustom(String name, String description, List<String> slugs, String existingId) {
     if (name == null || name.isBlank() || name.length() > 40) {
-      throw new UserException("Name fehlt oder ist zu lang (max. 40 Zeichen).");
+      throw new UserException(I18n.tr("pluginpacks.name_fehlt_oder_ist_zu"));
     }
     String id = existingId != null ? existingId : idFor(name);
     if (builtin(id) != null) {
-      throw new UserException("Eingebaute Pakete lassen sich nicht ändern.");
+      throw new UserException(I18n.tr("pluginpacks.eingebaute_pakete_lassen_sich_nicht"));
     }
     if (existingId != null && !custom.containsKey(existingId)) {
-      throw new UserException("Paket '" + existingId + "' gibt es nicht.");
+      throw new UserException(I18n.tr("pluginpacks.paket_gibt_es_nicht", "existingId", existingId));
     }
     if (existingId == null && custom.containsKey(id)) {
-      throw new UserException("Ein Paket mit dem Namen gibt es schon.");
+      throw new UserException(I18n.tr("pluginpacks.paket_mit_dem_namen_gibt"));
     }
     List<String> clean = normalizeSlugs(slugs);
     if (clean.isEmpty()) {
@@ -205,10 +214,10 @@ public final class PluginPacks {
 
   public synchronized void deleteCustom(String id) {
     if (builtin(id) != null) {
-      throw new UserException("Eingebaute Pakete lassen sich nicht löschen.");
+      throw new UserException(I18n.tr("pluginpacks.eingebaute_pakete_lassen_sich_nicht_2"));
     }
     if (custom.remove(id) == null) {
-      throw new UserException("Paket '" + id + "' gibt es nicht.");
+      throw new UserException(I18n.tr("pluginpacks.paket_gibt_es_nicht_2", "id", id));
     }
     save();
   }
@@ -220,7 +229,7 @@ public final class PluginPacks {
       id = id.substring(0, 32).replaceAll("-+$", "");
     }
     if (!ID.matcher(id).matches()) {
-      throw new UserException("Der Name braucht mindestens zwei Buchstaben oder Ziffern.");
+      throw new UserException(I18n.tr("pluginpacks.name_braucht_mindestens_zwei_buchstaben"));
     }
     return id;
   }
@@ -238,13 +247,13 @@ public final class PluginPacks {
           s = m.group(1);
         }
         if (!SLUG.matcher(s).matches()) {
-          throw new UserException("Kein Modrinth-Name: " + s);
+          throw new UserException(I18n.tr("pluginpacks.kein_modrinth_name", "s", s));
         }
         out.add(s.toLowerCase(Locale.ROOT));
       }
     }
     if (out.size() > 40) {
-      throw new UserException("Höchstens 40 Einträge je Paket.");
+      throw new UserException(I18n.tr("pluginpacks.hoechstens_40_eintraege_je_paket"));
     }
     return List.copyOf(out);
   }
@@ -291,7 +300,7 @@ public final class PluginPacks {
     public String text() {
       List<String> parts = new ArrayList<>();
       if (!added.isEmpty()) {
-        parts.add("neu: " + String.join(", ", added));
+        parts.add(I18n.tr("pluginpacks.neu", "join", String.join(", ", added)));
       }
       if (!updated.isEmpty()) {
         parts.add("aktualisiert: " + String.join(", ", updated));
@@ -300,9 +309,9 @@ public final class PluginPacks {
         parts.add("entfernt: " + String.join(", ", removed));
       }
       if (!skipped.isEmpty()) {
-        parts.add("übersprungen: " + String.join(", ", skipped));
+        parts.add(I18n.tr("pluginpacks.uebersprungen", "join", String.join(", ", skipped)));
       }
-      return parts.isEmpty() ? "alles aktuell" : String.join(" · ", parts);
+      return parts.isEmpty() ? I18n.tr("pluginpacks.alles_aktuell") : String.join(" · ", parts);
     }
   }
 
@@ -348,12 +357,12 @@ public final class PluginPacks {
         if (have != null && present.contains(have)) {
           continue;
         }
-        skipped.add(proj + " (Modrinth nicht erreichbar)");
+        skipped.add(I18n.tr("pluginpacks.modrinth_nicht_erreichbar", "proj", proj));
         continue;
       }
       if (r == null) {
-        skipped.add(proj + " (keine Version für " + (gameVersion == null ? String.join("/", loaders)
-            : gameVersion) + ")");
+        skipped.add(I18n.tr("pluginpacks.keine_version_fuer", "proj", proj, "value", (gameVersion == null ? String.join("/", loaders)
+            : gameVersion)));
         continue;
       }
       wanted.put(r.slug(), r);
@@ -454,7 +463,7 @@ public final class PluginPacks {
     source.download(r, tmp);
     if (r.sha1() != null && !r.sha1().equalsIgnoreCase(sha1(tmp))) {
       Files.deleteIfExists(tmp);
-      throw new IOException("Prüfsumme von " + r.file() + " stimmt nicht.");
+      throw new IOException(I18n.tr("pluginpacks.pruefsumme_von_stimmt_nicht", "file", r.file()));
     }
     Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
     return f;
@@ -539,7 +548,7 @@ public final class PluginPacks {
             HttpResponse.BodyHandlers.ofInputStream());
         if (res.statusCode() != 200) {
           res.body().close();
-          throw new IOException("Download von " + r.file() + ": HTTP " + res.statusCode());
+          throw new IOException(I18n.tr("pluginpacks.download_von_http", "file", r.file(), "statusCode", res.statusCode()));
         }
         try (InputStream in = res.body()) {
           Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);

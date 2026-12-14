@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.discord.DiscordBot;
 import de.oppermann.mcnet.docker.DockerClient;
 import de.oppermann.mcnet.util.UserException;
@@ -40,7 +41,7 @@ public final class UpdateService {
         if (v.label() != null) {
           s.options.put("packlabel", v.label().length() > 60 ? v.label().substring(0, 60) : v.label());
         }
-        progress.accept("Modpack-Version " + (v.label() == null ? v.id() : v.label()) + " wird festgehalten.");
+        progress.accept(I18n.tr("updateservice.modpack_version_wird_festgehalten", "value", (v.label() == null ? v.id() : v.label())));
       }
     } catch (IOException | RuntimeException e) {
       mgr.log.info(s.name + ": Pack-Version nicht ermittelbar (" + e.getMessage() + ") – aktualisiert sich selbst");
@@ -81,8 +82,7 @@ public final class UpdateService {
         updates.put(s.name, u);
         if (mgr.netState != null && !u.toId().equals(mgr.netState.updateNotified(s.name))) {
           mgr.netState.setUpdateNotified(s.name, u.toId());
-          mgr.emit("⬆️ Update für **" + s.name + "**: " + DiscordBot.md(u.from()) + " → " + DiscordBot.md(u.to())
-              + " – im Dashboard oder mit /mc update " + s.name, null);
+          mgr.emit(I18n.tr("updateservice.update_fuer_im_dashboard_oder", "name", s.name, "md", DiscordBot.md(u.from()), "md2", DiscordBot.md(u.to()), "name2", s.name), null);
         }
       } catch (IOException | RuntimeException e) {
         mgr.log.debug("Update-Prüfung " + s.name + ": " + e.getMessage());
@@ -98,12 +98,12 @@ public final class UpdateService {
     ManagedServer s = mgr.require(name);
     UpdateChecker.Update u = updates.get(s.name);
     if (u == null) {
-      throw new UserException("Für '" + s.name + "' ist kein Update bekannt. /mc updates prüft neu.");
+      throw new UserException(I18n.tr("updateservice.fuer_ist_kein_update_bekannt", "name", s.name));
     }
     boolean wasRunning = s.running;
-    CompletableFuture<Void> stopped = wasRunning ? mgr.lifecycle().stop(s.name, "Update auf " + u.to()) : CompletableFuture.completedFuture(null);
+    CompletableFuture<Void> stopped = wasRunning ? mgr.lifecycle().stop(s.name, I18n.tr("updateservice.update_auf", "to", u.to())) : CompletableFuture.completedFuture(null);
     return stopped.thenCompose(v -> mgr.runBusy(s.name, () -> {
-      progress.accept("Aktualisiere " + s.name + ": " + u.from() + " → " + u.to() + " …");
+      progress.accept(I18n.tr("updateservice.aktualisiere", "name", s.name, "from", u.from(), "to", u.to()));
       DockerClient docker = mgr.dockerOf(s);
       if (u.kind().equals("version")) {
         s.version = u.toId();
@@ -115,7 +115,7 @@ public final class UpdateService {
       docker.remove(s.container());
       docker.create(s.container(), mgr.containers().buildSpec(s, image, s.options), image);
       updates.remove(s.name);
-      mgr.emit("⬆️ **" + s.name + "** aktualisiert: " + DiscordBot.md(u.from()) + " → " + DiscordBot.md(u.to()), null);
+      mgr.emit(I18n.tr("updateservice.aktualisiert", "name", s.name, "md", DiscordBot.md(u.from()), "md2", DiscordBot.md(u.to())), null);
     })).thenCompose(v -> wasRunning ? mgr.lifecycle().ensureRunning(s.name).thenApply(x -> (Void) null)
         : CompletableFuture.completedFuture(null));
   }

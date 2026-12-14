@@ -3,6 +3,7 @@ package de.oppermann.mcnet.discord;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.moderation.AuditLog;
 import de.oppermann.mcnet.node.HostStats;
@@ -116,33 +117,30 @@ public final class DiscordBot {
     String cmd = a.length == 0 ? "" : a[0].toLowerCase(java.util.Locale.ROOT);
     String arg = a.length > 1 ? a[1].toLowerCase(java.util.Locale.ROOT) : null;
     switch (cmd) {
-      case "help", "hilfe" -> reply("**mcnet-Befehle:** `!status` · `!start <server>` · `!stop <server>` · "
-          + "`!restart <server> [sek]` · `!link <code>` · `!unlink`\nStart/Stop nur für verknüpfte Admins "
-          + "(im Spiel `/mc link`).");
+      case "help", "hilfe" -> reply(I18n.tr("discordbot.mcnet_befehle_status_start_stop"));
       case "status", "list" -> reply(shortStatus());
       case "link" -> {
         Map.Entry<String, Long> e = arg == null ? null : linkCodes.remove(arg);
         if (e == null || e.getValue() < System.currentTimeMillis()) {
-          reply("❌ Code ungültig oder abgelaufen. Im Spiel `/mc link` eingeben.");
+          reply(I18n.tr("discordbot.code_ungueltig_oder_abgelaufen_im"));
           return;
         }
         state.link(authorId, e.getKey());
-        reply("✅ " + md(authorName) + " ist jetzt mit **" + md(e.getKey()) + "** verknüpft"
-            + (adminCheck.test(e.getKey()) ? " (Admin)." : " (kein Admin – Start/Stop gehen nicht)."));
+        reply(I18n.tr("discordbot.ist_jetzt_mit_verknuepft", "md", md(authorName), "md2", md(e.getKey()), "value", (adminCheck.test(e.getKey()) ? I18n.tr("discordbot.admin") : I18n.tr("discordbot.kein_admin_start_stop_gehen"))));
       }
-      case "unlink" -> reply(state.unlink(authorId) ? "Verknüpfung entfernt." : "Du bist nicht verknüpft.");
+      case "unlink" -> reply(state.unlink(authorId) ? I18n.tr("discordbot.verknuepfung_entfernt") : I18n.tr("discordbot.du_bist_nicht_verknuepft"));
       case "start", "stop", "restart" -> {
         String mc = state.linkedMinecraftName(authorId);
         if (mc == null) {
-          reply("🔒 Erst verknüpfen: im Spiel `/mc link`, dann hier `!link <code>`.");
+          reply(I18n.tr("discordbot.erst_verknuepfen_im_spiel_mc"));
           return;
         }
         if (!adminCheck.test(mc)) {
-          reply("🔒 " + md(mc) + " ist kein Admin.");
+          reply(I18n.tr("discordbot.ist_kein_admin", "md", md(mc)));
           return;
         }
         if (arg == null) {
-          reply("Welcher Server? z. B. `!" + cmd + " de2`");
+          reply(I18n.tr("discordbot.welcher_server_z_b_de2", "cmd", cmd));
           return;
         }
         java.util.concurrent.CompletableFuture<?> f;
@@ -153,12 +151,12 @@ public final class DiscordBot {
         try {
           switch (cmd) {
             case "start" -> {
-              reply("⏳ Starte **" + md(arg) + "** …");
+              reply(I18n.tr("discordbot.starte", "md", md(arg)));
               f = mgr.lifecycle().ensureRunning(arg);
             }
             case "stop" -> {
-              reply("⏳ Stoppe **" + md(arg) + "** …");
-              f = mgr.lifecycle().stop(arg, "über Discord von " + mc);
+              reply(I18n.tr("discordbot.stoppe", "md", md(arg)));
+              f = mgr.lifecycle().stop(arg, I18n.tr("discordbot.ueber_discord_von", "mc", mc));
             }
             default -> {
               int sec = 30;
@@ -169,7 +167,7 @@ public final class DiscordBot {
                   // Standard
                 }
               }
-              f = mgr.schedules().restart(arg, sec, "über Discord von " + mc);
+              f = mgr.schedules().restart(arg, sec, I18n.tr("discordbot.ueber_discord_von", "mc", mc));
             }
           }
         } catch (UserException ex) {
@@ -182,20 +180,20 @@ public final class DiscordBot {
           }
         });
       }
-      default -> reply("Unbekannter Befehl – `!help`");
+      default -> reply(I18n.tr("discordbot.unbekannter_befehl_help"));
     }
   }
 
   private String shortStatus() {
-    StringBuilder b = new StringBuilder("**" + proxy.getAllPlayers().size() + " Spieler online**\n");
+    StringBuilder b = new StringBuilder(I18n.tr("discordbot.spieler_online", "size", proxy.getAllPlayers().size()));
     for (ManagedServer s : mgr.all()) {
-      String st = mgr.isPending(s.name) ? "🟡 startet" : s.running
-          ? "🟢 " + (s.registered == null ? 0 : s.registered.getPlayersConnected().size()) + " Spieler"
-          : "⚫ schläft";
+      String st = mgr.isPending(s.name) ? I18n.tr("discordbot.startet") : s.running
+          ? I18n.tr("discordbot.spieler", "value", (s.registered == null ? 0 : s.registered.getPlayersConnected().size()))
+          : I18n.tr("discordbot.schlaeft");
       b.append(st).append(" · **").append(md(s.name)).append("**\n");
     }
     if (mgr.all().isEmpty()) {
-      b.append("_Noch keine Server._");
+      b.append(I18n.tr("discordbot.noch_keine_server"));
     }
     return b.toString();
   }
@@ -244,7 +242,7 @@ public final class DiscordBot {
         p.load(r);
       }
     } catch (IOException e) {
-      return "discord.properties nicht lesbar: " + e.getMessage();
+      return I18n.tr("discordbot.discord_properties_nicht_lesbar", "message", e.getMessage());
     }
     token = p.getProperty("token", "").trim();
     chatChannel = p.getProperty("chat_channel", "").trim();
@@ -253,10 +251,10 @@ public final class DiscordBot {
     bridgeChat = Boolean.parseBoolean(p.getProperty("bridge_chat", "true").trim());
     statusMessageId = state.discordStatusMessage();
     if (!Boolean.parseBoolean(p.getProperty("enabled", "false").trim())) {
-      return "Discord ist aus (enabled=false in " + configFile + ").";
+      return I18n.tr("discordbot.discord_ist_aus_enabled_false", "configFile", configFile);
     }
     if (token.isEmpty() || !chatChannel.matches("\\d{5,25}") || !statusChannel.matches("\\d{5,25}")) {
-      return "Token oder Kanal-ID fehlt/ungültig in " + configFile;
+      return I18n.tr("discordbot.token_oder_kanal_id_fehlt", "configFile", configFile);
     }
     enabled = true;
     exec.execute(this::init);
@@ -284,7 +282,7 @@ public final class DiscordBot {
     if (!enabled) {
       return "aus";
     }
-    return lastError == null ? "verbunden (Bot-ID " + botUserId + ")" : "Fehler: " + lastError;
+    return lastError == null ? I18n.tr("discordbot.verbunden_bot_id", "botUserId", botUserId) : I18n.tr("discordbot.fehler", "lastError", lastError);
   }
 
   public void shutdown() {
@@ -319,9 +317,9 @@ public final class DiscordBot {
         continue;
       }
       if (r.statusCode() / 100 != 2) {
-        String msg = r.statusCode() == 401 ? "Token ungültig"
-            : r.statusCode() == 403 ? "keine Rechte im Kanal (Lesen/Schreiben/Verlauf/Links einbetten)"
-            : r.statusCode() == 404 ? "Kanal oder Nachricht nicht gefunden" : "HTTP " + r.statusCode();
+        String msg = r.statusCode() == 401 ? I18n.tr("discordbot.token_ungueltig")
+            : r.statusCode() == 403 ? I18n.tr("discordbot.keine_rechte_im_kanal_lesen")
+            : r.statusCode() == 404 ? I18n.tr("discordbot.kanal_oder_nachricht_nicht_gefunden") : "HTTP " + r.statusCode();
         throw new IOException(msg + " (" + method + " " + path.replaceAll("\\?.*", "") + ")");
       }
       return r.body();
@@ -422,7 +420,7 @@ public final class DiscordBot {
                 gn0 != null ? gn0.toString() : String.valueOf(author.get("username")), raw);
           } catch (RuntimeException ex) {
             log.warn("Discord-Befehl fehlgeschlagen: " + ex, ex);
-            reply("❌ Interner Fehler: " + md(String.valueOf(ex.getMessage())));
+            reply(I18n.tr("discordbot.interner_fehler", "md", md(String.valueOf(ex.getMessage()))));
           }
           continue;
         }
@@ -460,8 +458,7 @@ public final class DiscordBot {
   }
 
   private void broadcastFromDiscord(String name, String text) {
-    String line = "<dark_gray>[</dark_gray><blue>Discord</blue><dark_gray>]</dark_gray> <white>"
-        + Msg.esc(name) + "</white><gray>:</gray> " + Msg.esc(text);
+    String line = I18n.tr("discordbot.discord", "name", Msg.esc(name), "text", Msg.esc(text));
     for (Player p : proxy.getAllPlayers()) {
       String srv = NetworkChat.serverOf(p);
       NetworkChat nc = networkChat;
@@ -505,7 +502,7 @@ public final class DiscordBot {
     StringBuilder d = new StringBuilder();
     Optional<RegisteredServer> lobby = proxy.getServer(mgr.settings().lobbyServer());
     d.append("🏠 **Lobby** · ").append(lobby.map(l -> l.getPlayersConnected().size()).orElse(0))
-        .append(" Spieler\n");
+        .append(I18n.tr("discordbot.spieler_2"));
     int running = 0;
     for (ManagedServer s : mgr.all()) {
       String icon;
@@ -516,11 +513,11 @@ public final class DiscordBot {
       } else if (s.running) {
         icon = "🟢";
         int n = s.registered == null ? 0 : s.registered.getPlayersConnected().size();
-        text = n + " Spieler";
+        text = I18n.tr("discordbot.spieler_3", "n", n);
         running++;
       } else {
         icon = "⚫";
-        text = "schläft";
+        text = I18n.tr("discordbot.schlaeft_2");
       }
       String type = s.pack != null ? "Modpack (" + s.loader + " " + s.version + ")" : s.type.id() + " " + s.version;
       String use = HealthWatch.usageText(s);
@@ -528,11 +525,11 @@ public final class DiscordBot {
           .append(" · ").append(md(type)).append(use.isEmpty() ? "" : " · " + use).append('\n');
     }
     if (mgr.all().isEmpty()) {
-      d.append("_Noch keine Server._\n");
+      d.append(I18n.tr("discordbot.noch_keine_server_2"));
     }
     HostStats.Mem hm = HostStats.memory();
     if (hm != null) {
-      d.append("\n💾 Server-RAM: ").append(HostStats.gb(hm.availableMb())).append(" frei von ")
+      d.append(I18n.tr("discordbot.server_ram")).append(HostStats.gb(hm.availableMb())).append(I18n.tr("discordbot.frei_von"))
           .append(HostStats.gb(hm.totalMb()));
     }
     String addr = state.address();
@@ -540,10 +537,10 @@ public final class DiscordBot {
       d.append("\nAdresse: `").append(addr).append('`');
     }
     Map<String, Object> e = new LinkedHashMap<>();
-    e.put("title", "mcnet – " + proxy.getAllPlayers().size() + " Spieler online");
+    e.put("title", I18n.tr("discordbot.mcnet_spieler_online", "size", proxy.getAllPlayers().size()));
     e.put("description", d.toString());
     e.put("color", running > 0 ? 0x2ecc71 : 0x95a5a6);
-    e.put("footer", Map.of("text", running + " von max. " + mgr.settings().maxRunning() + " Servern laufen"));
+    e.put("footer", Map.of("text", I18n.tr("discordbot.von_max_servern_laufen", "running", running, "maxRunning", mgr.settings().maxRunning())));
     e.put("timestamp", Instant.now().toString());
     return e;
   }

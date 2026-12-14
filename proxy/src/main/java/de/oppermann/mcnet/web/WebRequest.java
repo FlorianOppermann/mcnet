@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.web;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
@@ -52,11 +53,11 @@ public final class WebRequest {
 
   Map<String, Object> json() throws IOException {
     if (length > MAX_JSON) {
-      throw new UserException("Anfrage zu groß.");
+      throw new UserException(I18n.tr("webrequest.anfrage_zu_gross"));
     }
     byte[] b = body.readNBytes(MAX_JSON + 1);
     if (b.length > MAX_JSON) {
-      throw new UserException("Anfrage zu groß.");
+      throw new UserException(I18n.tr("webrequest.anfrage_zu_gross"));
     }
     return b.length == 0 ? new LinkedHashMap<>() : Json.obj(Json.parse(new String(b, StandardCharsets.UTF_8)));
   }

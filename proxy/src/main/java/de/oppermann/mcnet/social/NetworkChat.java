@@ -5,6 +5,7 @@ import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.event.player.PlayerChatEvent;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.discord.DiscordBot;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.Msg;
@@ -124,8 +125,8 @@ public final class NetworkChat {
 
   private void whisper(Player from, Player to, String text) {
     String t = Msg.esc(text);
-    to.sendRichMessage("<gray>[<aqua>" + from.getUsername() + "</aqua> → dir]</gray> <white>" + t);
-    from.sendRichMessage("<gray>[du → <aqua>" + to.getUsername() + "</aqua>]</gray> <white>" + t);
+    to.sendRichMessage(I18n.tr("networkchat.dir", "username", from.getUsername(), "t", t));
+    from.sendRichMessage(I18n.tr("networkchat.du", "username", to.getUsername(), "t", t));
     lastPartner.put(from.getUniqueId(), to.getUniqueId());
     lastPartner.put(to.getUniqueId(), from.getUniqueId());
   }
@@ -138,11 +139,11 @@ public final class NetworkChat {
         CommandSource src = inv.source();
         String[] a = inv.arguments();
         if (!(src instanceof Player p)) {
-          src.sendRichMessage("Nur für Spieler.");
+          src.sendRichMessage(I18n.tr("networkchat.nur_fuer_spieler"));
           return;
         }
         if (a.length < 2) {
-          p.sendRichMessage(Msg.error("Benutzung: /msg \\<spieler> \\<nachricht>"));
+          p.sendRichMessage(Msg.error(I18n.tr("networkchat.benutzung_msg")));
           return;
         }
         String muted = muteCheck.apply(p);
@@ -152,7 +153,7 @@ public final class NetworkChat {
         }
         Optional<Player> to = proxy.getPlayer(a[0]);
         if (to.isEmpty()) {
-          p.sendRichMessage(Msg.error(Msg.esc(a[0]) + " ist nicht online."));
+          p.sendRichMessage(Msg.error(I18n.tr("networkchat.ist_nicht_online", "value", Msg.esc(a[0]))));
           return;
         }
         whisper(p, to.get(), String.join(" ", java.util.Arrays.copyOfRange(a, 1, a.length)));
@@ -172,7 +173,7 @@ public final class NetworkChat {
       @Override
       public void execute(Invocation inv) {
         if (!(inv.source() instanceof Player p)) {
-          inv.source().sendRichMessage("Nur für Spieler.");
+          inv.source().sendRichMessage(I18n.tr("networkchat.nur_fuer_spieler"));
           return;
         }
         String[] a = inv.arguments();
@@ -185,11 +186,11 @@ public final class NetworkChat {
         Optional<Player> to = partner == null ? Optional.empty()
             : proxy.getAllPlayers().stream().filter(x -> x.getUniqueId().equals(partner)).findFirst();
         if (to.isEmpty()) {
-          p.sendRichMessage(Msg.error("Niemand zum Antworten (oder nicht mehr online)."));
+          p.sendRichMessage(Msg.error(I18n.tr("networkchat.niemand_zum_antworten_oder_nicht")));
           return;
         }
         if (a.length == 0) {
-          p.sendRichMessage(Msg.error("Benutzung: /r \\<nachricht>"));
+          p.sendRichMessage(Msg.error(I18n.tr("networkchat.benutzung_r")));
           return;
         }
         whisper(p, to.get(), String.join(" ", a));
@@ -203,7 +204,7 @@ public final class NetworkChat {
       @Override
       public void execute(Invocation inv) {
         if (!(inv.source() instanceof Player p)) {
-          inv.source().sendRichMessage("Nur für Spieler.");
+          inv.source().sendRichMessage(I18n.tr("networkchat.nur_fuer_spieler"));
           return;
         }
         String[] a = inv.arguments();
@@ -211,11 +212,10 @@ public final class NetworkChat {
             : !localOnly.contains(p.getUniqueId());
         if (local) {
           localOnly.add(p.getUniqueId());
-          p.sendRichMessage(Msg.info("Du siehst jetzt nur noch den Chat deines Servers. "
-              + "Zurück mit <aqua>/chat global</aqua>."));
+          p.sendRichMessage(Msg.info(I18n.tr("networkchat.du_siehst_jetzt_nur_noch")));
         } else {
           localOnly.remove(p.getUniqueId());
-          p.sendRichMessage(Msg.info("Du siehst wieder den Chat aus dem ganzen Netzwerk."));
+          p.sendRichMessage(Msg.info(I18n.tr("networkchat.du_siehst_wieder_den_chat")));
         }
       }
 
@@ -234,18 +234,17 @@ public final class NetworkChat {
         CommandSource src = inv.source();
         String[] a = inv.arguments();
         if (a.length != 1) {
-          src.sendRichMessage(Msg.error("Benutzung: /find \\<spieler>"));
+          src.sendRichMessage(Msg.error(I18n.tr("networkchat.benutzung_find")));
           return;
         }
         Optional<Player> p = proxy.getPlayer(a[0]);
         String where = p.map(NetworkChat::serverOf).orElse(null);
         if (p.isEmpty()) {
-          src.sendRichMessage(Msg.info(Msg.esc(a[0]) + " ist nicht online."));
+          src.sendRichMessage(Msg.info(I18n.tr("networkchat.ist_nicht_online", "value", Msg.esc(a[0]))));
         } else if (where == null) {
-          src.sendRichMessage(Msg.info(p.get().getUsername() + " verbindet sich gerade."));
+          src.sendRichMessage(Msg.info(I18n.tr("networkchat.verbindet_sich_gerade", "username", p.get().getUsername())));
         } else {
-          src.sendRichMessage(Msg.info(p.get().getUsername() + " ist auf <aqua>" + Msg.esc(where)
-              + "</aqua> <click:run_command:'/server " + where + "'><green>[hin]</green></click>"));
+          src.sendRichMessage(Msg.info(I18n.tr("networkchat.ist_auf_hin", "username", p.get().getUsername(), "where", Msg.esc(where), "where2", where)));
         }
       }
 

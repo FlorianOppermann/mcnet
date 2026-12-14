@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.map;
 
+import de.oppermann.mcnet.common.I18n;
 import java.io.DataInput;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -40,7 +41,7 @@ final class NbtReader {
   static Map<String, Object> readRoot(DataInput in, Set<String> keep) throws IOException {
     int type = in.readUnsignedByte();
     if (type != COMPOUND) {
-      throw new IOException("NBT: Root ist kein Compound (" + type + ")");
+      throw new IOException(I18n.tr("nbtreader.nbt_root_ist_kein_compound", "type", type));
     }
     in.readUTF(); // Name, meist leer
     return compound(in, 0, keep);
@@ -48,7 +49,7 @@ final class NbtReader {
 
   private static Map<String, Object> compound(DataInput in, int depth, Set<String> keep) throws IOException {
     if (depth > MAX_DEPTH) {
-      throw new IOException("NBT zu tief verschachtelt");
+      throw new IOException(I18n.tr("nbtreader.nbt_zu_tief_verschachtelt"));
     }
     Map<String, Object> m = new HashMap<>();
     while (true) {
@@ -103,13 +104,13 @@ final class NbtReader {
         }
         yield a;
       }
-      default -> throw new IOException("NBT: unbekannter Typ " + type);
+      default -> throw new IOException(I18n.tr("nbtreader.nbt_unbekannter_typ", "type", type));
     };
   }
 
   private static void skip(DataInput in, int type, int depth) throws IOException {
     if (depth > MAX_DEPTH) {
-      throw new IOException("NBT zu tief verschachtelt");
+      throw new IOException(I18n.tr("nbtreader.nbt_zu_tief_verschachtelt"));
     }
     switch (type) {
       case BYTE -> in.skipBytes(1);
@@ -137,14 +138,14 @@ final class NbtReader {
       }
       case INT_ARRAY -> skipFully(in, len(in) * 4L);
       case LONG_ARRAY -> skipFully(in, len(in) * 8L);
-      default -> throw new IOException("NBT: unbekannter Typ " + type);
+      default -> throw new IOException(I18n.tr("nbtreader.nbt_unbekannter_typ", "type", type));
     }
   }
 
   private static int len(DataInput in) throws IOException {
     int n = in.readInt();
     if (n < 0 || n > MAX_ARRAY) {
-      throw new IOException("NBT: ungültige Länge " + n);
+      throw new IOException(I18n.tr("nbtreader.nbt_ungueltige_laenge", "n", n));
     }
     return n;
   }

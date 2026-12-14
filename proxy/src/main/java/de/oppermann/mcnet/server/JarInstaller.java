@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,16 +33,19 @@ public final class JarInstaller {
 
   /** Wie der Server ins Netzwerk eingebunden wird. */
   public enum Kind {
-    PAPER("paper", "Paper-basiert – läuft über das Netzwerk"),
-    FABRIC("fabric", "Fabric – läuft über das Netzwerk (FabricProxy-Lite wird ergänzt)"),
-    DIRECT("direct", "ohne Proxy-Unterstützung – Spieler verbinden sich direkt über einen eigenen Port");
+    PAPER("paper"),
+    FABRIC("fabric"),
+    DIRECT("direct");
 
     public final String id;
-    public final String label;
 
-    Kind(String id, String label) {
+    Kind(String id) {
       this.id = id;
-      this.label = label;
+    }
+
+    /** Beschreibung in der aktuellen Sprache. */
+    public String label() {
+      return I18n.tr("jarinstaller.kind." + id);
     }
 
     static Kind of(String id) {
@@ -69,13 +73,13 @@ public final class JarInstaller {
   /** jar=… prüfen: https-Link oder upload:&lt;id&gt; aus dem Dashboard. */
   public static void check(String jar) {
     if (jar == null || jar.isBlank()) {
-      throw new UserException("Eigene Jar: jar=https://… angeben oder im Dashboard hochladen.");
+      throw new UserException(I18n.tr("jarinstaller.eigene_jar_jar_https_angeben"));
     }
     if (UPLOAD.matcher(jar).matches()) {
       return;
     }
     if (!jar.startsWith("https://") || jar.length() > 500 || jar.chars().anyMatch(c -> c <= ' ' || c == '"' || c == '\'')) {
-      throw new UserException("jar= muss ein https-Link auf eine .jar sein.");
+      throw new UserException(I18n.tr("jarinstaller.jar_muss_https_link_auf"));
     }
   }
 
@@ -111,11 +115,11 @@ public final class JarInstaller {
         return new Info(Kind.DIRECT, version, "Vanilla");
       }
       if (z.getEntry("META-INF/MANIFEST.MF") == null) {
-        throw new UserException("Das ist keine ausführbare Jar (kein Manifest).");
+        throw new UserException(I18n.tr("jarinstaller.ist_keine_ausfuehrbare_jar_kein"));
       }
       return new Info(Kind.DIRECT, version, "unbekannt");
     } catch (java.util.zip.ZipException e) {
-      throw new UserException("Die Datei ist keine gültige .jar.");
+      throw new UserException(I18n.tr("jarinstaller.datei_ist_keine_gueltige_jar"));
     }
   }
 
@@ -166,7 +170,7 @@ public final class JarInstaller {
     }
     if (n == 0) {
       Files.deleteIfExists(tmp);
-      throw new UserException("Leere Datei.");
+      throw new UserException(I18n.tr("jarinstaller.leere_datei"));
     }
     Files.move(tmp, stageDir.resolve(id + ".jar"), StandardCopyOption.REPLACE_EXISTING);
     return id;
@@ -179,7 +183,7 @@ public final class JarInstaller {
     }
     Path p = stageDir.resolve(m.group(1) + ".jar");
     if (!Files.exists(p)) {
-      throw new UserException("Hochgeladene Jar nicht mehr da (Uploads gelten 24 Stunden) – bitte erneut hochladen.");
+      throw new UserException(I18n.tr("jarinstaller.hochgeladene_jar_nicht_mehr_da"));
     }
     return p;
   }
@@ -206,7 +210,7 @@ public final class JarInstaller {
       while ((r = in.read(buf)) > 0) {
         total += r;
         if (total > max) {
-          throw new UserException("Die Jar ist zu groß (max. " + (max / 1048576) + " MB).");
+          throw new UserException(I18n.tr("jarinstaller.jar_ist_zu_gross_max", "value", (max / 1048576)));
         }
         out.write(buf, 0, r);
       }
@@ -221,7 +225,7 @@ public final class JarInstaller {
     if (staged != null) {
       return staged;
     }
-    progress.accept("Lade die Server-Jar herunter …");
+    progress.accept(I18n.tr("jarinstaller.lade_server_jar_herunter"));
     Path tmp = Files.createTempFile("mcnet-jar-", ".jar");
     try {
       HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
@@ -231,7 +235,7 @@ public final class JarInstaller {
           HttpResponse.BodyHandlers.ofInputStream());
       if (res.statusCode() != 200) {
         res.body().close();
-        throw new UserException("Download der Jar fehlgeschlagen (HTTP " + res.statusCode() + ").");
+        throw new UserException(I18n.tr("jarinstaller.download_jar_fehlgeschlagen_http", "statusCode", res.statusCode()));
       }
       copyLimited(res.body(), tmp, MAX_BYTES);
       return tmp;
@@ -244,7 +248,7 @@ public final class JarInstaller {
       if (e instanceof UserException ue) {
         throw ue;
       }
-      throw new UserException("Download der Jar fehlgeschlagen: " + e.getMessage());
+      throw new UserException(I18n.tr("jarinstaller.download_jar_fehlgeschlagen", "message", e.getMessage()));
     }
   }
 }

@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.stats;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.util.UserException;
 import java.util.HashMap;
 import java.util.List;
@@ -12,20 +13,20 @@ public final class Metrics {
   static final String PLAYTIME = "playtime";
 
   static final List<Metric> METRICS = List.of(
-      new Metric(PLAYTIME, "Spielzeit", "time"),
-      new Metric("mob_kills", "Mob-Kills", "n"),
-      new Metric("player_kills", "Spieler-Kills", "n"),
-      new Metric("deaths", "Tode", "n"),
-      new Metric("mined", "Abgebaute Blöcke", "n"),
-      new Metric("ores", "Erze abgebaut", "n"),
-      new Metric("placed", "Platzierte Blöcke", "n"),
-      new Metric("distance", "Strecke gesamt", "cm"),
-      new Metric("walk", "zu Fuß", "cm"),
-      new Metric("swim", "geschwommen", "cm"),
-      new Metric("elytra", "mit Elytra", "cm"),
-      new Metric("boat", "mit dem Boot", "cm"),
-      new Metric("ride", "geritten & gefahren", "cm"),
-      new Metric("advancements", "Fortschritte", "n"));
+      new Metric(PLAYTIME, "time"),
+      new Metric("mob_kills", "n"),
+      new Metric("player_kills", "n"),
+      new Metric("deaths", "n"),
+      new Metric("mined", "n"),
+      new Metric("ores", "n"),
+      new Metric("placed", "n"),
+      new Metric("distance", "cm"),
+      new Metric("walk", "cm"),
+      new Metric("swim", "cm"),
+      new Metric("elytra", "cm"),
+      new Metric("boat", "cm"),
+      new Metric("ride", "cm"),
+      new Metric("advancements", "n"));
 
   /** Wechseln sich auf der Bestenliste in der Lobby ab. */
   public static final List<String> BOARD = List.of(PLAYTIME, "mob_kills", "mined", "distance", "advancements", "deaths",
@@ -52,9 +53,9 @@ public final class Metrics {
     }
     m.put("zeit", PLAYTIME);
     m.put("mobs", "mob_kills");
-    m.put("blöcke", "mined");
+    m.put(I18n.tr("metrics.bloecke"), "mined");
     m.put("bloecke", "mined");
-    m.put("fuß", "walk");
+    m.put(I18n.tr("metrics.fuss"), "walk");
     m.put("km", "distance");
     return m;
   }
@@ -71,7 +72,7 @@ public final class Metrics {
         return m;
       }
     }
-    throw new UserException("Unbekannter Wert '" + id + "'. Möglich: " + String.join(", ", ALIASES));
+    throw new UserException(I18n.tr("metrics.unbekannter_wert_moeglich", "id", id, "join", String.join(", ", ALIASES)));
   }
 
   public static String format(Metric m, long v) {

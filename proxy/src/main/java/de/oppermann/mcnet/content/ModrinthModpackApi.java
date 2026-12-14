@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.content;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.server.ModpackInstaller;
 import java.io.IOException;
@@ -152,7 +153,7 @@ public final class ModrinthModpackApi implements ModpackCreator.Api {
         return null;
       }
       if (res.statusCode() != 200) {
-        throw new IOException("HTTP " + res.statusCode() + " von " + URI.create(url).getHost());
+        throw new IOException(I18n.tr("modrinthmodpackapi.http_von", "statusCode", res.statusCode(), "host", URI.create(url).getHost()));
       }
       return res.body();
     } catch (InterruptedException e) {

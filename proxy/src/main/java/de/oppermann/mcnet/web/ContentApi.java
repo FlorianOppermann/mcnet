@@ -1,6 +1,7 @@
 package de.oppermann.mcnet.web;
 
 import de.oppermann.mcnet.backup.BackupService;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.content.ModpackCreator;
 import de.oppermann.mcnet.content.PluginPacks;
@@ -27,7 +28,7 @@ final class ContentApi {
   WebResponse gameStatsApi(WebRequest req) throws IOException {
     GameStats gs = web.gameStats;
     if (gs == null) {
-      return WebResponse.error(503, "Spielerstatistik ist noch nicht bereit.");
+      return WebResponse.error(503, I18n.tr("contentapi.spielerstatistik_ist_noch_nicht_bereit"));
     }
     if (req.method.equals("POST")) {
       Map<String, Object> b = req.json();
@@ -55,7 +56,7 @@ final class ContentApi {
   WebResponse backups(WebRequest req) throws IOException {
     BackupService b = web.mgr.backups();
     if (b == null) {
-      return WebResponse.error(503, "Backups sind noch nicht bereit.");
+      return WebResponse.error(503, I18n.tr("contentapi.backups_sind_noch_nicht_bereit"));
     }
     String name = req.q("server");
     if (name == null || name.isBlank()) {
@@ -73,7 +74,7 @@ final class ContentApi {
   WebResponse packs(WebRequest req) throws IOException {
     PluginPacks pk = web.mgr.packs();
     if (pk == null) {
-      return WebResponse.error(503, "Pakete sind noch nicht bereit.");
+      return WebResponse.error(503, I18n.tr("contentapi.pakete_sind_noch_nicht_bereit"));
     }
     if (req.method.equals("POST")) {
       Map<String, Object> b = req.json();
@@ -119,7 +120,7 @@ final class ContentApi {
   WebResponse modpack(WebRequest req) throws IOException {
     ModpackCreator mp = web.modpacks;
     if (mp == null) {
-      return WebResponse.error(503, "Modpack-Ersteller ist noch nicht bereit.");
+      return WebResponse.error(503, I18n.tr("contentapi.modpack_ersteller_ist_noch_nicht"));
     }
     ManagedServer s = web.serverApi.server(req);
     switch (req.method) {
@@ -175,7 +176,7 @@ final class ContentApi {
         return WebResponse.json(out);
       }
       default -> {
-        return WebResponse.error(405, "Methode nicht erlaubt.");
+        return WebResponse.error(405, I18n.tr("contentapi.methode_nicht_erlaubt"));
       }
     }
   }

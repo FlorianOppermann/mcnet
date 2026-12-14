@@ -1,6 +1,7 @@
 package de.oppermann.mcnet.web;
 
 import de.oppermann.mcnet.command.McCommand;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.content.ModpackCreator;
 import de.oppermann.mcnet.lobby.LobbyBridge;
@@ -172,7 +173,7 @@ public final class Web {
           res = WebResponse.error(400, ue.getMessage());
         } else {
           log.warn("Dashboard-Fehler bei " + req.method + " " + req.path, e);
-          res = WebResponse.error(500, "Interner Fehler: " + e.getMessage());
+          res = WebResponse.error(500, I18n.tr("web.interner_fehler", "message", e.getMessage()));
         }
       }
       HttpCodec.write(c.getOutputStream(), res);
@@ -202,7 +203,7 @@ public final class Web {
         return gs.web().servePublic(p, req.query);
       }
       return m != null && (p.equals("/map") || p.startsWith("/map/")) ? m.handle(req, true)
-          : WebResponse.error(404, "Nicht gefunden");
+          : WebResponse.error(404, I18n.tr("web.nicht_gefunden"));
     }
     if (m != null && (p.equals("/map") || p.startsWith("/map/"))) {
       return m.handle(req, false);
@@ -211,7 +212,7 @@ public final class Web {
       return staticFile(p);
     }
     if (!p.startsWith("/api/")) {
-      return WebResponse.error(404, "Nicht gefunden");
+      return WebResponse.error(404, I18n.tr("web.nicht_gefunden"));
     }
     // Schutz vor Cross-Site-Anfragen: eigener Header, den fremde Seiten nicht setzen dürfen
     if (!req.method.equals("GET") && !"1".equals(req.header("x-mcnet"))) {
@@ -223,7 +224,7 @@ public final class Web {
         String name = accounts.register(Json.str(b, "code"), Json.str(b, "password"));
         if (!mc.isAdminName(name)) {
           accounts.remove(name);
-          return WebResponse.error(403, name + " ist kein Admin.");
+          return WebResponse.error(403, I18n.tr("web.ist_kein_admin", "name", name));
         }
         log.info("Dashboard-Konto für " + name + " angelegt");
         rec(name, "web register", null, null);
@@ -235,7 +236,7 @@ public final class Web {
         String name = accounts.session(token);
         if (!mc.isAdminName(name)) {
           accounts.logout(token);
-          return WebResponse.error(403, name + " ist kein Admin mehr.");
+          return WebResponse.error(403, I18n.tr("web.ist_kein_admin_mehr", "name", name));
         }
         log.info("Dashboard-Anmeldung: " + name + " (" + req.ip() + ")");
         rec(name, "web login", null, req.ip());
@@ -253,11 +254,11 @@ public final class Web {
     }
     String user = accounts.session(req.cookie(COOKIE));
     if (user == null) {
-      return WebResponse.error(401, "Bitte anmelden.");
+      return WebResponse.error(401, I18n.tr("web.bitte_anmelden"));
     }
     if (!mc.isAdminName(user)) {
       accounts.logout(req.cookie(COOKIE));
-      return WebResponse.error(403, "Kein Admin mehr.");
+      return WebResponse.error(403, I18n.tr("web.kein_admin_mehr"));
     }
     req.user = user;
     return switch (p) {
@@ -289,14 +290,14 @@ public final class Web {
   private PerformanceMonitor monitor() {
     PerformanceMonitor m = monitor;
     if (m == null) {
-      throw new UserException("Leistungsüberwachung ist aus.");
+      throw new UserException(I18n.tr("web.leistungsueberwachung_ist_aus"));
     }
     return m;
   }
 
   private WebResponse perfConfig(WebRequest req) throws IOException {
     if (!req.method.equals("POST")) {
-      return WebResponse.error(405, "Nur POST");
+      return WebResponse.error(405, I18n.tr("web.nur_post"));
     }
     String summary = monitor().setConfig(req.json());
     rec(req.user, "perf alerts", null, summary);
@@ -359,11 +360,11 @@ public final class Web {
   private WebResponse staticFile(String path) throws IOException {
     String f = STATIC.get(path);
     if (f == null) {
-      return WebResponse.error(404, "Nicht gefunden");
+      return WebResponse.error(404, I18n.tr("web.nicht_gefunden"));
     }
     try (InputStream in = Web.class.getResourceAsStream("/web/" + f)) {
       if (in == null) {
-        return WebResponse.error(404, "Nicht gefunden");
+        return WebResponse.error(404, I18n.tr("web.nicht_gefunden"));
       }
       WebResponse r = new WebResponse();
       r.body = in.readAllBytes();

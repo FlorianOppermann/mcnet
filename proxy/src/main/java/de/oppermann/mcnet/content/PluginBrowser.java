@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.content;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.server.JarInstaller;
@@ -101,8 +102,7 @@ public final class PluginBrowser {
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     }
-    throw new UserException("Die genaue Version von " + s.name + " ist noch unbekannt – "
-        + "den Server einmal starten, dann klappt es.");
+    throw new UserException(I18n.tr("pluginbrowser.genaue_version_von_ist_noch", "name", s.name));
   }
 
   public static List<Hit> search(String query, ManagedServer s, String gameVersion)
@@ -148,7 +148,7 @@ public final class PluginBrowser {
 
   public static boolean remove(ServerFiles fs, ManagedServer s, String file) throws IOException {
     if (!file.matches("[A-Za-z0-9_.+\\-\\[\\]() ]{1,200}\\.jar")) {
-      throw new UserException("Ungültiger Dateiname.");
+      throw new UserException(I18n.tr("pluginbrowser.ungueltiger_dateiname"));
     }
     String rel = s.name + "/" + folder(s) + "/" + file;
     if (!fs.exists(rel)) {

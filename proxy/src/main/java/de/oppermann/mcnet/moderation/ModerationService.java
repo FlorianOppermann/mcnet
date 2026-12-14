@@ -5,6 +5,7 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import de.oppermann.mcnet.command.McCommand;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.discord.DiscordBot;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
@@ -87,13 +88,13 @@ public final class ModerationService {
   /** "bis 18:00", "bis 12.12. 18:00" oder "bis auf Weiteres". */
   public String until(long t) {
     if (t <= 0) {
-      return "bis auf Weiteres";
+      return I18n.tr("moderationservice.bis_auf_weiteres");
     }
     ZonedDateTime z = Instant.ofEpochMilli(t).atZone(zone());
     ZonedDateTime now = ZonedDateTime.now(zone());
     String time = z.format(DateTimeFormatter.ofPattern("HH:mm"));
-    return z.toLocalDate().equals(now.toLocalDate()) ? "bis " + time
-        : "bis " + z.format(DateTimeFormatter.ofPattern("dd.MM.")) + " " + time;
+    return z.toLocalDate().equals(now.toLocalDate()) ? I18n.tr("moderationservice.bis", "time", time)
+        : I18n.tr("moderationservice.bis_2", "ofPattern", z.format(DateTimeFormatter.ofPattern("dd.MM.")), "time", time);
   }
 
   public String date(long t) {
@@ -141,17 +142,14 @@ public final class ModerationService {
     long now = System.currentTimeMillis();
     if (a.length < 2 || a[1].equalsIgnoreCase("status") || a[1].equalsIgnoreCase("list")) {
       NetworkState.Maint net = state.maintenance(null);
-      src.sendRichMessage(Msg.info("Netzwerk: " + (net == null ? "<green>offen</green>"
-          : "<red>Wartung</red> <white>" + until(net.until()) + "</white>"
-              + (net.reason() == null ? "" : " · " + Msg.esc(net.reason())))));
+      src.sendRichMessage(Msg.info(I18n.tr("moderationservice.netzwerk", "value", (net == null ? I18n.tr("moderationservice.offen")
+          : I18n.tr("moderationservice.wartung", "until", until(net.until()), "value", (net.reason() == null ? "" : " · " + Msg.esc(net.reason())))))));
       var servers = state.serverMaintenance();
       if (servers.isEmpty()) {
-        src.sendRichMessage(Msg.info("Keine Server in Wartung."));
+        src.sendRichMessage(Msg.info(I18n.tr("moderationservice.keine_server_in_wartung")));
       }
-      servers.forEach((name, m) -> src.sendRichMessage(" <red>⚠</red> <white>" + name + "</white> <gray>"
-          + until(m.until()) + (m.reason() == null ? "" : " · " + Msg.esc(m.reason())) + "</gray>"));
-      src.sendRichMessage(Msg.info("<click:suggest_command:'/mc maintenance on '><aqua>/mc maintenance on [18:00|2h] [grund]</aqua></click> "
-          + "oder <aqua>/mc maintenance \\<server> on …</aqua>"));
+      servers.forEach((name, m) -> src.sendRichMessage(I18n.tr("moderationservice.text", "name", name, "until", until(m.until()), "value", (m.reason() == null ? "" : " · " + Msg.esc(m.reason())))));
+      src.sendRichMessage(Msg.info(I18n.tr("moderationservice.mc_maintenance_on_18_00")));
       return;
     }
     String server = null;
@@ -161,29 +159,29 @@ public final class ModerationService {
       server = first;
       if (mgr.get(server) == null) {
         if (server.equals(mgr.settings().lobbyServer())) {
-          throw new UserException("Für die Lobby gilt die Wartung des ganzen Netzwerks: /mc maintenance on");
+          throw new UserException(I18n.tr("moderationservice.fuer_lobby_gilt_wartung_des"));
         }
-        throw new UserException("Server '" + server + "' gibt es nicht.");
+        throw new UserException(I18n.tr("moderationservice.server_gibt_es_nicht", "server", server));
       }
       opIdx = 2;
     }
     if (a.length <= opIdx) {
-      throw new UserException("Benutzung: /mc maintenance " + (server == null ? "" : server + " ") + "on|off [18:00|2h] [grund]");
+      throw new UserException(I18n.tr("moderationservice.benutzung_mc_maintenance_on_off", "value", (server == null ? "" : server + " ")));
     }
     String op = a[opIdx].toLowerCase(Locale.ROOT);
     boolean on = op.equals("on") || op.equals("an");
     if (!on && !op.equals("off") && !op.equals("aus")) {
-      throw new UserException("on oder off?");
+      throw new UserException(I18n.tr("moderationservice.on_oder_off"));
     }
-    String what = server == null ? "Das Netzwerk" : server;
+    String what = server == null ? I18n.tr("moderationservice.netzwerk_2") : server;
     if (!on) {
       NetworkState.Maint old = state.setMaintenance(server, null);
       if (old == null) {
-        src.sendRichMessage(Msg.info(what + " war nicht in Wartung."));
+        src.sendRichMessage(Msg.info(I18n.tr("moderationservice.war_nicht_in_wartung", "what", what)));
         return;
       }
-      src.sendRichMessage(Msg.ok("Wartung beendet – " + what + " ist wieder offen."));
-      event("✅ Wartung beendet: **" + DiscordBot.md(server == null ? "Netzwerk" : server) + "** ist wieder offen");
+      src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen", "what", what)));
+      event(I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen_2", "md", DiscordBot.md(server == null ? "Netzwerk" : server)));
       return;
     }
     long until = 0;
@@ -197,7 +195,7 @@ public final class ModerationService {
     }
     String reason = rest(a, reasonFrom);
     if (reason.length() > 120) {
-      throw new UserException("Grund ist zu lang (max. 120 Zeichen).");
+      throw new UserException(I18n.tr("moderationservice.grund_ist_zu_lang_max"));
     }
     NetworkState.Maint m = new NetworkState.Maint(now, until, reason.isEmpty() ? null : reason, who(src));
     state.setMaintenance(server, m);
@@ -216,25 +214,19 @@ public final class ModerationService {
       if (s != null && s.registered != null) {
         for (Player p : new ArrayList<>(s.registered.getPlayersConnected())) {
           if (!mc.isStaff(p)) {
-            p.sendRichMessage(Msg.info("<white>" + server + "</white> geht in Wartung – ab in die Lobby."));
+            p.sendRichMessage(Msg.info(I18n.tr("moderationservice.geht_in_wartung_ab_in", "server", server)));
             lobby.ifPresent(l -> p.createConnectionRequest(l).fireAndForget());
             moved++;
           }
         }
       }
     }
-    src.sendRichMessage(Msg.ok(what + " ist jetzt in Wartung (" + until(until) + ")."
-        + (moved > 0 ? " " + moved + " Spieler " + (server == null ? "getrennt" : "in die Lobby geschickt") + "." : "")
-        + " Admins und Moderatoren kommen weiter rein."));
-    event("🛠 Wartung: **" + DiscordBot.md(server == null ? "Netzwerk" : server) + "** " + until(until)
-        + (m.reason() == null ? "" : " – " + DiscordBot.md(m.reason())));
+    src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.ist_jetzt_in_wartung_admins", "what", what, "until", until(until), "value", (moved > 0 ? I18n.tr("moderationservice.spieler", "moved", moved, "value", (server == null ? "getrennt" : I18n.tr("moderationservice.in_lobby_geschickt"))) : ""))));
+    event(I18n.tr("moderationservice.wartung_2", "md", DiscordBot.md(server == null ? "Netzwerk" : server), "until", until(until), "value", (m.reason() == null ? "" : " – " + DiscordBot.md(m.reason()))));
   }
 
   String maintenanceScreen(NetworkState.Maint m) {
-    return "<gold><b>Wartungsarbeiten</b></gold>\n\n<gray>Das Netzwerk ist gerade in Wartung – <white>"
-        + until(m.until()) + "</white>.</gray>"
-        + (m.reason() == null ? "" : "\n<gray>Grund: <white>" + Msg.esc(m.reason()) + "</white></gray>")
-        + "\n\n<dark_gray>Bitte später nochmal versuchen.</dark_gray>";
+    return I18n.tr("moderationservice.wartungsarbeiten_netzwerk_ist_gerade_in", "until", until(m.until()), "value", (m.reason() == null ? "" : I18n.tr("moderationservice.grund", "reason", Msg.esc(m.reason()))));
   }
 
   /** Text für die Serverliste während der Wartung (oder null). */
@@ -243,8 +235,7 @@ public final class ModerationService {
     if (m == null) {
       return null;
     }
-    return "<red><b>⚠ Wartung</b></red> <gray>" + until(m.until()) + "</gray>\n<gray>"
-        + (m.reason() == null ? "Gleich geht's weiter." : Msg.esc(m.reason())) + "</gray>";
+    return I18n.tr("moderationservice.wartung_3", "until", until(m.until()), "value", (m.reason() == null ? "Gleich geht's weiter." : Msg.esc(m.reason())));
   }
 
   /** Abgelaufene Wartungen beenden (alle 30 s). */
@@ -252,7 +243,7 @@ public final class ModerationService {
     for (String k : state.expireMaintenance(System.currentTimeMillis())) {
       String what = k.isEmpty() ? "Netzwerk" : k;
       audit.record(AuditLog.SYSTEM, AuditLog.SYSTEM, "maintenance off", what, "Zeit abgelaufen");
-      event("✅ Wartung beendet: **" + DiscordBot.md(what) + "** ist wieder offen");
+      event(I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen_2", "md", DiscordBot.md(what)));
     }
   }
 
@@ -279,28 +270,21 @@ public final class ModerationService {
     if (m == null || mc.isStaff(p)) {
       return null;
     }
-    return Msg.error("<white>" + server + "</white> ist gerade in Wartung (" + until(m.until()) + ")"
-        + (m.reason() == null ? "" : ": " + Msg.esc(m.reason())) + ".");
+    return Msg.error(I18n.tr("moderationservice.ist_gerade_in_wartung", "server", server, "until", until(m.until()), "value", (m.reason() == null ? "" : ": " + Msg.esc(m.reason()))));
   }
 
   // ================================================================ Moderation
 
   String banScreen(ModerationStore.Punishment p, long now) {
-    return "<red><b>Du bist aus dem Netzwerk gebannt</b></red>\n\n"
-        + "<gray>Grund: <white>" + (p.reason == null ? "–" : Msg.esc(p.reason)) + "</white></gray>\n"
-        + "<gray>Dauer: <white>" + (p.permanent() ? "dauerhaft" : ModerationStore.remaining(p, now) + " (" + until(p.until) + ")")
-        + "</white></gray>\n<gray>Von: <white>" + Msg.esc(p.by) + "</white></gray>";
+    return I18n.tr("moderationservice.du_bist_aus_dem_netzwerk", "value", (p.reason == null ? "–" : Msg.esc(p.reason)), "value2", (p.permanent() ? "dauerhaft" : ModerationStore.remaining(p, now) + " (" + until(p.until) + ")"), "by", Msg.esc(p.by));
   }
 
   private String kickScreen(ModerationStore.Punishment p) {
-    return "<gold><b>Du wurdest vom Netzwerk geworfen</b></gold>\n\n"
-        + "<gray>Grund: <white>" + (p.reason == null ? "–" : Msg.esc(p.reason)) + "</white></gray>\n"
-        + "<gray>Von: <white>" + Msg.esc(p.by) + "</white></gray>";
+    return I18n.tr("moderationservice.du_wurdest_vom_netzwerk_geworfen", "value", (p.reason == null ? "–" : Msg.esc(p.reason)), "by", Msg.esc(p.by));
   }
 
   private String warnText(ModerationStore.Punishment p) {
-    return "<red><b>⚠ Verwarnung</b></red> <gray>von " + Msg.esc(p.by) + ":</gray> <white>"
-        + Msg.esc(p.reason) + "</white>";
+    return I18n.tr("moderationservice.verwarnung_von", "by", Msg.esc(p.by), "reason", Msg.esc(p.reason));
   }
 
   /** Stummgeschaltet? Liefert den Hinweis für den Spieler oder null. */
@@ -310,8 +294,7 @@ public final class ModerationService {
     if (m == null) {
       return null;
     }
-    return Msg.error("Du bist stummgeschaltet (" + ModerationStore.remaining(m, now) + ")"
-        + (m.reason == null ? "" : ": " + Msg.esc(m.reason)) + ".");
+    return Msg.error(I18n.tr("moderationservice.du_bist_stummgeschaltet", "remaining", ModerationStore.remaining(m, now), "value", (m.reason == null ? "" : ": " + Msg.esc(m.reason))));
   }
 
   public ModerationStore.Punishment activeMute(Player p) {
@@ -321,20 +304,19 @@ public final class ModerationService {
   /** Nach dem Login: ungesehene Verwarnungen zeigen, Team auf offene Reports hinweisen. */
   public void onJoin(Player p) {
     for (ModerationStore.Punishment w : mod.takeUnseenWarnings(p.getUniqueId(), p.getUsername())) {
-      p.sendRichMessage(warnText(w) + " <dark_gray>(" + date(w.at) + ")</dark_gray>");
+      p.sendRichMessage(I18n.tr("moderationservice.text_2", "warnText", warnText(w), "date", date(w.at)));
     }
     if (mc.isStaff(p)) {
       int open = mod.openReports().size();
       if (open > 0) {
-        p.sendRichMessage(Msg.info("<gold>" + open + " offene" + (open == 1 ? "r Report" : " Reports")
-            + "</gold> – <click:run_command:'/mc reports'><aqua>[anzeigen]</aqua></click>"));
+        p.sendRichMessage(Msg.info(I18n.tr("moderationservice.offene_anzeigen", "open", open, "value", (open == 1 ? I18n.tr("moderationservice.r_report") : I18n.tr("moderationservice.reports")))));
       }
     }
   }
 
   private String target(String[] a, String usage) {
     if (a.length < 2 || !McCommand.PLAYER_NAME.matcher(a[1]).matches()) {
-      throw new UserException("Benutzung: " + usage);
+      throw new UserException(I18n.tr("moderationservice.benutzung", "usage", usage));
     }
     Optional<Player> online = proxy.getPlayer(a[1]);
     return online.map(Player::getUsername).orElse(mod.displayName(a[1]));
@@ -342,13 +324,13 @@ public final class ModerationService {
 
   private void checkAllowed(CommandSource src, String target, String verb) {
     if (src instanceof Player p && p.getUsername().equalsIgnoreCase(target)) {
-      throw new UserException("Du kannst dich nicht selbst " + verb + ".");
+      throw new UserException(I18n.tr("moderationservice.du_kannst_dich_nicht_selbst", "verb", verb));
     }
     if (mc.isAdminName(target)) {
-      throw new UserException(target + " ist Admin und kann nicht " + verb + " werden.");
+      throw new UserException(I18n.tr("moderationservice.ist_admin_und_kann_nicht", "target", target, "verb", verb));
     }
     if (mod.isMod(target) && !mc.isAdmin(src)) {
-      throw new UserException("Moderatoren können nur Admins " + verb + ".");
+      throw new UserException(I18n.tr("moderationservice.moderatoren_koennen_nur_admins", "verb", verb));
     }
   }
 
@@ -377,14 +359,14 @@ public final class ModerationService {
     }
     String reason = rest(a, reasonFrom);
     if (reason.length() > 200) {
-      throw new UserException("Grund ist zu lang (max. 200 Zeichen).");
+      throw new UserException(I18n.tr("moderationservice.grund_ist_zu_lang_max_2"));
     }
     if (type.equals(ModerationStore.WARN) && reason.isEmpty()) {
-      throw new UserException("Eine Verwarnung braucht einen Grund: /warn " + name + " <grund>");
+      throw new UserException(I18n.tr("moderationservice.verwarnung_braucht_einen_grund_warn", "name", name));
     }
     Optional<Player> online = proxy.getPlayer(name);
     if (type.equals(ModerationStore.KICK) && online.isEmpty()) {
-      throw new UserException(name + " ist nicht online.");
+      throw new UserException(I18n.tr("moderationservice.ist_nicht_online", "name", name));
     }
     String server = online.flatMap(Player::getCurrentServer).map(c -> c.getServerInfo().getName()).orElse(null);
     ModerationStore.Punishment p = mod.add(type, name, online.map(Player::getUniqueId).orElse(null), reason, who(src),
@@ -395,7 +377,7 @@ public final class ModerationService {
       case ModerationStore.BAN -> online.ifPresent(pl -> pl.disconnect(mm(banScreen(p, now))));
       case ModerationStore.KICK -> online.ifPresent(pl -> pl.disconnect(mm(kickScreen(p))));
       case ModerationStore.MUTE -> online.ifPresent(pl -> {
-        pl.sendRichMessage(Msg.error("Du wurdest stummgeschaltet (" + dur + ")" + reasonText + "."));
+        pl.sendRichMessage(Msg.error(I18n.tr("moderationservice.du_wurdest_stummgeschaltet", "dur", dur, "reasonText", reasonText)));
         lobbyRefresh.accept(pl);
       });
       default -> online.ifPresent(pl -> {
@@ -410,17 +392,15 @@ public final class ModerationService {
       default -> "verwarnt";
     };
     String tail = " " + done + (dur == null ? "" : " (" + dur + ")") + reasonText;
-    src.sendRichMessage(Msg.ok("<white>" + name + "</white> wurde" + tail
-        + (online.isEmpty() && !type.equals(ModerationStore.KICK) ? " <gray>(gerade offline)</gray>" : "")));
-    notifyStaff(Msg.info("<white>" + name + "</white> wurde von " + Msg.esc(who(src)) + tail), src);
+    src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.wurde", "name", name, "tail", tail, "value", (online.isEmpty() && !type.equals(ModerationStore.KICK) ? I18n.tr("moderationservice.gerade_offline") : ""))));
+    notifyStaff(Msg.info(I18n.tr("moderationservice.wurde_von", "name", name, "who", Msg.esc(who(src)), "tail", tail)), src);
     String icon = switch (type) {
       case ModerationStore.BAN -> "🔨";
       case ModerationStore.MUTE -> "🔇";
       case ModerationStore.KICK -> "👢";
       default -> "⚠️";
     };
-    event(icon + " **" + DiscordBot.md(name) + "** wurde von " + DiscordBot.md(who(src)) + " " + done
-        + (dur == null ? "" : " (" + dur + ")") + (p.reason == null ? "" : ": " + DiscordBot.md(p.reason)));
+    event(I18n.tr("moderationservice.wurde_von_2", "icon", icon, "md", DiscordBot.md(name), "md2", DiscordBot.md(who(src)), "done", done, "value", (dur == null ? "" : " (" + dur + ")"), "value2", (p.reason == null ? "" : ": " + DiscordBot.md(p.reason))));
   }
 
   /** /mc unban|unmute <spieler> */
@@ -428,42 +408,40 @@ public final class ModerationService {
     String name = target(a, "/" + (type.equals(ModerationStore.BAN) ? "unban" : "unmute") + " <spieler>");
     ModerationStore.Punishment p = mod.lift(type, name, who(src), System.currentTimeMillis());
     if (p == null) {
-      throw new UserException(name + " ist nicht " + (type.equals(ModerationStore.BAN) ? "gebannt" : "stummgeschaltet") + ".");
+      throw new UserException(I18n.tr("moderationservice.ist_nicht", "name", name, "value", (type.equals(ModerationStore.BAN) ? "gebannt" : "stummgeschaltet")));
     }
-    String done = type.equals(ModerationStore.BAN) ? "entbannt" : "nicht mehr stummgeschaltet";
-    src.sendRichMessage(Msg.ok(p.name + " ist " + done + "."));
-    notifyStaff(Msg.info("<white>" + p.name + "</white> ist " + done + " (von " + Msg.esc(who(src)) + ")."), src);
+    String done = type.equals(ModerationStore.BAN) ? "entbannt" : I18n.tr("moderationservice.nicht_mehr_stummgeschaltet");
+    src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.ist", "name", p.name, "done", done)));
+    notifyStaff(Msg.info(I18n.tr("moderationservice.ist_von", "name", p.name, "done", done, "who", Msg.esc(who(src)))), src);
     if (type.equals(ModerationStore.MUTE)) {
       proxy.getPlayer(p.name).ifPresent(pl -> {
-        pl.sendRichMessage(Msg.ok("Du darfst wieder schreiben."));
+        pl.sendRichMessage(Msg.ok(I18n.tr("moderationservice.du_darfst_wieder_schreiben")));
         lobbyRefresh.accept(pl);
       });
     }
-    event((type.equals(ModerationStore.BAN) ? "🔓 **" : "🔊 **") + DiscordBot.md(p.name) + "** ist " + done
-        + " (von " + DiscordBot.md(who(src)) + ")");
+    event(I18n.tr("moderationservice.ist_von_2", "value", ((type.equals(ModerationStore.BAN) ? "🔓 **" : "🔊 **") + DiscordBot.md(p.name)), "done", done, "md", DiscordBot.md(who(src))));
   }
 
   /** /mc history <spieler> */
   public void history(CommandSource src, String[] a) {
-    String name = target(a, "/history <spieler>");
+    String name = target(a, I18n.tr("moderationservice.history"));
     long now = System.currentTimeMillis();
     List<ModerationStore.Punishment> h = mod.history(name);
-    src.sendRichMessage(Msg.info("Verlauf von <white>" + name + "</white>: " + (h.isEmpty() ? "sauber ✔" : h.size() + " Einträge")));
+    src.sendRichMessage(Msg.info(I18n.tr("moderationservice.verlauf_von", "name", name, "value", (h.isEmpty() ? I18n.tr("moderationservice.sauber") : I18n.tr("moderationservice.eintraege", "size", h.size())))));
     int n = 0;
     for (ModerationStore.Punishment p : h) {
       if (n++ >= 12) {
-        src.sendRichMessage(" <dark_gray>… ältere im Dashboard (Moderation)</dark_gray>");
+        src.sendRichMessage(I18n.tr("moderationservice.aeltere_im_dashboard_moderation"));
         break;
       }
       String status = "";
       if (p.type.equals(ModerationStore.BAN) || p.type.equals(ModerationStore.MUTE)) {
-        status = p.isActive(now) ? " <red>[aktiv, " + ModerationStore.remaining(p, now) + "]</red>"
-            : p.liftedAt != 0 ? " <gray>[aufgehoben von " + Msg.esc(p.liftedBy) + "]</gray>" : " <dark_gray>[abgelaufen]</dark_gray>";
+        status = p.isActive(now) ? I18n.tr("moderationservice.aktiv", "remaining", ModerationStore.remaining(p, now))
+            : p.liftedAt != 0 ? I18n.tr("moderationservice.aufgehoben_von", "liftedBy", Msg.esc(p.liftedBy)) : I18n.tr("moderationservice.abgelaufen");
       }
       String dur = (p.type.equals(ModerationStore.BAN) || p.type.equals(ModerationStore.MUTE))
           ? " " + (p.permanent() ? "dauerhaft" : ModerationStore.formatDuration(p.until - p.at)) : "";
-      src.sendRichMessage(" <gray>" + date(p.at) + "</gray> <white>" + ModerationStore.typeLabel(p.type) + dur
-          + "</white> <gray>von " + Msg.esc(p.by) + (p.reason == null ? "" : ": " + Msg.esc(p.reason)) + "</gray>" + status);
+      src.sendRichMessage(I18n.tr("moderationservice.von", "date", date(p.at), "typeLabel", ModerationStore.typeLabel(p.type), "dur", dur, "by", Msg.esc(p.by), "value", (p.reason == null ? "" : ": " + Msg.esc(p.reason)), "status", status));
     }
   }
 
@@ -472,36 +450,30 @@ public final class ModerationService {
   /** /report <spieler> <grund…> – für alle Spieler. */
   public void report(CommandSource src, String[] a) {
     if (!(src instanceof Player p)) {
-      throw new UserException("Nur für Spieler.");
+      throw new UserException(I18n.tr("moderationservice.nur_fuer_spieler"));
     }
-    String name = target(a, "/report <spieler> <grund>");
+    String name = target(a, I18n.tr("moderationservice.report"));
     if (name.equalsIgnoreCase(p.getUsername())) {
-      throw new UserException("Du kannst dich nicht selbst melden.");
+      throw new UserException(I18n.tr("moderationservice.du_kannst_dich_nicht_selbst_2"));
     }
     String reason = rest(a, 2);
     if (reason.length() < 3) {
-      throw new UserException("Bitte kurz sagen, was los ist: /report " + name + " <grund>");
+      throw new UserException(I18n.tr("moderationservice.bitte_kurz_sagen_was_los", "name", name));
     }
     if (reason.length() > 200) {
-      throw new UserException("Grund ist zu lang (max. 200 Zeichen).");
+      throw new UserException(I18n.tr("moderationservice.grund_ist_zu_lang_max_2"));
     }
     long now = System.currentTimeMillis();
     if (now - mod.lastReportBy(p.getUsername()) < REPORT_COOLDOWN_MS && !mc.isStaff(p)) {
-      throw new UserException("Bitte warte kurz bis zum nächsten Report.");
+      throw new UserException(I18n.tr("moderationservice.bitte_warte_kurz_bis_zum"));
     }
     String server = proxy.getPlayer(name).flatMap(Player::getCurrentServer).map(c -> c.getServerInfo().getName())
         .orElse(p.getCurrentServer().map(c -> c.getServerInfo().getName()).orElse(null));
     ModerationStore.Report r = mod.addReport(p.getUsername(), name, server, reason, now);
     long staffOnline = proxy.getAllPlayers().stream().filter(x -> x != p && mc.isStaff(x)).count();
-    p.sendRichMessage(Msg.ok("Danke! Dein Report #" + r.id + " ist beim Team angekommen."
-        + (staffOnline == 0 ? " <gray>Gerade ist niemand online – er wartet im Dashboard.</gray>" : "")));
-    notifyStaff(Msg.PREFIX + "<gold>🚩 Report #" + r.id + "</gold> <white>" + p.getUsername() + "</white> <gray>meldet</gray> <white>"
-        + r.target + "</white>" + (server == null ? "" : " <gray>(" + server + ")</gray>") + "<gray>:</gray> "
-        + Msg.esc(reason) + " <click:run_command:'/mc reports tp " + r.id + "'><aqua>[hin]</aqua></click>"
-        + " <click:run_command:'/mc history " + r.target + "'><aqua>[Verlauf]</aqua></click>"
-        + " <click:run_command:'/mc reports close " + r.id + "'><green>[erledigt]</green></click>", p);
-    event("🚩 Report #" + r.id + ": **" + DiscordBot.md(p.getUsername()) + "** meldet **" + DiscordBot.md(r.target) + "**"
-        + (server == null ? "" : " (" + DiscordBot.md(server) + ")") + ": " + DiscordBot.md(reason));
+    p.sendRichMessage(Msg.ok(I18n.tr("moderationservice.danke_dein_report_ist_beim", "id", r.id, "value", (staffOnline == 0 ? I18n.tr("moderationservice.gerade_ist_niemand_online_er") : ""))));
+    notifyStaff(I18n.tr("moderationservice.report_meldet_hin_verlauf_erledigt", "PREFIX", Msg.PREFIX, "id", r.id, "username", p.getUsername(), "target", r.target, "value", (server == null ? "" : " <gray>(" + server + ")</gray>"), "reason", Msg.esc(reason), "id2", r.id, "target2", r.target, "id3", r.id), p);
+    event(I18n.tr("moderationservice.report_meldet", "id", r.id, "md", DiscordBot.md(p.getUsername()), "md2", DiscordBot.md(r.target), "value", (server == null ? "" : " (" + DiscordBot.md(server) + ")"), "md3", DiscordBot.md(reason)));
   }
 
   /** /mc reports [all|close <id> [notiz]|tp <id>] */
@@ -513,46 +485,41 @@ public final class ModerationService {
         int id = reportId(a);
         ModerationStore.Report r = mod.closeReport(id, who(src), rest(a, 3), now);
         if (r == null) {
-          throw new UserException("Report #" + id + " gibt es nicht oder er ist schon erledigt.");
+          throw new UserException(I18n.tr("moderationservice.report_gibt_es_nicht_oder", "id", id));
         }
-        src.sendRichMessage(Msg.ok("Report #" + id + " erledigt."));
-        notifyStaff(Msg.info("Report #" + id + " wurde von " + Msg.esc(who(src)) + " erledigt."), src);
-        proxy.getPlayer(r.reporter).ifPresent(rp -> rp.sendRichMessage(Msg.ok("Dein Report #" + id + " über "
-            + r.target + " wurde bearbeitet. Danke!")));
+        src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.report_erledigt", "id", id)));
+        notifyStaff(Msg.info(I18n.tr("moderationservice.report_wurde_von_erledigt", "id", id, "who", Msg.esc(who(src)))), src);
+        proxy.getPlayer(r.reporter).ifPresent(rp -> rp.sendRichMessage(Msg.ok(I18n.tr("moderationservice.dein_report_ueber_wurde_bearbeitet", "id", id, "target", r.target))));
       }
       case "tp", "hin" -> {
         int id = reportId(a);
         ModerationStore.Report r = mod.report(id);
         if (r == null) {
-          throw new UserException("Report #" + id + " gibt es nicht.");
+          throw new UserException(I18n.tr("moderationservice.report_gibt_es_nicht", "id", id));
         }
         if (!(src instanceof Player p)) {
-          throw new UserException("Nur im Spiel.");
+          throw new UserException(I18n.tr("moderationservice.nur_im_spiel"));
         }
         Optional<String> where = proxy.getPlayer(r.target).flatMap(Player::getCurrentServer).map(c -> c.getServerInfo().getName());
         String server = where.orElse(r.server);
         if (server == null) {
-          throw new UserException(r.target + " ist nicht online.");
+          throw new UserException(I18n.tr("moderationservice.ist_nicht_online_2", "target", r.target));
         }
-        p.sendRichMessage(Msg.info("Zu <white>" + server + "</white> …" + (where.isEmpty() ? " (" + r.target + " ist gerade offline)" : "")));
+        p.sendRichMessage(Msg.info(I18n.tr("moderationservice.zu", "server", server, "value", (where.isEmpty() ? I18n.tr("moderationservice.ist_gerade_offline", "target", r.target) : ""))));
         mc.dispatch(p, new String[] {"join", server});
       }
       default -> {
         boolean all = op.equals("all") || op.equals("alle");
         List<ModerationStore.Report> list = all ? mod.recentReports(10) : mod.openReports();
-        src.sendRichMessage(Msg.info((all ? "Letzte Reports" : "Offene Reports") + ": " + (list.isEmpty() ? "keine ✔" : list.size())));
+        src.sendRichMessage(Msg.info((all ? I18n.tr("moderationservice.letzte_reports") : I18n.tr("moderationservice.offene_reports")) + ": " + (list.isEmpty() ? I18n.tr("moderationservice.keine") : list.size())));
         int n = 0;
         for (ModerationStore.Report r : list) {
           if (n++ >= 10) {
-            src.sendRichMessage(" <dark_gray>… weitere im Dashboard</dark_gray>");
+            src.sendRichMessage(I18n.tr("moderationservice.weitere_im_dashboard"));
             break;
           }
-          src.sendRichMessage(" <gold>#" + r.id + "</gold> <gray>" + date(r.at) + "</gray> <white>" + Msg.esc(r.target)
-              + "</white> <gray>← " + Msg.esc(r.reporter) + (r.server == null ? "" : " auf " + r.server) + ": "
-              + Msg.esc(r.reason) + "</gray>"
-              + (r.open() ? " <click:run_command:'/mc reports tp " + r.id + "'><aqua>[hin]</aqua></click>"
-                  + " <click:run_command:'/mc reports close " + r.id + "'><green>[erledigt]</green></click>"
-                  : " <dark_gray>✔ " + Msg.esc(r.closedBy) + "</dark_gray>"));
+          src.sendRichMessage(I18n.tr("moderationservice.text_4", "id", r.id, "date", date(r.at), "target", Msg.esc(r.target), "reporter", Msg.esc(r.reporter), "value", (r.server == null ? "" : I18n.tr("moderationservice.auf", "server", r.server)), "reason", Msg.esc(r.reason), "value2", (r.open() ? I18n.tr("moderationservice.hin_erledigt", "id", r.id, "id2", r.id)
+                  : I18n.tr("moderationservice.text_3", "closedBy", Msg.esc(r.closedBy)))));
         }
       }
     }
@@ -560,12 +527,12 @@ public final class ModerationService {
 
   private static int reportId(String[] a) {
     if (a.length < 3) {
-      throw new UserException("Benutzung: /mc reports " + a[1] + " <nummer>");
+      throw new UserException(I18n.tr("moderationservice.benutzung_mc_reports", "value", a[1]));
     }
     try {
       return Integer.parseInt(a[2].replace("#", ""));
     } catch (NumberFormatException e) {
-      throw new UserException("Report-Nummer muss eine Zahl sein.");
+      throw new UserException(I18n.tr("moderationservice.report_nummer_muss_zahl_sein"));
     }
   }
 
@@ -577,34 +544,33 @@ public final class ModerationService {
     switch (op) {
       case "add" -> {
         if (a.length < 3 || !McCommand.PLAYER_NAME.matcher(a[2]).matches()) {
-          throw new UserException("Benutzung: /mc team add <spieler>");
+          throw new UserException(I18n.tr("moderationservice.benutzung_mc_team_add"));
         }
         String n = proxy.getPlayer(a[2]).map(Player::getUsername).orElse(mod.displayName(a[2]));
-        src.sendRichMessage(mod.addMod(n) ? Msg.ok(n + " ist jetzt Moderator.") : Msg.info(n + " ist schon Moderator."));
+        src.sendRichMessage(mod.addMod(n) ? Msg.ok(I18n.tr("moderationservice.ist_jetzt_moderator", "n", n)) : Msg.info(I18n.tr("moderationservice.ist_schon_moderator", "n", n)));
         proxy.getPlayer(n).ifPresent(pl -> {
-          pl.sendRichMessage(Msg.ok("Du bist jetzt Moderator: /ban, /mute, /kick, /warn, /history und /reports."));
+          pl.sendRichMessage(Msg.ok(I18n.tr("moderationservice.du_bist_jetzt_moderator_ban")));
           lobbyRefresh.accept(pl);
         });
       }
       case "remove" -> {
         if (a.length < 3 || !McCommand.PLAYER_NAME.matcher(a[2]).matches()) {
-          throw new UserException("Benutzung: /mc team remove <spieler>");
+          throw new UserException(I18n.tr("moderationservice.benutzung_mc_team_remove"));
         }
-        src.sendRichMessage(mod.removeMod(a[2]) ? Msg.ok(a[2] + " ist kein Moderator mehr.") : Msg.error(a[2] + " ist kein Moderator."));
+        src.sendRichMessage(mod.removeMod(a[2]) ? Msg.ok(I18n.tr("moderationservice.ist_kein_moderator_mehr", "value", a[2])) : Msg.error(I18n.tr("moderationservice.ist_kein_moderator", "value", a[2])));
         proxy.getPlayer(a[2]).ifPresent(lobbyRefresh);
       }
       default -> {
         List<String> m = mod.mods();
-        src.sendRichMessage(Msg.info("Moderatoren: <white>" + (m.isEmpty() ? "–" : String.join(", ", m)) + "</white>"));
-        src.sendRichMessage(Msg.info("Ändern: /mc team add|remove \\<spieler>"));
+        src.sendRichMessage(Msg.info(I18n.tr("moderationservice.moderatoren", "value", (m.isEmpty() ? "–" : String.join(", ", m)))));
+        src.sendRichMessage(Msg.info(I18n.tr("moderationservice.aendern_mc_team_add_remove")));
       }
     }
   }
 
   /** Neuer Strecken-Rekord im Lobby-Parkour → Discord. */
   public void parkourRecord(String player, String course, long ms) {
-    event("🏃 **" + DiscordBot.md(player) + "** hat auf **" + DiscordBot.md(course) + "** einen neuen Parkour-Rekord aufgestellt: "
-        + formatTime(ms));
+    event(I18n.tr("moderationservice.hat_auf_einen_neuen_parkour", "md", DiscordBot.md(player), "md2", DiscordBot.md(course), "formatTime", formatTime(ms)));
   }
 
   /** 83456 → "1:23.45". */
@@ -619,14 +585,10 @@ public final class ModerationService {
   public void auditView(CommandSource src, String[] a) {
     String q = rest(a, 1);
     List<AuditLog.Entry> list = audit.query(q, null, 0, 12);
-    src.sendRichMessage(Msg.info("Protokoll" + (q.isEmpty() ? "" : " „" + Msg.esc(q) + "“") + ": "
-        + (list.isEmpty() ? "nichts gefunden" : "die letzten " + list.size()) + " <dark_gray>(alles im Dashboard)</dark_gray>"));
+    src.sendRichMessage(Msg.info(I18n.tr("moderationservice.protokoll_alles_im_dashboard", "value", (q.isEmpty() ? "" : " „" + Msg.esc(q) + "“"), "value2", (list.isEmpty() ? I18n.tr("moderationservice.nichts_gefunden") : I18n.tr("moderationservice.letzten", "size", list.size())))));
     for (int i = list.size() - 1; i >= 0; i--) {
       AuditLog.Entry e = list.get(i);
-      src.sendRichMessage(" <gray>" + date(e.t()) + "</gray> <white>" + Msg.esc(e.who()) + "</white> <dark_gray>("
-          + Msg.esc(e.via()) + ")</dark_gray> <aqua>" + Msg.esc(e.action()) + "</aqua>"
-          + (e.target() == null ? "" : " <white>" + Msg.esc(e.target()) + "</white>")
-          + (e.detail() == null ? "" : " <gray>" + Msg.esc(e.detail()) + "</gray>"));
+      src.sendRichMessage(I18n.tr("moderationservice.text_7", "date", date(e.t()), "who", Msg.esc(e.who()), "via", Msg.esc(e.via()), "action", Msg.esc(e.action()), "value", (e.target() == null ? "" : I18n.tr("moderationservice.text_5", "target", Msg.esc(e.target()))), "value2", (e.detail() == null ? "" : I18n.tr("moderationservice.text_6", "detail", Msg.esc(e.detail())))));
     }
   }
 }

@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -77,11 +78,11 @@ public final class RconClient {
     }
     int len = ByteBuffer.wrap(lenBytes).order(ByteOrder.LITTLE_ENDIAN).getInt();
     if (len < 10 || len > 1 << 20) {
-      throw new IOException("Ungültiges RCON-Paket (Länge " + len + ")");
+      throw new IOException(I18n.tr("rconclient.ungueltiges_rcon_paket_laenge", "len", len));
     }
     byte[] data = in.readNBytes(len);
     if (data.length < len) {
-      throw new EOFException("RCON-Paket unvollständig");
+      throw new EOFException(I18n.tr("rconclient.rcon_paket_unvollstaendig"));
     }
     ByteBuffer b = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
     int id = b.getInt();

@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.web;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
@@ -40,7 +41,7 @@ final class CommandApi {
     Map<String, Object> b = req.json();
     String action = Json.str(b, "action");
     if (action == null) {
-      throw new UserException("action fehlt");
+      throw new UserException(I18n.tr("commandapi.action_fehlt"));
     }
     WebCommandSource src = source(req.user);
     long before = web.seq.get();
@@ -49,9 +50,9 @@ final class CommandApi {
       try {
         data = f.get(60, TimeUnit.SECONDS);
       } catch (java.util.concurrent.ExecutionException e) {
-        throw Msg.isExpected(e) ? (UserException) Msg.unwrap(e) : new UserException("Fehler: " + Msg.unwrap(e).getMessage());
+        throw Msg.isExpected(e) ? (UserException) Msg.unwrap(e) : new UserException(I18n.tr("commandapi.fehler", "message", Msg.unwrap(e).getMessage()));
       } catch (java.util.concurrent.TimeoutException e) {
-        throw new UserException("Zeitüberschreitung");
+        throw new UserException(I18n.tr("commandapi.zeitueberschreitung"));
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw new UserException("Abgebrochen");

@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.docker;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.util.Tar;
 import java.io.ByteArrayOutputStream;
@@ -55,7 +56,7 @@ public final class DockerClient {
     try {
       return http.send(rb.build(), HttpResponse.BodyHandlers.ofByteArray());
     } catch (IOException e) {
-      throw new DockerException(0, "Docker nicht erreichbar (" + base + "): " + e);
+      throw new DockerException(0, I18n.tr("dockerclient.docker_nicht_erreichbar", "base", base, "e", e));
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new DockerException(0, "Docker-Aufruf unterbrochen");
@@ -128,7 +129,7 @@ public final class DockerClient {
       name = image.substring(0, colon);
       tag = image.substring(colon + 1);
     }
-    String text = call("POST", "/images/create?fromImage=" + enc(name) + "&tag=" + enc(tag), null,
+    String text = call("POST", I18n.tr("dockerclient.images_create_fromimage_tag", "enc", enc(name), "enc2", enc(tag)), null,
         Duration.ofMinutes(15), 200);
     // Fehler beim Pull kommen trotz HTTP 200 als {"error": "..."} im Stream
     for (String line : text.split("\n")) {
@@ -171,7 +172,7 @@ public final class DockerClient {
   }
 
   public Usage stats(String container) {
-    HttpResponse<byte[]> r = send("GET", "/containers/" + enc(container) + "/stats?stream=false",
+    HttpResponse<byte[]> r = send("GET", I18n.tr("dockerclient.containers_stats_stream_false", "enc", enc(container)),
         null, Duration.ofSeconds(15));
     if (r.statusCode() != 200) {
       return null;
@@ -236,15 +237,14 @@ public final class DockerClient {
   }
 
   public boolean archiveExists(String container, String path) {
-    HttpResponse<byte[]> r = send("HEAD", "/containers/" + enc(container) + "/archive?path="
-        + enc(path), null, Duration.ofSeconds(30));
+    HttpResponse<byte[]> r = send("HEAD", I18n.tr("dockerclient.containers_archive_path", "enc", enc(container), "enc2", enc(path)), null, Duration.ofSeconds(30));
     if (r.statusCode() == 200) {
       return true;
     }
     if (r.statusCode() == 404) {
       return false;
     }
-    throw new DockerException(r.statusCode(), "Docker " + r.statusCode() + " bei " + path);
+    throw new DockerException(r.statusCode(), I18n.tr("dockerclient.docker_bei", "statusCode", r.statusCode(), "path", path));
   }
 
   /** Tar-Stream von path (Datei oder Ordner) oder null, wenn es ihn nicht gibt. */
@@ -336,8 +336,7 @@ public final class DockerClient {
   }
 
   public String logs(String container, int tail) {
-    HttpResponse<byte[]> r = send("GET", "/containers/" + enc(container)
-        + "/logs?stdout=true&stderr=true&tail=" + tail, null, Duration.ofSeconds(15));
+    HttpResponse<byte[]> r = send("GET", I18n.tr("dockerclient.containers_logs_stdout_true_stderr", "enc", enc(container), "tail", tail), null, Duration.ofSeconds(15));
     if (r.statusCode() != 200) {
       throw new DockerException(r.statusCode(),
           errorMessage(r.statusCode(), new String(r.body(), StandardCharsets.UTF_8)));

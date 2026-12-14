@@ -5,6 +5,7 @@ import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.proxy.server.ServerInfo;
 import de.oppermann.mcnet.backup.BackupService;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.content.ModpackCreator;
@@ -190,7 +191,7 @@ public final class ServerManager {
   public String reloadNodes() {
     Path f = nodesFile;
     if (f == null) {
-      return "Keine nodes.properties.";
+      return I18n.tr("servermanager.keine_nodes_properties");
     }
     String msg = loadNodes(f);
     try {
@@ -208,8 +209,7 @@ public final class ServerManager {
   public NodeRegistry.Node nodeOf(ManagedServer s) {
     NodeRegistry.Node n = nodes.get(s.node);
     if (n == null) {
-      throw new UserException("Knoten '" + s.node + "' von " + s.name
-          + " ist nicht eingerichtet (nodes.properties).");
+      throw new UserException(I18n.tr("servermanager.knoten_von_ist_nicht_eingerichtet", "node", s.node, "name", s.name));
     }
     return n;
   }
@@ -233,8 +233,7 @@ public final class ServerManager {
     }
     ProxmoxClient px = n.proxmox;
     if (px == null) {
-      throw new UserException("Knoten " + n.name + " ist nicht erreichbar"
-          + (n.lastError == null ? "." : ": " + n.lastError));
+      throw new UserException(I18n.tr("servermanager.knoten_ist_nicht_erreichbar", "name", n.name, "value", (n.lastError == null ? "." : ": " + n.lastError)));
     }
     synchronized (n) {
       if (n.docker.ping()) {
@@ -243,12 +242,12 @@ public final class ServerManager {
       }
       try {
         if (!"running".equals(px.status())) {
-          progress.accept("Fahre Knoten " + n.name + " hoch …");
+          progress.accept(I18n.tr("servermanager.fahre_knoten_hoch", "name", n.name));
           log.info("Starte Knoten " + n.name + " über Proxmox (" + px.describe() + ")");
           px.start();
         }
       } catch (IOException e) {
-        throw new UserException("Proxmox: " + e.getMessage());
+        throw new UserException(I18n.tr("servermanager.proxmox", "message", e.getMessage()));
       }
       long deadline = System.currentTimeMillis() + 180_000;
       while (System.currentTimeMillis() < deadline) {
@@ -264,7 +263,7 @@ public final class ServerManager {
           throw new UserException("Abgebrochen");
         }
       }
-      throw new UserException("Knoten " + n.name + " ist nach 3 Minuten noch nicht erreichbar.");
+      throw new UserException(I18n.tr("servermanager.knoten_ist_nach_3_minuten", "name", n.name));
     }
   }
 
@@ -325,7 +324,7 @@ public final class ServerManager {
   public ManagedServer require(String name) {
     ManagedServer s = get(name);
     if (s == null) {
-      throw new UserException("Server '" + name + "' gibt es nicht. Siehe /mc list");
+      throw new UserException(I18n.tr("servermanager.server_gibt_es_nicht_siehe", "name", name));
     }
     return s;
   }
@@ -343,7 +342,7 @@ public final class ServerManager {
         if (!n.online) {
           log.info("Knoten " + n.name + " ist wieder erreichbar");
           if (!n.poweredOff) {
-            emit("✅ Knoten **" + n.name + "** ist wieder erreichbar", null);
+            emit(I18n.tr("servermanager.knoten_ist_wieder_erreichbar", "name", n.name), null);
           }
         }
         n.online = true;
@@ -355,7 +354,7 @@ public final class ServerManager {
         }
         if (n.online && !n.poweredOff) {
           log.warn("Knoten " + n.name + " nicht erreichbar: " + e.getMessage());
-          emit("⚠️ Knoten **" + n.name + "** ist nicht erreichbar – Server dort sind offline", null);
+          emit(I18n.tr("servermanager.knoten_ist_nicht_erreichbar_server", "name", n.name), null);
         }
         n.online = false;
         n.lastError = e.getMessage();
@@ -398,8 +397,7 @@ public final class ServerManager {
           executor.execute(() -> {
             Map<String, Object> info = dockerOf(crashed).inspect(crashed.container());
             boolean oom = info != null && Boolean.TRUE.equals(Json.obj(info.get("State")).get("OOMKilled"));
-            crashEvent(crashed.name, "⚠️ **" + crashed.name + "** hat sich unerwartet beendet ("
-                + (oom ? "zu wenig RAM – vom System beendet" : DiscordBot.md(status)) + ")", tailLogs(crashed));
+            crashEvent(crashed.name, I18n.tr("servermanager.hat_sich_unerwartet_beendet", "name", crashed.name, "value", (oom ? I18n.tr("servermanager.zu_wenig_ram_vom_system") : DiscordBot.md(status))), tailLogs(crashed));
           });
           log.warn("Server " + known.name + " hat sich unerwartet beendet: " + status);
         }
@@ -470,10 +468,10 @@ public final class ServerManager {
   public <T> CompletableFuture<T> busyCall(String name, Callable<T> task) {
     return CompletableFuture.supplyAsync(() -> {
       if (isPending(name)) {
-        throw new UserException("'" + name + "' startet gerade – bitte kurz warten.");
+        throw new UserException(I18n.tr("servermanager.startet_gerade_bitte_kurz_warten", "name", name));
       }
       if (!busy.add(name)) {
-        throw new UserException("Für '" + name + "' läuft schon eine Aktion.");
+        throw new UserException(I18n.tr("servermanager.fuer_laeuft_schon_aktion", "name", name));
       }
       try {
         return task.call();
@@ -531,10 +529,10 @@ public final class ServerManager {
   CompletableFuture<Void> runBusy(String name, Runnable task) {
     return CompletableFuture.runAsync(() -> {
       if (isPending(name)) {
-        throw new UserException("'" + name + "' startet gerade – bitte kurz warten.");
+        throw new UserException(I18n.tr("servermanager.startet_gerade_bitte_kurz_warten", "name", name));
       }
       if (!busy.add(name)) {
-        throw new UserException("Für '" + name + "' läuft schon eine Aktion.");
+        throw new UserException(I18n.tr("servermanager.fuer_laeuft_schon_aktion", "name", name));
       }
       try {
         task.run();
@@ -568,7 +566,7 @@ public final class ServerManager {
       } else if (forced != null) {
         info = new JarInstaller.Info(forced, null, s.options.getOrDefault("jarsoftware", "eigene Jar"));
       } else {
-        throw new UserException("Im Ordner liegt keine " + JarInstaller.FILE_NAME + " – jar=https://… angeben.");
+        throw new UserException(I18n.tr("servermanager.im_ordner_liegt_keine_jar", "FILE_NAME", JarInstaller.FILE_NAME));
       }
     } else {
       Path src = JarInstaller.fetch(jar, jarStage, progress);
@@ -588,13 +586,11 @@ public final class ServerManager {
     }
     if (kind == JarInstaller.Kind.DIRECT) {
       if (!node.local()) {
-        throw new UserException(info.software() + "-Jars ohne Proxy-Unterstützung laufen nur auf dem "
-            + "Hauptserver (eigener Port fürs Internet).");
+        throw new UserException(I18n.tr("servermanager.jars_ohne_proxy_unterstuetzung_laufen", "software", info.software()));
       }
       s.options.put("publicport", Integer.toString(creator.allocatePublicPort(s.name)));
     }
-    progress.accept("Erkannt: " + info.software() + (info.version() != null ? " " + info.version() : "")
-        + " – " + kind.label + ".");
+    progress.accept(I18n.tr("servermanager.erkannt", "software", info.software(), "value", (info.version() != null ? " " + info.version() : ""), "label", kind.label()));
   }
 
   // ---------------------------------------------------------------- stop / delete
@@ -701,7 +697,7 @@ public final class ServerManager {
       }
       long since = emptySince.computeIfAbsent(s.name, k -> now);
       if (now - since >= cfg.idleMinutes() * 60_000L) {
-        lifecycle.stop(s.name, "seit " + cfg.idleMinutes() + " min leer").exceptionally(t -> {
+        lifecycle.stop(s.name, I18n.tr("servermanager.seit_min_leer", "idleMinutes", cfg.idleMinutes())).exceptionally(t -> {
           log.warn("Idle-Stop von " + s.name + " fehlgeschlagen: " + Msg.unwrap(t).getMessage());
           return null;
         });
@@ -749,13 +745,13 @@ public final class ServerManager {
     ServerFiles fs = filesOf(src);
     try {
       if (fs.exists(target)) {
-        throw new UserException("Ordner für '" + target + "' gibt es schon.");
+        throw new UserException(I18n.tr("servermanager.ordner_fuer_gibt_es_schon", "target", target));
       }
     } catch (IOException e) {
-      throw new UserException("Knoten nicht erreichbar: " + e.getMessage());
+      throw new UserException(I18n.tr("servermanager.knoten_nicht_erreichbar", "message", e.getMessage()));
     }
     return runPending(target, () -> {
-      progress.accept("Kopiere " + src.name + " → " + target + " …");
+      progress.accept(I18n.tr("servermanager.kopiere", "name", src.name, "target", target));
       fs.copyServer(src.name, target);
       NetworkState ns = netState;
       if (ns != null) { // Pakete samt der schon hingelegten Dateien übernehmen

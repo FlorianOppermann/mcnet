@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import java.io.IOException;
 import java.net.URI;
@@ -45,7 +46,7 @@ public final class UpdateChecker {
     headers.forEach(b::header);
     HttpResponse<String> r = ModpackInstaller.HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
     if (r.statusCode() != 200) {
-      throw new IOException("HTTP " + r.statusCode() + " von " + URI.create(url).getHost());
+      throw new IOException(I18n.tr("updatechecker.http_von", "statusCode", r.statusCode(), "host", URI.create(url).getHost()));
     }
     return r.body();
   }

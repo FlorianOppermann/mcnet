@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.node.HostStats;
 import de.oppermann.mcnet.node.NodeRegistry;
 import de.oppermann.mcnet.util.UserException;
@@ -24,19 +25,18 @@ public final class ServerMover {
     NodeRegistry.Node from = mgr.nodeOf(s);
     NodeRegistry.Node to = mgr.nodes.get(target);
     if (to == null) {
-      throw new UserException("Knoten '" + target + "' gibt es nicht. /mc nodes");
+      throw new UserException(I18n.tr("servermover.knoten_gibt_es_nicht_mc", "target", target));
     }
     if (to.name.equals(from.name)) {
-      throw new UserException("'" + s.name + "' liegt schon auf " + to.name + ".");
+      throw new UserException(I18n.tr("servermover.liegt_schon_auf", "name", s.name, "name2", to.name));
     }
     if (s.direct() && !to.local()) {
-      throw new UserException("Server mit Direktverbindung laufen nur auf dem Hauptserver.");
+      throw new UserException(I18n.tr("servermover.server_mit_direktverbindung_laufen_nur"));
     }
     if (!to.local()) {
       int need = (int) (MinecraftVersions.containerLimitBytes(MinecraftVersions.parseRamMb(s.ram)) / 1048576);
       if (need > to.maxRamMb) {
-        throw new UserException("'" + s.name + "' braucht " + HostStats.gb(need) + ", das Budget von "
-            + to.name + " ist " + HostStats.gb(to.maxRamMb) + ".");
+        throw new UserException(I18n.tr("servermover.braucht_budget_von_ist", "name", s.name, "gb", HostStats.gb(need), "name2", to.name, "gb2", HostStats.gb(to.maxRamMb)));
       }
     }
     return mgr.runBusy(s.name, () -> {
@@ -48,9 +48,9 @@ public final class ServerMover {
       int oldRcon = s.rconPort;
       try {
         if (to.files.exists(s.name)) {
-          throw new UserException("Auf " + to.name + " gibt es schon einen Ordner '" + s.name + "'.");
+          throw new UserException(I18n.tr("servermover.auf_gibt_es_schon_einen", "name", to.name, "name2", s.name));
         }
-        progress.accept("Kopiere " + s.name + " von " + label(from) + " nach " + label(to) + " …");
+        progress.accept(I18n.tr("servermover.kopiere_von_nach", "name", s.name, "label", label(from), "label2", label(to)));
         if (from.local()) {
           to.files.push(mgr.cfg.serversDir().resolve(s.name), s.name);
         } else if (to.local()) {
@@ -69,7 +69,7 @@ public final class ServerMover {
           mgr.creator().allocatePorts(s, to);
         }
         try {
-          progress.accept("Lege Container auf " + label(to) + " an …");
+          progress.accept(I18n.tr("servermover.lege_container_auf_an", "label", label(to)));
           to.docker.create(s.container(), mgr.containers().buildSpec(s, image, s.options), image);
         } catch (RuntimeException e) {
           s.node = oldNode;
@@ -87,9 +87,9 @@ public final class ServerMover {
         mgr.unregister(s);
         mgr.register(s);
         mgr.log.info(s.name + " umgezogen: " + oldNode + " → " + to.name);
-        mgr.emit("🚚 **" + s.name + "** ist umgezogen: " + label(from) + " → " + label(to), null);
+        mgr.emit(I18n.tr("servermover.ist_umgezogen", "name", s.name, "label", label(from), "label2", label(to)), null);
       } catch (IOException e) {
-        throw new UserException("Umzug fehlgeschlagen: " + e.getMessage());
+        throw new UserException(I18n.tr("servermover.umzug_fehlgeschlagen", "message", e.getMessage()));
       } finally {
         if (tmp != null) {
           try {

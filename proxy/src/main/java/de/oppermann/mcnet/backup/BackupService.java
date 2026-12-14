@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.backup;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.docker.DockerClient;
 import de.oppermann.mcnet.node.NodeRegistry;
 import de.oppermann.mcnet.node.ServerFiles;
@@ -93,7 +94,7 @@ public final class BackupService {
     if (DAILY.matcher(s).matches() || EVERY.matcher(s).matches()) {
       return s;
     }
-    throw new UserException("Zeitplan: off, eine Uhrzeit (z. B. 04:30) oder ein Abstand (z. B. 6h, 1–24h).");
+    throw new UserException(I18n.tr("backupservice.zeitplan_off_uhrzeit_z_b"));
   }
 
   /** "850 MB" bzw. "2,3 GB". */
@@ -106,7 +107,7 @@ public final class BackupService {
     if (s == null) {
       return "aus";
     }
-    return s.endsWith("h") ? "alle " + s.substring(0, s.length() - 1) + " Stunden" : "täglich um " + s;
+    return s.endsWith("h") ? I18n.tr("backupservice.alle_stunden", "substring", s.substring(0, s.length() - 1)) : I18n.tr("backupservice.taeglich_um", "s", s);
   }
 
   public void setSchedule(String value) {
@@ -129,8 +130,7 @@ public final class BackupService {
     }
     NodeRegistry.Node n = mgr.nodes().get(name);
     if (n == null) {
-      throw new UserException("Knoten '" + name + "' gibt es nicht. Vorhanden: "
-          + String.join(", ", mgr.nodes().all().stream().map(x -> x.name).sorted().toList()));
+      throw new UserException(I18n.tr("backupservice.knoten_gibt_es_nicht_vorhanden", "name", name, "join", String.join(", ", mgr.nodes().all().stream().map(x -> x.name).sorted().toList())));
     }
     st.setBackupNode(n.name);
   }
@@ -160,12 +160,12 @@ public final class BackupService {
     mgr.filesOf(s); // weckt einen schlafenden Proxmox-Knoten
     String file = ZonedDateTime.now(zone).format(TS) + "-" + kind + ".tar.gz";
     boolean hot = s.running;
-    progress.accept("Sichere " + s.name + (hot ? " im laufenden Betrieb" : "") + " …");
+    progress.accept(I18n.tr("backupservice.sichere", "name", s.name, "value", (hot ? I18n.tr("backupservice.im_laufenden_betrieb") : "")));
     if (hot) {
       try {
         mgr.access().rcon(s, List.of("save-off", "save-all flush"));
       } catch (IOException e) {
-        throw new UserException(s.name + " antwortet nicht (RCON) – Backup abgebrochen.");
+        throw new UserException(I18n.tr("backupservice.antwortet_nicht_rcon_backup_abgebrochen", "name", s.name));
       }
     }
     long size;
@@ -188,7 +188,7 @@ public final class BackupService {
     Entry e = new Entry(s.name, file, node.name, size, System.currentTimeMillis(), kind);
     NodeRegistry.Node target = backupNode();
     if (target != null && !target.name.equals(node.name)) {
-      progress.accept("Übertrage das Backup auf " + target.name + " …");
+      progress.accept(I18n.tr("backupservice.uebertrage_backup_auf", "name", target.name));
       copy(node, target, s.name, file);
       node.files.delete(DIR + "/" + s.name + "/" + file);
       e = new Entry(s.name, file, target.name, size, e.time(), kind);
@@ -237,7 +237,7 @@ public final class BackupService {
     try {
       from.files.pull(DIR + "/" + server, tmp, rel -> rel.equals(file));
       if (!Files.exists(tmp.resolve(file))) {
-        throw new UserException("Backup " + file + " ließ sich nicht von " + from.name + " holen.");
+        throw new UserException(I18n.tr("backupservice.backup_liess_sich_nicht_von", "file", file, "name", from.name));
       }
       to.files.push(tmp, DIR + "/" + server);
     } finally {
@@ -291,30 +291,30 @@ public final class BackupService {
   public CompletableFuture<Entry> restore(String name, String file, Consumer<String> progress) {
     ManagedServer s = mgr.require(name);
     if (file == null || !FILE.matcher(file).matches()) {
-      throw new UserException("Unbekanntes Backup: " + file);
+      throw new UserException(I18n.tr("backupservice.unbekanntes_backup", "file", file));
     }
     CompletableFuture<Void> stopped = s.running
-        ? mgr.lifecycle().stop(s.name, "Backup wird eingespielt") : CompletableFuture.completedFuture(null);
+        ? mgr.lifecycle().stop(s.name, I18n.tr("backupservice.backup_wird_eingespielt")) : CompletableFuture.completedFuture(null);
     return stopped.thenCompose(v -> mgr.busyCall(s.name, () -> doRestore(s, file, progress)));
   }
 
   private Entry doRestore(ManagedServer s, String file, Consumer<String> progress) throws IOException {
     Entry src = list(s.name).stream().filter(e -> e.file().equals(file)).findFirst()
-        .orElseThrow(() -> new UserException("Backup " + file + " von " + s.name + " gibt es nicht (mehr)."));
+        .orElseThrow(() -> new UserException(I18n.tr("backupservice.backup_von_gibt_es_nicht", "file", file, "name", s.name)));
     NodeRegistry.Node node = mgr.nodeOf(s);
-    progress.accept("Sichere den aktuellen Stand vorher …");
+    progress.accept(I18n.tr("backupservice.sichere_den_aktuellen_stand_vorher"));
     doCreate(s, "restore", progress, file);
     boolean copied = false;
     if (!src.node().equals(node.name)) {
       NodeRegistry.Node from = mgr.nodes().get(src.node());
       if (from == null) {
-        throw new UserException("Knoten " + src.node() + " ist nicht mehr eingerichtet.");
+        throw new UserException(I18n.tr("backupservice.knoten_ist_nicht_mehr_eingerichtet", "node", src.node()));
       }
-      progress.accept("Hole das Backup von " + from.name + " …");
+      progress.accept(I18n.tr("backupservice.hole_backup_von", "name", from.name));
       copy(from, node, s.name, file);
       copied = true;
     }
-    progress.accept("Spiele " + file + " ein …");
+    progress.accept(I18n.tr("backupservice.spiele", "file", file));
     try {
       jobs.run(node, "set -e; cd /servers; rm -rf \"$1.restoring\"; mkdir \"$1.restoring\"; "
           + "tar -xzf \"" + DIR + "/$1/$2\" -C \"$1.restoring\"; [ -d \"$1.restoring/$1\" ]; "
@@ -387,13 +387,13 @@ public final class BackupService {
         }
       }
       if (ok.isEmpty() && failed.isEmpty()) {
-        lastRunSummary = "nichts zu sichern";
+        lastRunSummary = I18n.tr("backupservice.nichts_zu_sichern");
         return;
       }
       lastRunSummary = ok.size() + " gesichert" + (failed.isEmpty() ? "" : ", " + failed.size() + " fehlgeschlagen");
-      mgr.event((failed.isEmpty() ? "💾 Automatisches Backup: " : "⚠️ Automatisches Backup: ")
+      mgr.event((failed.isEmpty() ? I18n.tr("backupservice.automatisches_backup") : I18n.tr("backupservice.automatisches_backup_2"))
           + (ok.isEmpty() ? "" : String.join(", ", ok) + " (" + size(bytes) + ")")
-          + (failed.isEmpty() ? "" : (ok.isEmpty() ? "" : " – ") + "fehlgeschlagen: " + String.join(", ", failed)));
+          + (failed.isEmpty() ? "" : I18n.tr("backupservice.fehlgeschlagen", "value", (ok.isEmpty() ? "" : " – "), "join", String.join(", ", failed))));
     } finally {
       scheduledRun.set(false);
     }
@@ -442,7 +442,7 @@ public final class BackupService {
     DockerClient.JobResult r = node.docker.runJob(ServerFiles.Remote.JOB_IMAGE, cmd,
         List.of(node.hostDir + ":/servers"), 6 * 3600);
     if (r.exitCode() != 0) {
-      throw new IOException("auf " + node.name + " fehlgeschlagen (" + r.exitCode() + "): " + r.output().strip());
+      throw new IOException(I18n.tr("backupservice.auf_fehlgeschlagen", "name", node.name, "exitCode", r.exitCode(), "strip", r.output().strip()));
     }
     return r.output();
   }
