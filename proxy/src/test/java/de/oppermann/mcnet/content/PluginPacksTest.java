@@ -79,7 +79,8 @@ public class PluginPacksTest {
     PluginPacks pk = new PluginPacks(data, TestSupport.LOG);
     Fake fake = new Fake();
     pk.source = fake;
-    assertTrue(pk.all().stream().map(PluginPacks.Pack::id).toList().equals(List.of("performance", "komfort", "bauen")), "eingebaute Pakete");
+    assertTrue(pk.all().stream().map(PluginPacks.Pack::id).toList().equals(List.of("performance", "komfort", "bauen", "admin", "economy")),
+        "eingebaute Pakete");
     assertTrue(PluginPacks.normalizeSlugs(List.of("Chunky, https://modrinth.com/plugin/simple-voice-chat/versions\nlithium lithium"))
         .equals(List.of("chunky", "simple-voice-chat", "lithium")), "Namen und Links, doppelte raus");
     assertTrue(TestSupport.errorOf(() -> PluginPacks.normalizeSlugs(List.of("rm -rf /"))) != null, "Unsinn abgelehnt");

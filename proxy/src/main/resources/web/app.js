@@ -438,7 +438,7 @@ function pageServer(name, tab) {
   tab = tab || 'overview';
   const head = h('div');
   const body = h('div');
-  const tabs = [['overview', tx('dash.uebersicht')], ['console', tx('dash.konsole')], ['files', tx('dash.dateien')], ['plugins', tx('dash.plugins_mods')], ['perf', tx('dash.leistung')], ['modpack', tx('dash.modpack_2')], ['backups', tx('dash.backups')], ['actions', tx('dash.aktionen')]];
+  const tabs = [['overview', tx('dash.uebersicht')], ['console', tx('dash.konsole')], ['files', tx('dash.dateien')], ['plugins', tx('dash.plugins_mods')], ['rules', tx('dash.rules.tab')], ['perf', tx('dash.leistung')], ['modpack', tx('dash.modpack_2')], ['backups', tx('dash.backups')], ['actions', tx('dash.aktionen')]];
   const renderHead = () => {
     const s = S.servers.find(x => x.name === name);
     if (!s) { head.replaceChildren(h('h1', {}, name), h('div', { class: 'sub' }, tx('dash.laedt_oder_gibt_es_nicht'))); return; }
@@ -460,7 +460,7 @@ function pageServer(name, tab) {
   renderHead();
   refreshServers();
   every(5000, refreshServers);
-  const views = { overview: tabOverview, console: tabConsole, files: tabFiles, plugins: tabPlugins, perf: tabPerf, modpack: tabModpack, backups: tabBackups, actions: tabActions };
+  const views = { overview: tabOverview, console: tabConsole, files: tabFiles, plugins: tabPlugins, rules: tabRules, perf: tabPerf, modpack: tabModpack, backups: tabBackups, actions: tabActions };
   body.append(...[].concat((views[tab] || tabOverview)(name)));
   return [head, body];
 }
@@ -1568,6 +1568,54 @@ function tabModpack(name) {
 const BK_KIND = { auto: tx('dash.automatisch'), manual: tx('dash.manuell'), restore: tx('dash.vor_wiederherstellung') };
 function fmtWhen(ms) {
   return new Date(ms).toLocaleString(I18N.lang, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+/** Spielregeln, Schwierigkeit, Zeit und Wetter (über RCON, geht auf jedem Server). */
+function tabRules(name) {
+  const box = h('div', {}, h('p', { class: 'muted' }, tx('dash.laedt')));
+  const url = '/api/rules?server=' + encodeURIComponent(name);
+  const post = async (json, quiet) => {
+    try {
+      await api(url, { method: 'POST', json });
+      if (!quiet) toast(tx('dash.rules.saved'), 'ok');
+      return true;
+    } catch (e) { toast(e.message, 'err'); return false; }
+  };
+  const load = async () => {
+    let d;
+    try { d = await api(url); } catch (e) { box.replaceChildren(h('p', { class: 'err' }, e.message)); return; }
+    if (!d.running) {
+      box.replaceChildren(h('div', { class: 'card' }, h('h3', {}, tx('dash.rules.tab')), h('p', { class: 'muted' }, tx('dash.rules.not_running')),
+        h('button', { class: 'btn primary', onclick: () => cmd('start', name) }, tx('dash.starten'))));
+      return;
+    }
+    const quick = (label, key, values) => h('div', { class: 'row' }, h('b', { class: 'small' }, label),
+      ...values.map(v => h('button', { class: 'btn small' + (key === 'difficulty' && d.difficulty === v ? ' primary' : ''), onclick: async () => {
+        if (await post({ [key]: v })) { if (key === 'difficulty') load(); }
+      } }, tx('dash.rules.' + key + '.' + v))));
+    const rows = d.rules.map(r => {
+      let input;
+      if (r.type === 'flag') {
+        input = h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: r.value === 'true', onchange: async e => {
+          if (!await post({ rule: r.id, value: e.target.checked }, true)) e.target.checked = !e.target.checked;
+        } }));
+      } else {
+        const num = h('input', { type: 'number', min: 0, max: r.max, value: r.value, style: 'width:90px' });
+        input = h('div', { class: 'row' }, num, h('button', { class: 'btn small', onclick: () => post({ rule: r.id, value: num.value }) }, tx('dash.speichern')));
+      }
+      return h('tr', {}, h('td', {}, r.label, r.value !== r.default ? h('span', { class: 'muted small' }, ' ' + tx('dash.rules.default', { value: r.default })) : null),
+        h('td', { class: 'right' }, input));
+    });
+    box.replaceChildren(
+      h('div', { class: 'card' }, h('h3', {}, tx('dash.rules.world')),
+        quick(tx('dash.rules.difficulty'), 'difficulty', ['peaceful', 'easy', 'normal', 'hard']),
+        quick(tx('dash.rules.time'), 'time', ['day', 'noon', 'night', 'midnight']),
+        quick(tx('dash.rules.weather'), 'weather', ['clear', 'rain', 'thunder'])),
+      h('div', { class: 'card' }, h('h3', {}, tx('dash.rules.tab')), h('p', { class: 'muted small' }, tx('dash.rules.hint')),
+        h('table', { class: 'perf' }, h('tbody', {}, rows))));
+  };
+  load();
+  return box;
 }
 
 function tabBackups(name) {

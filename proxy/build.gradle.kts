@@ -10,6 +10,11 @@ java {
 /** Wird ins Plugin-Jar eingebettet (kein Shadow-Plugin nötig – common hat keine Abhängigkeiten). */
 val bundled: Configuration = configurations.create("bundled")
 
+/** Mitgelieferte Server-Plugins (admin, economy): landen als bundled/mcnet-*.jar im Velocity-Jar. */
+val serverPlugins: Configuration = configurations.create("serverPlugins") {
+    isTransitive = false
+}
+
 /** Zugriff auf zipTree ohne Skript-Referenz (Configuration Cache). */
 interface Archives {
     @get:Inject
@@ -19,6 +24,8 @@ interface Archives {
 dependencies {
     implementation(project(":common"))
     bundled(project(":common"))
+    serverPlugins(project(":admin"))
+    serverPlugins(project(":economy"))
     compileOnly(libs.velocity.api)
     annotationProcessor(libs.velocity.api) // erzeugt velocity-plugin.json aus @Plugin
 
@@ -56,6 +63,12 @@ val generateBuildConstants = tasks.register("generateBuildConstants") {
 
 sourceSets.main {
     java.srcDir(generateBuildConstants)
+}
+
+tasks.processResources {
+    from(serverPlugins) {
+        into("bundled")
+    }
 }
 
 tasks.compileJava {

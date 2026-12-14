@@ -11,4 +11,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("common", "proxy", "lobby")
+include("common", "proxy", "lobby", "admin", "economy")

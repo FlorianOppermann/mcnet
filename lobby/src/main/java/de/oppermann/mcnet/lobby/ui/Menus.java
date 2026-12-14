@@ -22,6 +22,7 @@ public final class Menus {
   final ObjectMenus objectMenus = new ObjectMenus(this);
 
   final ServerMenus serverMenus = new ServerMenus(this);
+  final RulesMenu rules = new RulesMenu(this);
 
   final LobbyPlugin plugin;
 

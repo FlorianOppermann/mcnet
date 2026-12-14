@@ -41,10 +41,10 @@ public final class McCommand implements SimpleCommand {
   static final List<String> ADMIN_SUBS = List.of("create", "wizard", "start", "stop",
       "delete", "logs", "whitelist", "admins", "settings", "set", "motd", "op", "chat", "discord",
       "template", "clone", "reset", "map", "plugins", "restart", "always", "web", "nodes", "access", "creators",
-      "move", "update", "maintenance", "team", "log", "livemap", "setup", "pregen", "backup", "backups", "packs", "modpack");
+      "move", "update", "maintenance", "team", "log", "livemap", "setup", "pregen", "backup", "backups", "packs", "modpack", "rules");
   static final Set<String> NAME_SUBS = Set.of("join", "start", "stop", "delete", "logs", "info",
       "clone", "reset", "map", "plugins", "restart", "always", "access", "move", "update", "maintenance", "pregen",
-      "backup");
+      "backup", "rules");
   public static final List<String> VERSION_HINTS =
       List.of("latest", "26.3", "26.1", "1.21.4", "1.21.1", "1.20.1", "1.19.2", "1.16.5");
   /** Java-Namen und Bedrock-Namen mit Floodgate-Präfix ("."). */
@@ -277,6 +277,11 @@ public final class McCommand implements SimpleCommand {
         case "restart" -> {
           if (ownerOrAdmin(src, a)) {
             serverAdmin.restartCmd(src, a);
+          }
+        }
+        case "rules", "regeln", "gamerules" -> {
+          if (ownerOrAdmin(src, a)) {
+            serverAdmin.rules(src, a);
           }
         }
         case "always" -> {

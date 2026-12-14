@@ -133,6 +133,8 @@ public final class ServerMenus {
         c.set(15, Text.item(Material.LIME_CONCRETE, I18n.tr("servermenus.nein_behalten")), x -> openOwn(x, name));
         c.open(pl);
       });
+      gui.set(12, Text.item(Material.COMPARATOR, I18n.tr("rulesmenu.item"), I18n.tr("rulesmenu.item_lore"),
+          running ? "" : I18n.tr("servermenus.server_muss_laufen_2")), pl -> menus.rules.open(pl, name, x -> openOwn(x, name)));
       gui.set(22, Text.item(Material.ARROW, I18n.tr("servermenus.zurueck")), this::openServers);
       gui.open(p);
     });
@@ -231,7 +233,7 @@ public final class ServerMenus {
         pl -> {
           pl.closeInventory();
           menus.plugin.withMeta(pl, meta -> menus.plugin.dialogs().prompt(pl,
-              Boolean.TRUE.equals(meta.get("dialogs")), I18n.tr("servermenus.op_auf", "name", name), "Spielername",
+              Boolean.TRUE.equals(meta.get("dialogs")), I18n.tr("servermenus.op_auf", "name", name), I18n.tr("dialogs.spielername"),
               "/mc op " + name + " ", n -> menus.bridge().cmd(pl, "op", name, n)));
         });
     gui.set(16, Text.item(Material.BARRIER, I18n.tr("servermenus.loeschen"), I18n.tr("servermenus.server_samt_welt_endgueltig")),
@@ -239,14 +241,14 @@ public final class ServerMenus {
     boolean livemap = Boolean.TRUE.equals(srv.get("livemap"));
     gui.set(29, Text.item(Material.FILLED_MAP, I18n.tr("servermenus.live_karte", "value", (livemap ? I18n.tr("servermenus.an") : I18n.tr("servermenus.aus"))),
         livemap ? I18n.tr("servermenus.spieler_finden_sie_mit_map") : I18n.tr("servermenus.draufsicht_mit_spielern_im_browser"),
-        I18n.tr("servermenus.klick", "value", (livemap ? "ausschalten" : "einschalten"))), pl -> {
+        I18n.tr("servermenus.klick", "value", (livemap ? I18n.tr("servermenus.turn_off") : I18n.tr("servermenus.turn_on")))), pl -> {
           menus.bridge().cmd(pl, "livemap", name, livemap ? "off" : "on");
           menus.plugin.later(() -> openManage(pl), 10);
         });
     boolean maint = srv.get("maintenance") != null;
     gui.set(28, Text.item(Material.IRON_PICKAXE, I18n.tr("servermenus.wartung", "value", (maint ? I18n.tr("servermenus.an_2") : I18n.tr("servermenus.aus_2"))),
         maint ? MenuSupport.maintLine(srv) : I18n.tr("servermenus.nur_admins_und_moderatoren_kommen"),
-        I18n.tr("servermenus.klick", "value", (maint ? "beenden" : "einschalten"))), pl -> {
+        I18n.tr("servermenus.klick", "value", (maint ? I18n.tr("servermenus.end") : I18n.tr("servermenus.turn_on")))), pl -> {
           pl.closeInventory();
           if (maint) {
             menus.bridge().cmd(pl, "maintenance", name, "off");
@@ -254,6 +256,8 @@ public final class ServerMenus {
             menus.plugin.withMeta(pl, meta -> menus.plugin.dialogs().maintenanceOn(pl, MenuSupport.dialogs(meta), name));
           }
         });
+    gui.set(30, Text.item(Material.COMPARATOR, I18n.tr("rulesmenu.item"), I18n.tr("rulesmenu.item_lore"),
+        running ? "" : I18n.tr("servermenus.server_muss_laufen_2")), pl -> menus.rules.open(pl, name, this::openManage));
     gui.set(31, Text.item(Material.ARROW, I18n.tr("servermenus.zurueck")), this::openManage);
     gui.open(p);
   }

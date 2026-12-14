@@ -361,6 +361,7 @@ public final class Web {
       case "/api/files" -> serverApi.files(req);
       case "/api/file" -> serverApi.file(req);
       case "/api/world" -> serverApi.world(req);
+      case "/api/rules" -> serverApi.rules(req);
       case "/api/jar" -> serverApi.jarUpload(req);
       case "/api/backups" -> contentApi.backups(req);
       case "/api/packs" -> contentApi.packs(req);

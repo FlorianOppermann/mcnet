@@ -41,6 +41,13 @@ Players ──► Velocity (25565) ──► Lobby (Paper)
 - **Plugin/mod packs** – toggle bundles per server (performance, comfort & permissions, building &
   protection, or your own); mcnet picks the right plugin or mod for the platform and version, caches it
   and keeps it up to date on every start.
+- **Bundled server plugins** – `admin`: an in-game `/admin` menu (game rules, view and edit inventories,
+  heal, game mode, player and custom heads, any enchantment on any item up to level 255) and `economy`:
+  the successor of SimpleEconomy (`/money`, `/pay`, `/baltop`, `/eco`, Vault via VaultUnlocked). Both ship
+  inside the Velocity jar and are switched on per server like any pack (Paper/Purpur 1.21+).
+- **Game rules everywhere** – difficulty, time, weather, sleeping percentage, random tick speed, keep
+  inventory and more for any running server (also vanilla/Fabric and modpacks) via RCON: dashboard tab,
+  lobby menu or `/mc rules <server>`; old and new (1.21.11+) rule names are handled automatically.
 - **Backups** – manual or scheduled (`/mc backups schedule 04:30`), hot backups of running servers,
   last 3 kept per server, optionally collected on a dedicated backup node; restore with one click.
 - **World pre-generation** – `pregen=<radius>` (optionally `border=true`) installs Chunky, generates
@@ -139,10 +146,12 @@ a release.
 
 | Path | Contents |
 |---|---|
-| `common/` | Code shared by both plugins (JSON), embedded into both jars |
+| `common/` | Code shared by all plugins (JSON, texts, game rule table), embedded into each jar |
 | `proxy/` | Velocity plugin – the brain of mcnet (see packages below) |
 | `proxy/src/main/resources/web`, `…/map`, `…/stats` | Dashboard, live map and public statistics pages (plain JS, no build step) |
 | `lobby/` | Paper plugin for the lobby: menus, dialogs, NPCs, portals, parkour |
+| `admin/` | Paper plugin for game servers: `/admin` menu (bundled, pack `admin`) |
+| `economy/` | Paper plugin for game servers: money and Vault (bundled, pack `economy`) |
 | `deploy/` | `docker-compose.yml`, `install.sh`, the `mcnet` command, node/import/Bedrock scripts, Velocity config |
 | `get.sh` | One-line installer/updater (downloads the latest release) |
 

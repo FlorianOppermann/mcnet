@@ -1,0 +1,15 @@
+name: mcnet-admin
+version: ${version}
+main: de.oppermann.mcnet.admin.AdminPlugin
+api-version: '1.21'
+description: Admin-Menü für mcnet-Server – Spielregeln, Spieler, Köpfe, Verzauberungen
+author: Florian Oppermann
+commands:
+  admin:
+    description: Admin-Menü öffnen (/admin help)
+    aliases: [mcadmin]
+    permission: mcnet.admin
+permissions:
+  mcnet.admin:
+    description: Darf das Admin-Menü benutzen
+    default: op

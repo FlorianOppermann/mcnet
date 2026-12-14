@@ -1,4 +1,5 @@
-// mcnet – Gesamtbau. Ergebnis: build/dist/mcnet.zip (Installationspaket) plus beide Plugin-Jars.
+// mcnet – Gesamtbau. Ergebnis: build/dist/mcnet.zip (Installationspaket) plus die Plugin-Jars
+// (Velocity, Lobby; admin und economy stecken zusätzlich im Velocity-Jar und werden per Paket verteilt).
 //   ./gradlew build        kompilieren + alle Tests
 //   ./gradlew dist         Installationspaket bauen
 

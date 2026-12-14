@@ -60,6 +60,7 @@ public final class ServerManager {
   private final ServerMover mover = new ServerMover(this);
 
   private final ServerAccess access = new ServerAccess(this);
+  private final GameRules gameRules = new GameRules((s, cmds) -> access.rcon(s, cmds));
 
   final PluginOperations plugins = new PluginOperations(this);
 
@@ -835,6 +836,16 @@ public final class ServerManager {
 
   public PluginOperations plugins() {
     return plugins;
+  }
+
+  /** Hintergrund-Threads von mcnet (tragen die Sprache des Auslösers mit). */
+  public ExecutorService executor() {
+    return executor;
+  }
+
+  /** Spielregeln, Schwierigkeit, Zeit und Wetter laufender Server (RCON). */
+  public GameRules gameRules() {
+    return gameRules;
   }
 
   public ServerAccess access() {
