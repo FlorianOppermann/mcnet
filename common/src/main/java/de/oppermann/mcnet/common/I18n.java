@@ -122,6 +122,11 @@ public final class I18n {
     return l != null ? l : defaultLang;
   }
 
+  /** Locale der aktuellen Sprache – für Zahlen (1,5 GB / 1.5 GB). */
+  public static Locale locale() {
+    return Locale.forLanguageTag(lang());
+  }
+
   public static String defaultLanguage() {
     return defaultLang;
   }

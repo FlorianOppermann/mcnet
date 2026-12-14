@@ -28,6 +28,7 @@ final class CommandHelp {
     l.add(cmd(I18n.tr("commandhelp.msg"), I18n.tr("commandhelp.private_nachricht_im_ganzen_netzwerk")));
     l.add(cmd(I18n.tr("commandhelp.find"), I18n.tr("commandhelp.auf_welchem_server_ist_jemand")));
     l.add(cmd(I18n.tr("commandhelp.chat_local_global"), I18n.tr("commandhelp.netzwerk_chat_fuer_dich_aus")));
+    l.add(cmd(I18n.tr("commandhelp.lang"), I18n.tr("commandhelp.lang_desc")));
     l.add(cmd(I18n.tr("commandhelp.mc_link"), I18n.tr("commandhelp.discord_account_verknuepfen_fuer_befehle")));
     l.add(cmd(I18n.tr("commandhelp.party_invite"), I18n.tr("commandhelp.gruppe_dir_auf_jeden_server")));
     l.add(cmd(I18n.tr("commandhelp.invite"), I18n.tr("commandhelp.auf_deinen_aktuellen_server_einladen")));

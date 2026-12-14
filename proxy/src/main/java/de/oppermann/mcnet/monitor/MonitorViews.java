@@ -39,11 +39,11 @@ public final class MonitorViews {
   }
 
   static String fmt(double v) {
-    return String.format(Locale.GERMANY, "%.1f", v);
+    return String.format(I18n.locale(), "%.1f", v);
   }
 
   static String gb(double mb) {
-    return String.format(Locale.GERMANY, "%.1f GB", mb / 1024);
+    return String.format(I18n.locale(), "%.1f GB", mb / 1024);
   }
 
   private Map<String, Object> current(MetricSeries s, List<String> fields, int sparkIndex) {

@@ -30,7 +30,7 @@ public final class LangCheck {
       Pattern.compile("I18n\\.tr\\(\\s*[^\"()]*\\?\\s*\"([a-z0-9_]+(?:\\.[a-z0-9_]+)+)\"\\s*:\\s*\"([a-z0-9_]+(?:\\.[a-z0-9_]+)+)\""));
   /** Schlüssel im Dashboard/auf den öffentlichen Seiten: t('key'…) bzw. data-i18n…="key". */
   public static final List<Pattern> WEB = List.of(
-      Pattern.compile("\\bt\\(\\s*'([a-z0-9_]+(?:\\.[a-z0-9_]+)+)'"),
+      Pattern.compile("\\btx\\(\\s*'([a-z0-9_]+(?:\\.[a-z0-9_]+)+)'"),
       Pattern.compile("data-i18n(?:-[a-z-]+)?=\"([a-z0-9_]+(?:\\.[a-z0-9_]+)+)\""));
 
   private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\w+)}");

@@ -758,6 +758,20 @@ Hetzner-Firewall freigeben). Ihr Name beginnt mit einem Punkt, z. B. `.Steve` �
 Whitelist und Befehlen. Bedrock geht auf Paper-, Purpur- und Vanilla-Servern, nicht auf Mod-Servern.
 Aktualisieren: `bash bedrock.sh` erneut ausführen.
 
+## Sprachen
+
+mcnet spricht Deutsch und Englisch – im Spiel, in der Lobby, im Dashboard und auf den öffentlichen
+Seiten (Karte, Statistik).
+
+- **Spieler** bekommen automatisch die Sprache ihres Minecraft-Clients. Mit `/lang en`, `/lang de`
+  stellen sie selbst um, `/lang auto` folgt wieder dem Client.
+- **Dashboard:** unten links in der Seitenleiste pro Konto umstellbar, sonst gilt die Sprache des Browsers.
+- **Netzwerk-Standard** (für alles ohne Spieler: Discord, Ereignisprotokoll, Warnungen, Hologramme):
+  `MCNET_LANGUAGE` in der `.env` oder `/mc set language en` (zurück mit `reset`).
+
+Alle Anzeigetexte liegen in `lang/<sprache>.properties` (je Plugin). Eine neue Sprache ist eine neue
+Datei mit denselben Schlüsseln – siehe [CONTRIBUTING.md](CONTRIBUTING.md#languages).
+
 ## Konfiguration (`.env`)
 
 | Variable | Standard | |
@@ -776,6 +790,7 @@ Aktualisieren: `bash bedrock.sh` erneut ausführen.
 | `LOBBY_MEMORY` / `LOBBY_VIEW_DISTANCE` | 512M / 4 | Größe und Sichtweite der Lobby |
 | `VELOCITY_VERSION` / `VELOCITY_BUILD_ID` | latest | Velocity-Version; `sudo mcnet velocity experimental` trägt den neuesten (auch experimentellen) Build ein |
 | `MCNET_DIRECT_PORTS` | 25600-25619 | Ports für eigene Jars ohne Proxy-Unterstützung (Vanilla, Spigot, Forge …) |
+| `MCNET_LANGUAGE` | de | Standardsprache des Netzwerks (`de`, `en`); im Spiel änderbar mit `/mc set language` |
 
 **Versionen:** Seit 2026 zählt Minecraft nach Jahr: `26.1`, `26.2`, `26.3` … (ohne `1.` davor).
 Ältere Versionen behalten das alte Schema (`1.21.4`).

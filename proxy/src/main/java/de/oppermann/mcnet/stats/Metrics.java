@@ -79,15 +79,15 @@ public final class Metrics {
     return switch (m.unit()) {
       case "time" -> PlaytimeStats.duration(v);
       case "cm" -> distance(v);
-      default -> String.format(Locale.GERMANY, "%,d", v);
+      default -> String.format(I18n.locale(), "%,d", v);
     };
   }
 
   public static String distance(long cm) {
     if (cm >= 100_000) {
       double km = cm / 100_000.0;
-      return String.format(Locale.GERMANY, km >= 100 ? "%,.0f km" : "%,.1f km", km);
+      return String.format(I18n.locale(), km >= 100 ? "%,.0f km" : "%,.1f km", km);
     }
-    return String.format(Locale.GERMANY, "%,d m", cm / 100);
+    return String.format(I18n.locale(), "%,d m", cm / 100);
   }
 }

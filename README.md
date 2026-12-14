@@ -56,6 +56,10 @@ Players ──► Velocity (25565) ──► Lobby (Paper)
   Proxmox; move servers between hosts.
 - **Community tools** – network-wide chat, `/msg`, parties, invites, player-owned servers,
   Bedrock crossplay via Geyser/Floodgate, Discord bridge (chat, events, admin commands).
+- **German and English** – every text in game, in the lobby, in the dashboard and on the public pages.
+  Players get their client's language (or choose with `/lang`), dashboard users pick theirs per account,
+  and `MCNET_LANGUAGE` / `/mc set language` sets the network default for Discord, events and alerts.
+  More languages are one `lang/<code>.properties` file each (see [CONTRIBUTING.md](CONTRIBUTING.md#languages)).
 - **Moderation** – moderator role, bans, mutes, kicks, warnings, reports, maintenance mode for the
   whole network or single servers, and an audit log of who did what (90 days).
 

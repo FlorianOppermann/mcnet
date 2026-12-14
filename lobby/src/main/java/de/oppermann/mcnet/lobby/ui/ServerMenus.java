@@ -140,7 +140,7 @@ public final class ServerMenus {
 
   void openManage(Player p) {
     menus.bridge().request(p, "servers", null, data -> {
-      String host = data.containsKey("hostFreeMb") ? String.format(java.util.Locale.GERMANY,
+      String host = data.containsKey("hostFreeMb") ? String.format(I18n.locale(),
           I18n.tr("servermenus.1f_gb_ram_frei"), ((Number) data.get("hostFreeMb")).doubleValue() / 1024) : "";
       Gui gui = new Gui(6, I18n.tr("servermenus.server_verwalten", "host", host));
       int slot = 0;

@@ -49,7 +49,7 @@ final class MenuSupport {
     if (!srv.containsKey("memMb")) {
       return "";
     }
-    return String.format(java.util.Locale.GERMANY, I18n.tr("menusupport.ram_1f_1f_gb_cpu"),
+    return String.format(I18n.locale(), I18n.tr("menusupport.ram_1f_1f_gb_cpu"),
         ((Number) srv.get("memMb")).doubleValue() / 1024, ((Number) srv.get("limitMb")).doubleValue() / 1024,
         srv.get("cpu"));
   }

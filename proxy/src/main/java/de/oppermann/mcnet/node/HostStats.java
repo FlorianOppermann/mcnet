@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.node;
 
+import de.oppermann.mcnet.common.I18n;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,6 +42,6 @@ public final class HostStats {
   }
 
   public static String gb(int mb) {
-    return String.format(java.util.Locale.GERMANY, "%.1f GB", mb / 1024.0);
+    return String.format(I18n.locale(), "%.1f GB", mb / 1024.0);
   }
 }

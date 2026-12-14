@@ -71,7 +71,7 @@ public final class Hud {
     }
     if (data.get("hostFreeMb") instanceof Number n) {
       lines.add(" ");
-      lines.add(String.format(java.util.Locale.GERMANY, I18n.tr("hud.ram_frei_1f_gb"), n.doubleValue() / 1024));
+      lines.add(String.format(I18n.locale(), I18n.tr("hud.ram_frei_1f_gb"), n.doubleValue() / 1024));
     }
     lines.add("  ");
     lines.add(I18n.tr("hud.menu"));

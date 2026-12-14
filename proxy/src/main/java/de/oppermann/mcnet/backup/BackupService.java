@@ -100,7 +100,7 @@ public final class BackupService {
   /** "850 MB" bzw. "2,3 GB". */
   public static String size(long bytes) {
     long mb = Math.max(1, bytes / 1048576);
-    return mb < 1024 ? mb + " MB" : String.format(Locale.GERMANY, "%.1f GB", mb / 1024.0);
+    return mb < 1024 ? mb + " MB" : String.format(I18n.locale(), "%.1f GB", mb / 1024.0);
   }
 
   public static String describeSchedule(String s) {

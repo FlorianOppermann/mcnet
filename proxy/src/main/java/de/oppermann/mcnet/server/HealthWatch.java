@@ -69,7 +69,7 @@ public final class HealthWatch {
         if (tps == null) {
           return;
         }
-        String t = String.format(Locale.GERMANY, "%.1f", tps);
+        String t = String.format(I18n.locale(), "%.1f", tps);
         if (tps < 15) {
           int n = lowTps.merge(s.name, 1, Integer::sum);
           if (n >= 3 && cooldown("tps:" + s.name, 30 * 60_000L)) {
