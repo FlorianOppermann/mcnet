@@ -19,7 +19,8 @@ provides the real classes.
 ## SimpleEconomy
 
 `economy/` (mcnet-economy) is a rewrite of [SimpleEconomy](https://github.com/PixHD/SimpleEconomy) by
-Famoushistory and PixHD (Florian Oppermann), published here under the MIT License with their consent.
+Famoushistory and PixHD (Florian Oppermann). The code was rewritten from scratch for mcnet; the original
+repository has no licence file.
 
 ## Vault / VaultUnlocked (not included)
 
