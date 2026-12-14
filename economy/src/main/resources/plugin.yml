@@ -1,0 +1,31 @@
+name: mcnet-economy
+version: ${version}
+main: de.oppermann.mcnet.economy.EconomyPlugin
+api-version: '1.21'
+description: Geld pro Server – /money, /pay, /eco, /baltop, mit Vault-Anbindung (Nachfolger von SimpleEconomy)
+authors: [Florian Oppermann, Famoushistory, PixHD]
+softdepend: [Vault, VaultUnlocked]
+commands:
+  money:
+    description: Kontostand anzeigen
+    aliases: [balance, bal, geld]
+    permission: mcnet.economy.use
+  pay:
+    description: Geld an einen Spieler überweisen
+    aliases: [zahlen]
+    permission: mcnet.economy.use
+  baltop:
+    description: Die reichsten Spieler
+    aliases: [moneytop]
+    permission: mcnet.economy.use
+  eco:
+    description: Kontostände verwalten (Admins)
+    aliases: [economy]
+    permission: mcnet.economy.admin
+permissions:
+  mcnet.economy.use:
+    description: Eigenen Kontostand sehen, bezahlen, Bestenliste
+    default: true
+  mcnet.economy.admin:
+    description: Kontostände anderer ändern
+    default: op
