@@ -350,7 +350,7 @@ public class ModerationTest {
     st.setMaintenance("survival", new NetworkState.Maint(1, 0, "x", "Florian"));
     st2 = NetworkState.load(data.resolve("state.json"), TestSupport.LOG);
     assertTrue(st2.maintenance("survival") != null && "x".equals(st2.maintenance("survival").reason()), "Wartung übersteht einen Neustart");
-    mgr.delete("survival").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().delete("survival").get(30, TimeUnit.SECONDS);
     assertTrue(st.maintenance("survival") == null, "Server gelöscht → Wartung vergessen");
   }
 }

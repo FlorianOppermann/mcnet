@@ -203,7 +203,7 @@ class CustomJarTest {
     assertTrue(e != null && e.contains("Hauptserver") && !homeDocker.containers.containsKey("mcnet-heimvan"), "Direkt-Server auf Knoten abgelehnt: " + e);
 
     // Klonen: Jar kommt mit, neuer Port
-    mgr.stop("vanilla", "test").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().stop("vanilla", "test").get(30, TimeUnit.SECONDS);
     mgr.cloneServer("vanilla", "vanilla2", "Florian", m -> { }).get(60, TimeUnit.SECONDS);
     ManagedServer v2 = mgr.get("vanilla2");
     assertTrue(v2 != null && v2.direct() && v2.publicPort() == 25601 && "keep".equals(v2.options.get("jar")), "Klon: Direkt-Server mit Port " + (v2 == null ? 0 : v2.publicPort()));

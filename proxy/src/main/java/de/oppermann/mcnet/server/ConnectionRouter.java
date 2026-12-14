@@ -77,7 +77,7 @@ public final class ConnectionRouter {
     if (s != null && mgr.pregen.pregenActive(name)) {
       e.setResult(ServerPreConnectEvent.ServerResult.denied());
       if (!s.running && !mgr.isPending(name)) {
-        connectWhenReady(e.getPlayer(), name, mgr.ensureRunning(name)); // weckt ihn, Vorgenerierung läuft weiter
+        connectWhenReady(e.getPlayer(), name, mgr.lifecycle().ensureRunning(name)); // weckt ihn, Vorgenerierung läuft weiter
       } else {
         mgr.pregen.waitForPregen(e.getPlayer(), s);
       }
@@ -89,7 +89,7 @@ public final class ConnectionRouter {
       if (s.running && !mgr.isPending(name)) {
         sendDirectHint(e.getPlayer(), s, false);
       } else {
-        connectWhenReady(e.getPlayer(), name, mgr.ensureRunning(name));
+        connectWhenReady(e.getPlayer(), name, mgr.lifecycle().ensureRunning(name));
       }
       return;
     }
@@ -97,7 +97,7 @@ public final class ConnectionRouter {
       return;
     }
     e.setResult(ServerPreConnectEvent.ServerResult.denied());
-    connectWhenReady(e.getPlayer(), name, mgr.ensureRunning(name));
+    connectWhenReady(e.getPlayer(), name, mgr.lifecycle().ensureRunning(name));
   }
 
   /** Hält den Spieler auf dem Laufenden und verbindet ihn, sobald der Server antwortet. */
@@ -213,7 +213,7 @@ public final class ConnectionRouter {
       return s.name + " wird gerade gestoppt. Bitte gleich nochmal versuchen.";
     }
     boolean already = mgr.isPending(s.name);
-    mgr.ensureRunning(s.name).exceptionally(t -> {
+    mgr.lifecycle().ensureRunning(s.name).exceptionally(t -> {
       mgr.log.warn("Start von " + s.name + " (Direktverbindung) fehlgeschlagen: " + Msg.unwrap(t).getMessage());
       return null;
     });
@@ -231,7 +231,7 @@ public final class ConnectionRouter {
       ServerPing p = lobby.get().ping().get(5, TimeUnit.SECONDS);
       if (p != null && p.getVersion() != null && p.getVersion().getProtocol() > 0) {
         lobbyProtocol = p.getVersion().getProtocol();
-        lobbyVersion = ServerManager.parseMcVersion(p.getVersion().getName());
+        lobbyVersion = ServerLifecycle.parseMcVersion(p.getVersion().getName());
       }
     } catch (Exception e) {
       // Lobby gerade nicht erreichbar – alter Stand bleibt
@@ -289,7 +289,7 @@ public final class ConnectionRouter {
     if (mgr.busy.contains(s.name)) {
       return s.name + " wird gerade gestoppt. Bitte gleich nochmal versuchen.";
     }
-    mgr.ensureRunning(s.name).exceptionally(t -> {
+    mgr.lifecycle().ensureRunning(s.name).exceptionally(t -> {
       mgr.log.warn("Start von " + s.name + " (Client " + cv + ") fehlgeschlagen: " + Msg.unwrap(t).getMessage());
       return null;
     });

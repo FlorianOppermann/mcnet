@@ -673,7 +673,7 @@ public class LiveMapTest {
     // ============================================================ Ausschalten & Löschen
     mc.dispatch(florian, new String[] {"livemap", "heim", "off"});
     assertTrue(!st.hasLiveMap("heim") && !Files.exists(cache.resolve("heim")), "Karte aus → Cache gelöscht");
-    mgr.delete("survival").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().delete("survival").get(30, TimeUnit.SECONDS);
     map.cleanup();
     assertTrue(!st.hasLiveMap("survival") && !Files.exists(cache.resolve("survival")), "Server gelöscht → Karte und Cache weg");
     map.stop();

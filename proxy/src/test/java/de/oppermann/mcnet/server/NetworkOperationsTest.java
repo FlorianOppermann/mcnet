@@ -132,7 +132,7 @@ class NetworkOperationsTest {
     mgr.creator().create(new ServerManager.CreateRequest("heim", ServerType.PAPER, "1.21.4", "2G", "Florian", Map.of("node", "homelab")), m -> {}).get(60, TimeUnit.SECONDS);
     assertTrue(homelabDocker.containers.containsKey("mcnet-heim") && mgr.get("heim").running, "Server auf Homelab läuft");
     // stoppen → Knoten idle → herunterfahren
-    mgr.stop("heim", "test").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().stop("heim", "test").get(30, TimeUnit.SECONDS);
     mgr.idleTick();
     assertTrue(home.idleSince > 0, "Leerlauf des Knotens erkannt");
     home.idleSince = System.currentTimeMillis() - 16 * 60_000L;
@@ -144,10 +144,10 @@ class NetworkOperationsTest {
     assertTrue(events.stream().noneMatch(e -> e.contains("nicht erreichbar")), "Kein Alarm bei gewolltem Herunterfahren");
     assertTrue(mgr.get("heim") != null, "Server bleibt bekannt, während der Knoten schläft");
     // Beitreten weckt den Knoten
-    mgr.ensureRunning("heim").get(60, TimeUnit.SECONDS);
+    mgr.lifecycle().ensureRunning("heim").get(60, TimeUnit.SECONDS);
     assertTrue(home.online && !home.poweredOff && "running".equals(pveStatus) && mgr.get("heim").running, "Start weckt Knoten über Proxmox");
     // echter Ausfall (ohne Proxmox) → Alarm
-    mgr.stop("heim", "test").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().stop("heim", "test").get(30, TimeUnit.SECONDS);
     events.clear();
     homelabDocker.down = true;
     mgr.idleTick();

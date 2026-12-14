@@ -15,14 +15,12 @@ import de.oppermann.mcnet.moderation.ModerationService;
 import de.oppermann.mcnet.moderation.ModerationStore;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
-import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.stats.PlaytimeStats;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
 import de.oppermann.mcnet.web.WebAccounts;
 import de.oppermann.mcnet.web.WebCommandSource;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,15 +28,19 @@ import java.util.Set;
 
 /** /mc – alle Befehle des Netzwerks. */
 public final class McCommand implements SimpleCommand {
-  private static final List<String> PUBLIC_SUBS = List.of("list", "join", "info", "lobby", "types", "help", "link",
+  private final TabCompletion completion = new TabCompletion(this);
+
+  private final CommandHelp helpText = new CommandHelp(this);
+
+  static final List<String> PUBLIC_SUBS = List.of("list", "join", "info", "lobby", "types", "help", "link",
       "stats", "access", "report");
-  private static final List<String> STAFF_SUBS = List.of("ban", "unban", "mute", "unmute", "kick", "warn",
+  static final List<String> STAFF_SUBS = List.of("ban", "unban", "mute", "unmute", "kick", "warn",
       "history", "reports");
-  private static final List<String> ADMIN_SUBS = List.of("create", "wizard", "start", "stop",
+  static final List<String> ADMIN_SUBS = List.of("create", "wizard", "start", "stop",
       "delete", "logs", "whitelist", "admins", "settings", "set", "motd", "op", "chat", "discord",
       "template", "clone", "reset", "map", "plugins", "restart", "always", "web", "nodes", "access", "creators",
       "move", "update", "maintenance", "team", "log", "livemap", "setup", "pregen", "backup", "backups", "packs", "modpack");
-  private static final Set<String> NAME_SUBS = Set.of("join", "start", "stop", "delete", "logs", "info",
+  static final Set<String> NAME_SUBS = Set.of("join", "start", "stop", "delete", "logs", "info",
       "clone", "reset", "map", "plugins", "restart", "always", "access", "move", "update", "maintenance", "pregen",
       "backup");
   public static final List<String> VERSION_HINTS =
@@ -58,7 +60,7 @@ public final class McCommand implements SimpleCommand {
   private final BackupCommands backupCommands;
   private final NetworkCommands network;
   private final MapCommands mapCommands;
-  private final StatsCommands statsCommands;
+  final StatsCommands statsCommands;
 
   volatile LiveMap mapRef;
 
@@ -331,7 +333,7 @@ public final class McCommand implements SimpleCommand {
           }
           try {
             ModpackCreator.Manifest m = mp.get(n);
-            String link = mp.link(m);
+            String link = mp.export().link(m);
             src.sendRichMessage(link == null ? Msg.info("Modpack von " + n + " ist noch nicht übernommen (Dashboard → Übernehmen).")
                 : Msg.info("<gold>" + Msg.esc(m.name) + "</gold> v" + m.version + " (" + ModpackCreator.label(m.loader) + " " + m.mcVersion
                     + ") – <click:open_url:'" + link + "'><aqua><u>Client-Pack herunterladen</u></aqua></click>"
@@ -350,7 +352,7 @@ public final class McCommand implements SimpleCommand {
             network.nodes(src, a);
           }
         }
-        default -> help(src);
+        default -> helpText.help(src);
       }
       ok = true;
     } catch (UserException e) {
@@ -615,94 +617,7 @@ public final class McCommand implements SimpleCommand {
     return false;
   }
 
-  // ---------------------------------------------------------------- commands
-
-  private void help(CommandSource src) {
-    List<String> l = new ArrayList<>();
-    l.add("<gold><b>mcnet</b></gold> <gray>– Server on the go</gray>");
-    l.add(cmd("/mc list", "alle Server anzeigen"));
-    l.add(cmd("/mc join <name>", "beitreten (startet den Server bei Bedarf)"));
-    l.add(cmd("/mc info <name>", "Details"));
-    l.add(cmd("/mc modpack <name>", "Link zum Client-Pack eines Mod-Servers"));
-    l.add(cmd("/lobby", "zurück in die Lobby"));
-    l.add(cmd("/msg <spieler> <text>", "private Nachricht im ganzen Netzwerk, Antwort mit /r"));
-    l.add(cmd("/find <spieler>", "auf welchem Server ist jemand?"));
-    l.add(cmd("/chat local|global", "Netzwerk-Chat für dich aus-/einblenden"));
-    l.add(cmd("/mc link", "Discord-Account verknüpfen (für !-Befehle)"));
-    l.add(cmd("/party invite <spieler>", "Gruppe, die dir auf jeden Server folgt (/pc = Party-Chat)"));
-    l.add(cmd("/invite <spieler>", "auf deinen aktuellen Server einladen"));
-    l.add(cmd("/stats [spieler]", "Spielzeit, Kills, Blöcke, Strecke, Fortschritte"));
-    l.add(cmd("/stats top <wert> [server] [woche]", "Rangliste, z. B. /stats top kills woche"));
-    l.add(cmd("/report <spieler> <grund>", "jemanden beim Team melden"));
-    l.add(cmd("/map [hide|show]", "Link zur Live-Karte"));
-    if (src instanceof Player cp && state.isCreator(cp.getUsername())) {
-      l.add(cmd("/mc create <name> paper", "eigenen Server erstellen (max. " + state.playerServers() + " × "
-          + Settings.formatRam(state.playerRamMb()) + ")"));
-      l.add(cmd("/mc access <server> [open|private|add|remove]", "wer auf deinen Server darf"));
-    }
-    if (isStaff(src)) {
-      l.add("<gold>Moderation</gold>");
-      l.add(cmd("/ban <spieler> [3d|dauerhaft] [grund]", "aus dem Netzwerk bannen (/unban)"));
-      l.add(cmd("/mute <spieler> [2h] [grund]", "stummschalten (/unmute)"));
-      l.add(cmd("/kick <spieler> [grund]", "rauswerfen"));
-      l.add(cmd("/warn <spieler> <grund>", "verwarnen"));
-      l.add(cmd("/history <spieler>", "bisherige Strafen"));
-      l.add(cmd("/reports", "offene Reports"));
-    }
-    if (isAdmin(src)) {
-      l.add("<gold>Admin</gold>");
-      l.add(cmd("/mc setup", "Einrichtungs-Assistent"));
-      l.add(cmd("/mc maintenance [server] on|off [18:00|2h] [grund]", "Wartungsmodus"));
-      l.add(cmd("/mc team [add|remove] <spieler>", "Moderatoren"));
-      l.add(cmd("/mc log [suche]", "Protokoll: wer hat was gemacht"));
-      l.add(cmd("/mc livemap [server on|off|render]", "Live-Karte pro Server"));
-      l.add(cmd("/mc create <name> <typ> [version] [optionen]", "neuen Server erstellen"));
-      l.add("<dark_gray>   z. B. </dark_gray><white>/mc create skyblock paper 1.21.4 ram=3G</white>");
-      l.add(cmd("/mc types", "Typen & Optionen"));
-      l.add(cmd("/mc start|stop <name>", "starten / stoppen"));
-      l.add(cmd("/mc logs <name> [zeilen]", "letzte Logzeilen"));
-      l.add(cmd("/mc delete <name> confirm", "Server samt Welt löschen"));
-      l.add(cmd("/mc wizard", "Server per Klick zusammenstellen"));
-      l.add(cmd("/mc whitelist [on|off|add|remove|list]", "Whitelist fürs Netzwerk"));
-      l.add(cmd("/mc admins [add|remove|list]", "Admins verwalten"));
-      l.add(cmd("/mc settings", "Limits anzeigen, ändern mit /mc set <key> <wert>"));
-      l.add(cmd("/mc op <server> <spieler>", "OP auf einem Server vergeben"));
-      l.add(cmd("/mc motd <text|reset>", "Server-Liste-Text (MiniMessage)"));
-      l.add(cmd("/mc chat on|off <server>", "Server in den Netzwerk-Chat ein-/ausklinken"));
-      l.add(cmd("/mc discord [reload|test]", "Discord-Anbindung"));
-      l.add(cmd("/mc template [list|save|create|delete]", "Vorlagen"));
-      l.add(cmd("/mc clone <quelle> <neu>", "Server samt Welt kopieren"));
-      l.add(cmd("/mc reset <server> confirm", "Welt zurücksetzen (Map/Vorlage/neu)"));
-      l.add(cmd("/mc map <server> <link>", "neue Map für einen Server"));
-      l.add(cmd("/mc plugins <server> [search|add|remove]", "Plugins/Mods von Modrinth"));
-      l.add(cmd("/mc web", "Code fürs Web-Dashboard"));
-      l.add(cmd("/mc nodes [reload|wake <knoten>]", "Knoten (Hetzner, Homelab)"));
-      l.add(cmd("/mc move <server> <knoten>", "Server samt Welt umziehen"));
-      l.add(cmd("/mc update [server]", "Updates prüfen bzw. einspielen"));
-      l.add(cmd("/mc creators [add|remove|limit]", "wer eigene Server erstellen darf"));
-      l.add(cmd("/mc access <server> …", "Zugang zu Spieler-Servern"));
-      l.add(cmd("/mc restart <server> [sek]", "Neustart mit Countdown"));
-      l.add(cmd("/mc always <server> on|off", "Server immer an lassen"));
-      l.add(cmd("/mc pregen <server> [stop]", "Stand der Chunk-Vorgenerierung / abbrechen"));
-      l.add(cmd("/mc backup <server> [list|restore <nr>|auto on|off]", "Backup jetzt / auflisten / einspielen"));
-      l.add(cmd("/mc backups [schedule <zeit>|node <knoten>|now]", "Backup-Zeitplan und -Ort"));
-      l.add(cmd("/mc stats public on|off", "öffentliche Statistik-Seite (Karten-Port, /stats/)"));
-      l.add(cmd("/mc packs [<server> [on|off <paket>]]", "Plugin-/Mod-Pakete an- und ausschalten"));
-    }
-    CommandSupport.send(src, l);
-  }
-
-  private static String cmd(String c, String d) {
-    String suggest = c.replaceAll(" [<\\[].*$", " ").replace("|stop", "").replace("|reset", "");
-    return " <click:suggest_command:'" + suggest + "'><aqua>" + Msg.esc(c) + "</aqua></click>"
-        + " <dark_gray>–</dark_gray> <gray>" + d + "</gray>";
-  }
-
-  // ---------------------------------------------------------------- Spieler-Server
-
-  // ---------------------------------------------------------------- Vorlagen
-
-  // ---------------------------------------------------------------- Klonen, Zurücksetzen, Map, Plugins, Neustart
+  // ---------------------------------------------------------------- Dienste (werden beim Start gesetzt)
 
   public void setStats(PlaytimeStats s) {
     this.stats = s;
@@ -722,153 +637,15 @@ public final class McCommand implements SimpleCommand {
     this.webUrl = url;
   }
 
-  // ---------------------------------------------------------------- whitelist / admins / settings
-
-  // ---------------------------------------------------------------- Discord
-
   public void setDiscord(DiscordBot d) {
     this.discordRef = d;
   }
 
-  // ---------------------------------------------------------------- Netzwerk-Chat pro Server
-
-  // ---------------------------------------------------------------- wizard (Chat-Variante der Setup-GUI)
-
-  // ---------------------------------------------------------------- tab completion
+  // ---------------------------------------------------------------- Tab-Vervollständigung, Kurzbefehle
 
   @Override
   public List<String> suggest(Invocation inv) {
-    String[] a = inv.arguments();
-    CommandSource src = inv.source();
-    if (a.length <= 1) {
-      List<String> subs = new ArrayList<>(PUBLIC_SUBS);
-      if (isStaff(src)) {
-        subs.addAll(STAFF_SUBS);
-      }
-      if (isAdmin(src)) {
-        subs.addAll(ADMIN_SUBS);
-      }
-      return CommandSupport.filter(subs, a.length == 0 ? "" : a[0]);
-    }
-    String sub = a[0].toLowerCase(Locale.ROOT);
-    String last = a[a.length - 1];
-    if (sub.equals("stats") || sub.equals("stat")) {
-      return statsCommands.suggestStats(src, a);
-    }
-    if (a.length == 2 && NAME_SUBS.contains(sub)) {
-      return CommandSupport.filter(mgr.all().stream().map(s -> s.name).toList(), last);
-    }
-    if (sub.equals("create") && isAdmin(src)) {
-      if (a.length == 3) {
-        List<String> types = new ArrayList<>();
-        for (ServerType t : ServerType.values()) {
-          types.add(t.id());
-        }
-        types.add("vanilla");
-        return CommandSupport.filter(types, last);
-      }
-      List<String> opts = new ArrayList<>(List.of("ram=", "seed=", "mode=", "difficulty=",
-          "level=", "modrinth=", "java=", "hardcore=", "pvp=", "view=", "maxplayers=",
-          "pack=curseforge:", "pack=modrinth:", "loader=neoforge", "loader=forge", "loader=fabric"));
-      if (a.length == 4) {
-        opts.addAll(0, VERSION_HINTS);
-      }
-      return CommandSupport.filter(opts, last);
-    }
-    if (sub.equals("delete") && a.length == 3) {
-      return CommandSupport.filter(List.of("confirm"), last);
-    }
-    if (isStaff(src) && STAFF_SUBS.contains(sub)) {
-      return suggestModeration(sub, a);
-    }
-    if (sub.equals("report") && a.length == 2) {
-      return CommandSupport.filter(onlineNames(), last);
-    }
-    if (isAdmin(src)) {
-      if (sub.equals("maintenance") && a.length == 2) {
-        List<String> o = new ArrayList<>(List.of("on", "off", "status"));
-        o.addAll(mgr.all().stream().map(s -> s.name).toList());
-        return CommandSupport.filter(o, last);
-      }
-      if (sub.equals("pregen") && a.length == 3) {
-        return CommandSupport.filter(List.of("stop"), last);
-      }
-      if (sub.equals("backup") && a.length == 3) {
-        return CommandSupport.filter(List.of("list", "restore", "auto"), last);
-      }
-      if (sub.equals("backup") && a.length == 4 && a[2].equalsIgnoreCase("auto")) {
-        return CommandSupport.filter(List.of("on", "off"), last);
-      }
-      if (sub.equals("backups") && a.length == 2) {
-        return CommandSupport.filter(List.of("schedule", "node", "now"), last);
-      }
-      if (sub.equals("backups") && a.length == 3 && a[1].equalsIgnoreCase("node")) {
-        List<String> ns = new ArrayList<>(List.of("default"));
-        mgr.nodes().all().forEach(n -> ns.add(n.name));
-        return CommandSupport.filter(ns, last);
-      }
-      if (sub.equals("maintenance") && a.length == 3 && !CommandSupport.has(a, 1, "on", "off")) {
-        return CommandSupport.filter(List.of("on", "off"), last);
-      }
-      if (sub.equals("maintenance") && ((a.length == 3 && CommandSupport.has(a, 1, "on")) || (a.length == 4 && CommandSupport.has(a, 2, "on")))) {
-        return CommandSupport.filter(List.of("30m", "1h", "2h", "18:00"), last);
-      }
-      if (sub.equals("setup") && a.length == 2) {
-        return CommandSupport.filter(List.of("show", "hide", "reset"), last);
-      }
-      if (sub.equals("livemap") && a.length == 2) {
-        return CommandSupport.filter(mgr.all().stream().map(s -> s.name).toList(), last);
-      }
-      if (sub.equals("livemap") && a.length == 3) {
-        return CommandSupport.filter(List.of("on", "off", "render", "info"), last);
-      }
-      if (sub.equals("team") && a.length == 2) {
-        return CommandSupport.filter(List.of("add", "remove", "list"), last);
-      }
-      if ((sub.equals("whitelist") || sub.equals("wl")) && a.length == 2) {
-        return CommandSupport.filter(List.of("on", "off", "add", "remove", "list"), last);
-      }
-      if ((sub.equals("whitelist") || sub.equals("wl")) && a.length == 3 && a[1].equalsIgnoreCase("remove")) {
-        return CommandSupport.filter(state.whitelistNames(), last);
-      }
-      if (sub.equals("admins") && a.length == 2) {
-        return CommandSupport.filter(List.of("add", "remove", "list"), last);
-      }
-      if (sub.equals("set") && a.length == 2) {
-        return CommandSupport.filter(List.of("maxrunning", "defaultram", "maxram", "idle", "reserve", "restart", "address"), last);
-      }
-      if (sub.equals("chat") && a.length == 2) {
-        return CommandSupport.filter(List.of("on", "off", "list"), last);
-      }
-      if (sub.equals("chat") && a.length == 3) {
-        List<String> names = new ArrayList<>(mgr.all().stream().map(s -> s.name).toList());
-        names.add(mgr.settings().lobbyServer());
-        return CommandSupport.filter(names, last);
-      }
-      if (sub.equals("op") && a.length == 2) {
-        return CommandSupport.filter(mgr.all().stream().map(s -> s.name).toList(), last);
-      }
-    }
-    return List.of();
-  }
-
-  List<String> onlineNames() {
-    return proxy.getAllPlayers().stream().map(Player::getUsername).toList();
-  }
-
-  /** Tab-Vervollständigung für /mc ban … und die Kurzbefehle. */
-  List<String> suggestModeration(String sub, String[] a) {
-    String last = a[a.length - 1];
-    if (a.length == 2) {
-      if (sub.equals("reports")) {
-        return CommandSupport.filter(List.of("all", "close", "tp"), last);
-      }
-      return CommandSupport.filter(onlineNames(), last);
-    }
-    if (a.length == 3 && (sub.equals("ban") || sub.equals("mute"))) {
-      return CommandSupport.filter(List.of("30m", "1h", "1d", "3d", "7d", "30d", "dauerhaft"), last);
-    }
-    return List.of();
+    return completion.suggest(inv);
   }
 
   /**
@@ -903,8 +680,8 @@ public final class McCommand implements SimpleCommand {
         } else {
           System.arraycopy(args, 0, full, 1, args.length);
         }
-        return staffOnly ? self.suggestModeration(sub, full)
-            : full.length == 2 ? CommandSupport.filter(self.onlineNames(), full[1]) : List.of();
+        return staffOnly ? self.completion().suggestModeration(sub, full)
+            : full.length == 2 ? CommandSupport.filter(self.completion().onlineNames(), full[1]) : List.of();
       }
     };
   }
@@ -949,5 +726,13 @@ public final class McCommand implements SimpleCommand {
 
   public MapCommands mapCommands() {
     return mapCommands;
+  }
+
+  CommandHelp helpText() {
+    return helpText;
+  }
+
+  TabCompletion completion() {
+    return completion;
   }
 }

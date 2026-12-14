@@ -154,11 +154,11 @@ public final class DiscordBot {
           switch (cmd) {
             case "start" -> {
               reply("⏳ Starte **" + md(arg) + "** …");
-              f = mgr.ensureRunning(arg);
+              f = mgr.lifecycle().ensureRunning(arg);
             }
             case "stop" -> {
               reply("⏳ Stoppe **" + md(arg) + "** …");
-              f = mgr.stop(arg, "über Discord von " + mc);
+              f = mgr.lifecycle().stop(arg, "über Discord von " + mc);
             }
             default -> {
               int sec = 30;

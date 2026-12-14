@@ -294,7 +294,7 @@ public final class BackupService {
       throw new UserException("Unbekanntes Backup: " + file);
     }
     CompletableFuture<Void> stopped = s.running
-        ? mgr.stop(s.name, "Backup wird eingespielt") : CompletableFuture.completedFuture(null);
+        ? mgr.lifecycle().stop(s.name, "Backup wird eingespielt") : CompletableFuture.completedFuture(null);
     return stopped.thenCompose(v -> mgr.busyCall(s.name, () -> doRestore(s, file, progress)));
   }
 

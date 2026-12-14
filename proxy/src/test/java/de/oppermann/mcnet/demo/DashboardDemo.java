@@ -14,6 +14,8 @@ import de.oppermann.mcnet.lobby.LobbyBridge;
 import de.oppermann.mcnet.moderation.AuditLog;
 import de.oppermann.mcnet.moderation.ModerationService;
 import de.oppermann.mcnet.moderation.ModerationStore;
+import de.oppermann.mcnet.monitor.AlertKind;
+import de.oppermann.mcnet.monitor.MetricSeries;
 import de.oppermann.mcnet.monitor.PerformanceMonitor;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
@@ -187,8 +189,8 @@ public class DashboardDemo {
     PerformanceMonitor mon = new PerformanceMonitor(mgr, root.resolve("perf"), TestSupport.LOG);
     long nowS = now / 1000;
     java.util.Random pr = new java.util.Random(3);
-    PerformanceMonitor.Series ps = mon.seriesFor(PerformanceMonitor.serverKey("survival"), PerformanceMonitor.SERVER_FIELDS.size());
-    PerformanceMonitor.Series pn = mon.seriesFor(PerformanceMonitor.nodeKey("local"), PerformanceMonitor.HOST_FIELDS.size());
+    MetricSeries ps = mon.seriesFor(PerformanceMonitor.serverKey("survival"), PerformanceMonitor.SERVER_FIELDS.size());
+    MetricSeries pn = mon.seriesFor(PerformanceMonitor.nodeKey("local"), PerformanceMonitor.HOST_FIELDS.size());
     for (long t = nowS - 7 * 86400; t <= nowS; t += 60) {
       double hour = ((t / 3600) + 1) % 24;
       boolean evening = hour >= 17 && hour <= 23;
@@ -202,8 +204,8 @@ public class DashboardDemo {
       }
       pn.add(new double[] {t, 18 + (off ? 0 : players * 9) + pr.nextGaussian() * 3, 4200 + (off ? 0 : 2300) + pr.nextInt(150), 7800, 42 + (t - nowS + 7 * 86400) / 86400.0});
     }
-    mon.raise(PerformanceMonitor.Kind.LAG, "survival", "🐢 **survival** laggt: TPS 12,4 · 81 ms pro Tick (seit 4 min unter 15)", null);
-    mon.event(PerformanceMonitor.Kind.CRASH, "delight", "⚠️ **delight** hat sich unerwartet beendet (zu wenig RAM – vom System beendet)", null);
+    mon.alerts().raise(AlertKind.LAG, "survival", "🐢 **survival** laggt: TPS 12,4 · 81 ms pro Tick (seit 4 min unter 15)", null);
+    mon.alerts().event(AlertKind.CRASH, "delight", "⚠️ **delight** hat sich unerwartet beendet (zu wenig RAM – vom System beendet)", null);
     mon.setDiscord((x, y) -> { });
     web.setMonitor(mon);
     SetupAssistant su = new SetupAssistant(mgr, st, () -> "https://mcnet.tail1234.ts.net", () -> false, root.resolve("plugins"));

@@ -195,11 +195,11 @@ public final class Web {
       }
       ModpackCreator mp = modpacks;
       if (mp != null && p.startsWith("/pack/") && req.method.equals("GET")) {
-        return mp.serve(p);
+        return mp.export().serve(p);
       }
       GameStats gs = gameStats;
       if (gs != null && (p.equals("/stats") || p.startsWith("/stats/")) && req.method.equals("GET")) {
-        return gs.servePublic(p, req.query);
+        return gs.web().servePublic(p, req.query);
       }
       return m != null && (p.equals("/map") || p.startsWith("/map/")) ? m.handle(req, true)
           : WebResponse.error(404, "Nicht gefunden");
@@ -275,8 +275,8 @@ public final class Web {
       case "/api/modpack" -> contentApi.modpack(req);
       case "/api/gamestats" -> contentApi.gameStatsApi(req);
       case "/api/nodes" -> nodes();
-      case "/api/perf" -> WebResponse.json(monitor().overview());
-      case "/api/perf/series" -> WebResponse.json(monitor().seriesJson(req.q("kind"), req.q("name"), req.q("range")));
+      case "/api/perf" -> WebResponse.json(monitor().views().overview());
+      case "/api/perf/series" -> WebResponse.json(monitor().views().seriesJson(req.q("kind"), req.q("name"), req.q("range")));
       case "/api/perf/config" -> perfConfig(req);
       default -> WebResponse.error(404, "Unbekannt");
     };

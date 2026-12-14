@@ -156,8 +156,8 @@ public class PluginPacksTest {
     // Update beim nächsten Start
     fake.ver = "1.1";
     pk.clearResolveCache();
-    mgr.stop("survival", "test").get(30, TimeUnit.SECONDS);
-    mgr.ensureRunning("survival").get(60, TimeUnit.SECONDS);
+    mgr.lifecycle().stop("survival", "test").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().ensureRunning("survival").get(60, TimeUnit.SECONDS);
     assertTrue(files(plugins).equals(Set.of("essentialsx-1.1.jar", "luckperms-1.1.jar", "tab-was-taken-1.1.jar")),
         "beim Start auf die neueste Version: " + files(plugins));
 
@@ -187,7 +187,7 @@ public class PluginPacksTest {
         "Abhängigkeit wird mit entfernt");
 
     // Klonen übernimmt Pakete
-    mgr.stop("survival", "test").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().stop("survival", "test").get(30, TimeUnit.SECONDS);
     mgr.cloneServer("survival", "survival2", "Florian", m -> { }).get(60, TimeUnit.SECONDS);
     assertTrue(st.serverPacks("survival2").equals(Set.of("komfort")) && st.packFiles("survival2").size() == 3
         && files(localServers.resolve("survival2/plugins")).size() == 3, "Klon übernimmt Pakete ohne Doppelte");

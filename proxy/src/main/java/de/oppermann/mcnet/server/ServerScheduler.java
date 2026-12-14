@@ -42,7 +42,7 @@ public final class ServerScheduler {
         continue;
       }
       mgr.log.info("Starte " + s.name + " (immer an)");
-      mgr.ensureRunning(s.name).exceptionally(t -> {
+      mgr.lifecycle().ensureRunning(s.name).exceptionally(t -> {
         alwaysOnFailedAt.put(s.name, System.currentTimeMillis());
         mgr.log.warn("Immer-an-Start von " + s.name + " fehlgeschlagen: " + Msg.unwrap(t).getMessage());
         return null;
@@ -114,7 +114,7 @@ public final class ServerScheduler {
           back.add(p.getUniqueId());
         }
       }
-      mgr.stop(s.name, reason).thenCompose(v -> mgr.ensureRunning(s.name)).whenComplete((rs, err) -> {
+      mgr.lifecycle().stop(s.name, reason).thenCompose(v -> mgr.lifecycle().ensureRunning(s.name)).whenComplete((rs, err) -> {
         if (err != null) {
           done.completeExceptionally(err);
           return;

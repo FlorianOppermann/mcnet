@@ -156,7 +156,7 @@ class PregenServiceTest {
     assertTrue(TestSupport.errorOf(() -> mgr.pregen().cancelPregen("welt")) != null, "Abbrechen ohne Auftrag → Fehler");
 
     // Klonen generiert nicht erneut
-    mgr.stop("welt", "test").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().stop("welt", "test").get(30, TimeUnit.SECONDS);
     mgr.cloneServer("welt", "welt2", "Florian", m -> { }).get(60, TimeUnit.SECONDS);
     assertTrue(!mgr.pregen().pregenActive("welt2") && !mgr.get("welt2").options.containsKey("pregen"), "Klon ohne Vorgenerierung");
 

@@ -249,7 +249,7 @@ class RemoteNodeTest {
     assertTrue(heim != null && heim.remote() && heim.running, "Server läuft auf Knoten");
     // zweiter Server: Ports 25602/25603, dritter → keine Ports mehr; RAM-Budget 5G
     assertTrue(err(() -> mgr.creator().create(new ServerManager.CreateRequest("heim2", ServerType.PAPER, version, "5G", "Florian", Map.of("node", "homelab")), m -> {}).get(30, TimeUnit.SECONDS)).contains("RAM"), "RAM-Budget des Knotens greift");
-    mgr.stop("heim", "test").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().stop("heim", "test").get(30, TimeUnit.SECONDS);
     mgr.sync();
     assertTrue(mgr.get("heim") != null && mgr.get("heim").node.equals("homelab") && mgr.get("heim").port == 25600, "sync liest Knoten-Server zurück");
     assertTrue(mgr.plugins().installedPlugins("heim").isEmpty(), "Plugin-Liste über Knoten");
@@ -264,10 +264,10 @@ class RemoteNodeTest {
     assertTrue(Files.readString(backing.resolve("heim/world/level.dat")).equals("NEU") && oldKept, "Welt-Upload auf Knoten (alte Welt aufgehoben)");
     mgr.cloneServer("heim", "heimkopie", "Florian", m -> {}).get(60, TimeUnit.SECONDS);
     assertTrue(Files.readString(backing.resolve("heimkopie/world/level.dat")).equals("NEU") && Json.write(containers.get("mcnet-heimkopie")).contains("\"HostPort\":\"25602\""), "Klonen auf demselben Knoten");
-    mgr.stop("heimkopie", "test").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().stop("heimkopie", "test").get(30, TimeUnit.SECONDS);
     mgr.worlds().reset("heimkopie", m -> {}).get(30, TimeUnit.SECONDS);
     assertTrue(!Files.exists(backing.resolve("heimkopie/world")), "Zurücksetzen auf Knoten");
-    mgr.delete("heimkopie").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().delete("heimkopie").get(30, TimeUnit.SECONDS);
     assertTrue(!Files.exists(backing.resolve("heimkopie")) && !containers.containsKey("mcnet-heimkopie"), "Löschen auf Knoten");
     Templates tp = new Templates(data);
     mgr.setTemplates(tp);
@@ -280,7 +280,7 @@ class RemoteNodeTest {
     mgr.nodes().get("homelab").online = true;
     try { mgr.sync(); } catch (RuntimeException e) { assertTrue(false, "sync darf bei totem Knoten nicht werfen: " + e); }
     assertTrue(mgr.get("heim") != null && !mgr.nodes().get("homelab").online, "Knoten offline: Server bleibt bekannt");
-    assertTrue(err(() -> mgr.ensureRunning("heim").get(10, TimeUnit.SECONDS)) != null, "Start bei totem Knoten → Fehler");
+    assertTrue(err(() -> mgr.lifecycle().ensureRunning("heim").get(10, TimeUnit.SECONDS)) != null, "Start bei totem Knoten → Fehler");
 
     // ============================================================ Konten
     WebAccounts acc = new WebAccounts(data.resolve("web-accounts.json"));

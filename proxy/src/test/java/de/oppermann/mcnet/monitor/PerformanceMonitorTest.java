@@ -15,6 +15,7 @@ import de.oppermann.mcnet.moderation.ModerationStore;
 import de.oppermann.mcnet.moderation.ModerationTest;
 import de.oppermann.mcnet.node.NodeRegistry;
 import de.oppermann.mcnet.server.ManagedServer;
+import de.oppermann.mcnet.server.ServerLifecycle;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.state.NetworkState;
@@ -76,26 +77,26 @@ class PerformanceMonitorTest {
     // ============================================================ Auslesen
     String tq = "The game is running normally\nTarget tick rate: 20.0 per second.\nAverage time per tick: 12.4ms (Target: 50.0ms)\n"
         + "Percentiles: P50: 10.2ms P95: 31.0ms P99: 44.9ms, sample: 100";
-    double[] q = PerformanceMonitor.tickQuery(tq);
+    double[] q = MetricParsers.tickQuery(tq);
     assertTrue(q[0] == 20.0 && q[1] == 12.4 && q[2] == 10.2 && q[3] == 31.0, "tick query: " + Arrays.toString(q));
-    assertTrue(PerformanceMonitor.tickQuery("The game is frozen") == null && PerformanceMonitor.tickQuery("The game is sprinting") == null, "eingefroren/Sprint: keine Aussage");
-    assertTrue(PerformanceMonitor.tickQuery("Average time per tick: 3,5ms")[1] == 3.5, "auch mit Komma");
-    assertTrue(PerformanceMonitor.players("There are 3 of a max of 20 players online: a, b, c") == 3
-        && PerformanceMonitor.players("There are 0 out of maximum 20 players online.") == 0, "Spieler aus /list (Vanilla und Paper)");
-    assertTrue(PerformanceMonitor.count("Test passed, count: 1234") == 1234 && PerformanceMonitor.count("Test failed") == 0, "Entities aus execute if entity");
-    assertTrue(PerformanceMonitor.chunks(new FakeServer().answer("paper chunkinfo *")) == 425 && Double.isNaN(PerformanceMonitor.chunks("nix")), "Chunks: Summe aller Welten");
-    double[] mspt = PerformanceMonitor.paperMspt(new FakeServer().answer("mspt"));
+    assertTrue(MetricParsers.tickQuery("The game is frozen") == null && MetricParsers.tickQuery("The game is sprinting") == null, "eingefroren/Sprint: keine Aussage");
+    assertTrue(MetricParsers.tickQuery("Average time per tick: 3,5ms")[1] == 3.5, "auch mit Komma");
+    assertTrue(MetricParsers.players("There are 3 of a max of 20 players online: a, b, c") == 3
+        && MetricParsers.players("There are 0 out of maximum 20 players online.") == 0, "Spieler aus /list (Vanilla und Paper)");
+    assertTrue(MetricParsers.count("Test passed, count: 1234") == 1234 && MetricParsers.count("Test failed") == 0, "Entities aus execute if entity");
+    assertTrue(MetricParsers.chunks(new FakeServer().answer("paper chunkinfo *")) == 425 && Double.isNaN(MetricParsers.chunks("nix")), "Chunks: Summe aller Welten");
+    double[] mspt = MetricParsers.paperMspt(new FakeServer().answer("mspt"));
     assertTrue(mspt[0] == 2.5 && mspt[1] == 12.0, "Paper /mspt: letzte Minute " + Arrays.toString(mspt));
-    assertTrue(PerformanceMonitor.unknown("§cUnknown or incomplete command, see below for error") && PerformanceMonitor.unknown("Unknown command. Type \"/help\" for help.")
-        && !PerformanceMonitor.unknown("There are 0 of a max"), "Unbekannte Befehle erkannt");
-    long[] a = PerformanceMonitor.cpuTicks("cpu  100 0 100 700 100 0 0 0 0 0");
-    long[] b = PerformanceMonitor.cpuTicks("cpu  200 0 200 1300 100 0 0 0 0 0");
-    assertTrue(a[0] == 200 && a[1] == 1000 && Math.abs(PerformanceMonitor.cpuPercent(a, b) - 25.0) < 0.01, "CPU aus /proc/stat: " + PerformanceMonitor.cpuPercent(a, b));
-    double[] hj = PerformanceMonitor.parseHostJob("cpu  100 0 100 700 100 0 0 0 0 0\nMemTotal:       8000000 kB\nMemAvailable:   2000000 kB\ncpu  200 0 200 1300 100 0 0 0 0 0\n");
+    assertTrue(MetricParsers.unknown("§cUnknown or incomplete command, see below for error") && MetricParsers.unknown("Unknown command. Type \"/help\" for help.")
+        && !MetricParsers.unknown("There are 0 of a max"), "Unbekannte Befehle erkannt");
+    long[] a = MetricParsers.cpuTicks("cpu  100 0 100 700 100 0 0 0 0 0");
+    long[] b = MetricParsers.cpuTicks("cpu  200 0 200 1300 100 0 0 0 0 0");
+    assertTrue(a[0] == 200 && a[1] == 1000 && Math.abs(MetricParsers.cpuPercent(a, b) - 25.0) < 0.01, "CPU aus /proc/stat: " + MetricParsers.cpuPercent(a, b));
+    double[] hj = MetricParsers.parseHostJob("cpu  100 0 100 700 100 0 0 0 0 0\nMemTotal:       8000000 kB\nMemAvailable:   2000000 kB\ncpu  200 0 200 1300 100 0 0 0 0 0\n");
     assertTrue(Math.abs(hj[0] - 25) < 0.01 && Math.round(hj[1]) == 5859 && Math.round(hj[2]) == 7813, "Mess-Job auf dem Knoten: " + Arrays.toString(hj));
 
     // ============================================================ Zeitreihe
-    PerformanceMonitor.Series s = new PerformanceMonitor.Series(2);
+    MetricSeries s = new MetricSeries(2);
     long t0 = 1_800_000_000L - 1_800_000_000L % 600;
     for (int i = 0; i < 25; i++) {
       s.add(new double[] {t0 + i * 60, i, i == 3 ? Double.NaN : 10});
@@ -110,10 +111,10 @@ class PerformanceMonitorTest {
     s.add(new double[] {t0 + 8 * 86400, 2, 2});
     assertTrue(s.query(7 * 86400, t0 + 8 * 86400).size() == 2 && s.query(7 * 86400, t0 + 8 * 86400).get(0)[0] >= t0 + 86400,
         "Nach 7 Tagen alles Alte verworfen");
-    PerformanceMonitor.Series s2 = new PerformanceMonitor.Series(2);
+    MetricSeries s2 = new MetricSeries(2);
     s2.load(s.toJson(), t0 + 8 * 86400);
     assertTrue(s2.query(3600, t0 + 8 * 86400).size() == 1 && s2.last()[1] == 2, "Speichern/Laden");
-    assertTrue(PerformanceMonitor.row(new double[] {5, Double.NaN, 1.234}).toString().equals("[5, null, 1.2]"), "JSON-Zeile: NaN → null, gerundet");
+    assertTrue(MonitorViews.row(new double[] {5, Double.NaN, 1.234}).toString().equals("[5, null, 1.2]"), "JSON-Zeile: NaN → null, gerundet");
 
     // ============================================================ Netzwerk
     Path servers = Files.createTempDirectory("srv");
@@ -183,7 +184,7 @@ class PerformanceMonitorTest {
 
     Runnable minute = () -> { mon.tick(); clock.addAndGet(60); };
     minute.run();
-    PerformanceMonitor.Series ss = mon.series(PerformanceMonitor.serverKey("survival"));
+    MetricSeries ss = mon.series(PerformanceMonitor.serverKey("survival"));
     double[] r = ss.last();
     assertTrue(r != null && r[1] == 20.0 && r[2] == 2.5 && r[3] == 4.0 && r[4] == 85.0 && r[5] == 1500 && r[6] == 2560 && r[7] == 1
         && r[8] == 425 && r[9] == 312, "Paper: TPS, Tick-Zeit, P95, CPU, RAM, Spieler, Chunks, Entities: " + Arrays.toString(r));
@@ -196,41 +197,41 @@ class PerformanceMonitorTest {
     assertTrue(!oldFabric.calls.get(1).contains("tick query"), "Nicht unterstützter Befehl wird danach weggelassen: " + oldFabric.calls.get(1));
     assertTrue(mon.series(PerformanceMonitor.serverKey("aus")) == null, "Gestoppter Server wird nicht gemessen");
     assertTrue(mon.series(PerformanceMonitor.nodeKey("local")).last()[1] == 30 && mon.series(PerformanceMonitor.nodeKey("homelab")).last()[4] == 40, "Knoten gemessen");
-    assertTrue(discord.isEmpty() && mon.activeAlerts().isEmpty(), "Alles normal: keine Warnung");
+    assertTrue(discord.isEmpty() && mon.alerts().activeAlerts().isEmpty(), "Alles normal: keine Warnung");
 
     // ============================================================ Lag
     fake.get("survival").avgMs = 80; // 12,5 TPS
     minute.run();
     minute.run();
-    assertTrue(mon.activeAlerts().isEmpty(), "Lag erst nach 3 Minuten");
+    assertTrue(mon.alerts().activeAlerts().isEmpty(), "Lag erst nach 3 Minuten");
     minute.run();
-    assertTrue(mon.activeAlerts().size() == 1 && discord.size() == 1 && discord.get(0).contains("survival") && discord.get(0).contains("laggt")
+    assertTrue(mon.alerts().activeAlerts().size() == 1 && discord.size() == 1 && discord.get(0).contains("survival") && discord.get(0).contains("laggt")
         && discord.get(0).contains("TPS 12,5") && discord.get(0).contains("80 ms"), "Lag-Warnung: " + discord);
     minute.run();
     assertTrue(discord.size() == 1, "… nur einmal gemeldet");
     fake.get("survival").avgMs = 45; // 20 TPS laut Paper (Ziel 50 ms)
     minute.run();
-    assertTrue(mon.activeAlerts().isEmpty() && discord.size() == 2 && discord.get(1).contains("wieder flüssig"), "Entwarnung: " + discord);
-    assertTrue(mon.history(5).get(0).kind() == PerformanceMonitor.Kind.LAG && mon.history(5).get(0).ended() > 0, "Im Verlauf");
+    assertTrue(mon.alerts().activeAlerts().isEmpty() && discord.size() == 2 && discord.get(1).contains("wieder flüssig"), "Entwarnung: " + discord);
+    assertTrue(mon.alerts().history(5).get(0).kind() == AlertKind.LAG && mon.alerts().history(5).get(0).ended() > 0, "Im Verlauf");
 
     // ============================================================ RAM
     survival.usage = new DockerClient.Usage(2500, 2560, 90.0);
     minute.run(); minute.run(); minute.run();
-    assertTrue(mon.activeAlerts().stream().anyMatch(x -> x.kind() == PerformanceMonitor.Kind.RAM && x.subject().equals("survival")) && discord.get(discord.size() - 1).contains("RAM"),
+    assertTrue(mon.alerts().activeAlerts().stream().anyMatch(x -> x.kind() == AlertKind.RAM && x.subject().equals("survival")) && discord.get(discord.size() - 1).contains("RAM"),
         "RAM-Warnung pro Server: " + discord.get(discord.size() - 1));
     survival.usage = new DockerClient.Usage(1500, 2560, 90.0);
     minute.run();
-    assertTrue(mon.activeAlerts().isEmpty(), "RAM-Entwarnung");
+    assertTrue(mon.alerts().activeAlerts().isEmpty(), "RAM-Entwarnung");
     hostValues.put("local", new double[] {30, 7600, 7800, 55});
     minute.run(); minute.run(); minute.run();
-    assertTrue(mon.activeAlerts().stream().anyMatch(x -> x.subject().equals("host:local")) && discord.get(discord.size() - 1).contains("Hetzner"),
+    assertTrue(mon.alerts().activeAlerts().stream().anyMatch(x -> x.subject().equals("host:local")) && discord.get(discord.size() - 1).contains("Hetzner"),
         "RAM-Warnung für den Knoten: " + discord.get(discord.size() - 1));
     hostValues.put("local", new double[] {30, 4000, 7800, 93});
     minute.run();
-    assertTrue(mon.activeAlerts().stream().anyMatch(x -> x.kind() == PerformanceMonitor.Kind.DISK) && discord.get(discord.size() - 1).contains("93 %"), "Platten-Warnung");
+    assertTrue(mon.alerts().activeAlerts().stream().anyMatch(x -> x.kind() == AlertKind.DISK) && discord.get(discord.size() - 1).contains("93 %"), "Platten-Warnung");
     hostValues.put("local", new double[] {30, 4000, 7800, 60});
     minute.run();
-    assertTrue(mon.activeAlerts().isEmpty(), "Knoten wieder ok");
+    assertTrue(mon.alerts().activeAlerts().isEmpty(), "Knoten wieder ok");
 
     // ============================================================ Discord pro Art
     int before = discord.size();
@@ -238,12 +239,12 @@ class PerformanceMonitorTest {
     assertTrue(summary.contains("lag=aus") && summary.contains("Lag <18,0"), "Einstellungen: " + summary);
     fake.get("survival").avgMs = 60; // 16,7 TPS
     minute.run();
-    assertTrue(mon.activeAlerts().stream().anyMatch(x -> x.kind() == PerformanceMonitor.Kind.LAG) && discord.size() == before, "Lag ohne Discord: nur im Dashboard");
+    assertTrue(mon.alerts().activeAlerts().stream().anyMatch(x -> x.kind() == AlertKind.LAG) && discord.size() == before, "Lag ohne Discord: nur im Dashboard");
     fake.get("survival").avgMs = 3;
     minute.run();
-    assertTrue(discord.size() == before && mon.activeAlerts().isEmpty(), "… auch die Entwarnung bleibt still");
+    assertTrue(discord.size() == before && mon.alerts().activeAlerts().isEmpty(), "… auch die Entwarnung bleibt still");
     PerformanceMonitor reloaded = new PerformanceMonitor(mgr, data.resolve("perf"), TestSupport.LOG);
-    assertTrue(!reloaded.config.discord(PerformanceMonitor.Kind.LAG) && reloaded.config.lagTps == 18.0 && reloaded.history(50).size() == mon.history(50).size(),
+    assertTrue(!reloaded.config.discord(AlertKind.LAG) && reloaded.config.lagTps == 18.0 && reloaded.alerts().history(50).size() == mon.alerts().history(50).size(),
         "Einstellungen und Verlauf bleiben nach Neustart");
     mon.setConfig(Map.of("lagTps", 99, "ramPercent", 10));
     assertTrue(mon.config.lagTps == 19.5 && mon.config.ramPercent == 50, "Grenzwerte werden begrenzt");
@@ -252,21 +253,21 @@ class PerformanceMonitorTest {
     // ============================================================ Hängt / Absturz
     fake.get("modded").hang = true;
     minute.run(); minute.run();
-    assertTrue(mon.activeAlerts().isEmpty(), "Hängen erst nach 3 Minuten ohne Antwort");
+    assertTrue(mon.alerts().activeAlerts().isEmpty(), "Hängen erst nach 3 Minuten ohne Antwort");
     minute.run();
-    assertTrue(mon.activeAlerts().stream().anyMatch(x -> x.kind() == PerformanceMonitor.Kind.CRASH && x.subject().equals("modded"))
+    assertTrue(mon.alerts().activeAlerts().stream().anyMatch(x -> x.kind() == AlertKind.CRASH && x.subject().equals("modded"))
         && discord.get(discord.size() - 1).contains("reagiert nicht mehr"), "Hängt-Warnung: " + discord.get(discord.size() - 1));
     fake.get("modded").hang = false;
     minute.run();
-    assertTrue(mon.activeAlerts().isEmpty() && discord.get(discord.size() - 1).contains("reagiert wieder"), "… und Entwarnung");
+    assertTrue(mon.alerts().activeAlerts().isEmpty() && discord.get(discord.size() - 1).contains("reagiert wieder"), "… und Entwarnung");
     // Absturz kommt vom ServerManager als Ereignis
-    mon.event(PerformanceMonitor.Kind.CRASH, "modded", "⚠️ **modded** hat sich unerwartet beendet (Exited (137))", "java.lang.OutOfMemoryError");
+    mon.alerts().event(AlertKind.CRASH, "modded", "⚠️ **modded** hat sich unerwartet beendet (Exited (137))", "java.lang.OutOfMemoryError");
     assertTrue(discord.get(discord.size() - 1).contains("unerwartet beendet") && discord.get(discord.size() - 1).contains("OutOfMemoryError")
-        && mon.history(1).get(0).text().contains("unerwartet"), "Absturz: Discord mit Log + Verlauf");
+        && mon.alerts().history(1).get(0).text().contains("unerwartet"), "Absturz: Discord mit Log + Verlauf");
     mon.setConfig(Map.of("discord", Map.of("crash", false)));
     int b2 = discord.size();
-    mon.event(PerformanceMonitor.Kind.CRASH, "modded", "💥 **modded** ist beim Start abgestürzt", null);
-    assertTrue(discord.size() == b2 && mon.history(1).get(0).text().contains("beim Start"), "Absturz ohne Discord: nur Verlauf");
+    mon.alerts().event(AlertKind.CRASH, "modded", "💥 **modded** ist beim Start abgestürzt", null);
+    assertTrue(discord.size() == b2 && mon.alerts().history(1).get(0).text().contains("beim Start"), "Absturz ohne Discord: nur Verlauf");
     mon.setConfig(Map.of("discord", Map.of("crash", true)));
     // frisch gestarteter Server, der noch nie geantwortet hat, gilt nicht als hängend
     FakeServer fresh = new FakeServer();
@@ -276,18 +277,18 @@ class PerformanceMonitorTest {
     minute.run();
     alt.running = true;
     for (int i = 0; i < 5; i++) minute.run();
-    assertTrue(mon.activeAlerts().stream().noneMatch(x -> x.subject().equals("alt")), "Startender Server (noch nie geantwortet) hängt nicht");
+    assertTrue(mon.alerts().activeAlerts().stream().noneMatch(x -> x.subject().equals("alt")), "Startender Server (noch nie geantwortet) hängt nicht");
     fresh.hang = false;
     minute.run();
     assertTrue(!fresh.calls.isEmpty() && fresh.calls.get(fresh.calls.size() - 1).contains("tick query"), "Nach Neustart werden alle Befehle wieder probiert");
     // Server stoppt, während eine Warnung läuft → still aufgehoben
     fake.get("survival").avgMs = 90;
     minute.run(); minute.run(); minute.run();
-    assertTrue(mon.activeAlerts().stream().anyMatch(x -> x.subject().equals("survival")), "Lag aktiv");
+    assertTrue(mon.alerts().activeAlerts().stream().anyMatch(x -> x.subject().equals("survival")), "Lag aktiv");
     int b3 = discord.size();
     survival.running = false;
     minute.run();
-    assertTrue(mon.activeAlerts().isEmpty() && discord.size() == b3 && survival.tps == null, "Server gestoppt: Warnung still erledigt");
+    assertTrue(mon.alerts().activeAlerts().isEmpty() && discord.size() == b3 && survival.tps == null, "Server gestoppt: Warnung still erledigt");
     survival.running = true;
     fake.get("survival").avgMs = 3;
     minute.run();
@@ -295,12 +296,12 @@ class PerformanceMonitorTest {
     // Eingefrorener Server (/tick freeze): keine Lag-Warnung
     fake.get("survival").frozen = true;
     for (int i = 0; i < 4; i++) minute.run();
-    assertTrue(mon.activeAlerts().isEmpty(), "/tick freeze: keine Lag-Warnung");
-    assertTrue(PerformanceMonitor.tickQuery(fake.get("survival").answer("tick query")) == null, "… tick query liefert dann nichts");
+    assertTrue(mon.alerts().activeAlerts().isEmpty(), "/tick freeze: keine Lag-Warnung");
+    assertTrue(MetricParsers.tickQuery(fake.get("survival").answer("tick query")) == null, "… tick query liefert dann nichts");
     fake.get("survival").frozen = false;
 
     // ============================================================ Dashboard-Daten
-    Map<String, Object> ov = mon.overview();
+    Map<String, Object> ov = mon.views().overview();
     List<Object> srv = Json.arr(ov.get("servers"));
     Map<String, Object> sv = Json.obj(srv.stream().filter(x -> "survival".equals(Json.obj(x).get("name"))).findFirst().orElseThrow());
     Map<String, Object> now = Json.obj(sv.get("now"));
@@ -308,14 +309,14 @@ class PerformanceMonitorTest {
     Map<String, Object> aus = Json.obj(srv.stream().filter(x -> "aus".equals(Json.obj(x).get("name"))).findFirst().orElseThrow());
     assertTrue("sleeping".equals(aus.get("status")) && !Json.obj(aus.get("now")).containsKey("tps"), "Schlafender Server ohne Werte");
     assertTrue(Json.arr(ov.get("hosts")).size() == 2 && Json.arr(ov.get("kinds")).size() == 4 && !Json.arr(ov.get("recent")).isEmpty(), "Knoten, Arten, Verlauf");
-    Map<String, Object> se = mon.seriesJson("server", "survival", "1h");
+    Map<String, Object> se = mon.views().seriesJson("server", "survival", "1h");
     assertTrue(Json.arr(se.get("rows")).size() >= 30 && ((Number) se.get("step")).intValue() == 60 && Json.arr(se.get("fields")).size() == 9
         && ((Number) se.get("ramLimit")).intValue() == 2560, "Zeitreihe 1 h");
-    Map<String, Object> se7 = mon.seriesJson("server", "survival", "7d");
+    Map<String, Object> se7 = mon.views().seriesJson("server", "survival", "7d");
     assertTrue(((Number) se7.get("step")).intValue() == 600 && !Json.arr(se7.get("rows")).isEmpty(), "Zeitreihe 7 Tage (10-Minuten-Mittel)");
-    assertTrue(!Json.arr(mon.seriesJson("node", "homelab", "24h").get("rows")).isEmpty(), "Knoten-Zeitreihe");
+    assertTrue(!Json.arr(mon.views().seriesJson("node", "homelab", "24h").get("rows")).isEmpty(), "Knoten-Zeitreihe");
     boolean threw = false;
-    try { mon.seriesJson("server", "../etc", "1h"); } catch (UserException e) { threw = true; }
+    try { mon.views().seriesJson("server", "../etc", "1h"); } catch (UserException e) { threw = true; }
     assertTrue(threw, "Unbekannter Server → Fehler");
     // JSON muss gültig sein (keine NaN)
     String js = Json.write(ov) + Json.write(se7);
@@ -328,7 +329,7 @@ class PerformanceMonitorTest {
     m2.setClock(clock::get);
     assertTrue(m2.series(PerformanceMonitor.serverKey("survival")).query(3600, clock.get()).size()
         == mon.series(PerformanceMonitor.serverKey("survival")).query(3600, clock.get()).size(), "Nach Neustart gleiche Daten");
-    mgr.delete("aus").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().delete("aus").get(30, TimeUnit.SECONDS);
     Files.writeString(data.resolve("perf/server-weg.json"), "{\"fine\":[],\"coarse\":[]}");
     PerformanceMonitor m3 = new PerformanceMonitor(mgr, data.resolve("perf"), TestSupport.LOG);
     m3.cleanup();
@@ -348,9 +349,9 @@ class PerformanceMonitorTest {
     assertTrue(pn.maxRamMb == 6144 && pn.proxmox != null && pn.portFrom == 25600 && pn.powerIdleMinutes == 15, "Kopplungscode-Block wird als Knoten mit Proxmox erkannt");
 
     // Echte Minecraft-Version bei LATEST
-    assertTrue("1.21.4".equals(ServerManager.parseMcVersion("Paper 1.21.4")) && "26.3".equals(ServerManager.parseMcVersion("26.3"))
-        && "1.21.1".equals(ServerManager.parseMcVersion("1.21.1")) && "26.4-snapshot-2".equals(ServerManager.parseMcVersion("26.4-snapshot-2"))
-        && ServerManager.parseMcVersion("Velocity") == null && ServerManager.parseMcVersion(null) == null, "Version aus dem Ping-Namen");
+    assertTrue("1.21.4".equals(ServerLifecycle.parseMcVersion("Paper 1.21.4")) && "26.3".equals(ServerLifecycle.parseMcVersion("26.3"))
+        && "1.21.1".equals(ServerLifecycle.parseMcVersion("1.21.1")) && "26.4-snapshot-2".equals(ServerLifecycle.parseMcVersion("26.4-snapshot-2"))
+        && ServerLifecycle.parseMcVersion("Velocity") == null && ServerLifecycle.parseMcVersion(null) == null, "Version aus dem Ping-Namen");
     ManagedServer lv = new ManagedServer("lv", ServerType.PAPER, "LATEST", "2G", "o", 1);
     assertTrue(lv.versionLabel().equals("latest"), "LATEST ohne Ping: " + lv.versionLabel());
     lv.mcVersion = "26.3";
@@ -438,7 +439,7 @@ class PerformanceMonitorTest {
     assertTrue(pb.statusCode() == 400, "Unbekannter Server → 400 (" + pb.statusCode() + ")");
     HttpResponse<String> pc = hc.send(HttpRequest.newBuilder(URI.create(base + "/api/perf/config")).header("Cookie", cookie).header("X-Mcnet", "1")
         .POST(HttpRequest.BodyPublishers.ofString("{\"discord\":{\"ram\":false},\"diskPercent\":85}")).build(), HttpResponse.BodyHandlers.ofString());
-    assertTrue(pc.statusCode() == 200 && !mon.config.discord(PerformanceMonitor.Kind.RAM) && mon.config.diskPercent == 85, "Einstellungen über das Dashboard");
+    assertTrue(pc.statusCode() == 200 && !mon.config.discord(AlertKind.RAM) && mon.config.diskPercent == 85, "Einstellungen über das Dashboard");
     assertTrue(audit.query("perf", null, 0, 5).size() == 1 && audit.query("perf", null, 0, 5).get(0).detail().contains("ram=aus"), "… im Protokoll");
     HttpResponse<String> pg = hc.send(HttpRequest.newBuilder(URI.create(base + "/api/perf/config")).header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
     assertTrue(pg.statusCode() == 405, "Einstellungen nur per POST");

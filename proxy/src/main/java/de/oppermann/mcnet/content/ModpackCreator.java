@@ -5,23 +5,16 @@ import de.oppermann.mcnet.discord.DiscordBot;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.server.JarInstaller;
 import de.oppermann.mcnet.server.ManagedServer;
-import de.oppermann.mcnet.server.ModpackInstaller;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.server.ServerType;
 import de.oppermann.mcnet.util.UserException;
-import de.oppermann.mcnet.web.WebResponse;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -33,8 +26,6 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 import org.slf4j.Logger;
 
 /**
@@ -45,6 +36,8 @@ import org.slf4j.Logger;
  * unerratbaren öffentlichen Link auf dem Karten-Port.
  */
 public final class ModpackCreator {
+  private final MrpackExport export = new MrpackExport(this);
+
 
   static final Set<String> KINDS = Set.of("mod", "resourcepack", "shader");
   static final Set<String> SIDES = Set.of("both", "client", "server");
@@ -164,12 +157,12 @@ public final class ModpackCreator {
     }
   }
 
-  private final ServerManager mgr;
+  final ServerManager mgr;
   private final Path dir;
   private final Path cache;
-  private final Logger log;
+  final Logger log;
   private final SecureRandom random = new SecureRandom();
-  public volatile Api api = new ModrinthApi();
+  public volatile Api api = new ModrinthModpackApi();
   public volatile java.util.function.Supplier<String> publicBase = () -> null;
 
   public ModpackCreator(ServerManager mgr, Path dataDir, Logger log) {
@@ -434,7 +427,7 @@ public final class ModpackCreator {
 
   // ---------------------------------------------------------------- Configs
 
-  private Path configRoot(String server) {
+  Path configRoot(String server) {
     return dir.resolve(server).resolve("overrides");
   }
 
@@ -546,7 +539,7 @@ public final class ModpackCreator {
     m.version++;
     m.dirty = false;
     save(m);
-    String link = link(m);
+    String link = export.link(m);
     log.info(s.name + ": Modpack v" + m.version + " übernommen (+" + added + " / -" + removed + ")");
     mgr.event("📦 Modpack **" + DiscordBot.md(m.name) + "** für " + s.name + " ist jetzt v" + m.version
         + (link == null ? "" : " – Client-Pack: " + link));
@@ -629,103 +622,12 @@ public final class ModpackCreator {
 
   // ---------------------------------------------------------------- Client-Pack (.mrpack)
 
-  String fileName(Manifest m) {
-    String base = (m.name == null ? m.server : m.name).replaceAll("[^A-Za-z0-9_.-]+", "-");
-    return base + "-v" + Math.max(1, m.version) + ".mrpack";
-  }
-
-  public String link(Manifest m) {
-    String base = publicBase.get();
-    return base == null || m.version == 0 ? null : base + "pack/" + m.token + "/" + fileName(m);
-  }
-
   /** Neuer Geheim-Link (der alte funktioniert dann nicht mehr). */
   public synchronized String newToken(String server) throws IOException {
     Manifest m = get(server);
     m.token = HexFormat.of().formatHex(randomBytes());
     save(m);
-    return link(m);
-  }
-
-  /** Baut das .mrpack nach Modrinth-Format (Mods als Links, Configs als overrides). */
-  byte[] mrpack(Manifest m) throws IOException {
-    if (m.version == 0) {
-      throw new UserException("Erst „Übernehmen“, dann gibt es das Client-Pack.");
-    }
-    List<Object> files = new ArrayList<>();
-    for (Entry e : m.entries.values()) {
-      if (e.sha512() == null || e.sha1() == null) {
-        continue;
-      }
-      String path = switch (e.kind()) {
-        case "resourcepack" -> "resourcepacks/";
-        case "shader" -> "shaderpacks/";
-        default -> "mods/";
-      } + e.file();
-      Map<String, Object> f = new LinkedHashMap<>();
-      f.put("path", path);
-      f.put("hashes", Map.of("sha1", e.sha1(), "sha512", e.sha512()));
-      f.put("env", Map.of("client", e.side().equals("server") ? "unsupported" : "required",
-          "server", e.side().equals("client") ? "unsupported" : "required"));
-      f.put("downloads", List.of(e.url()));
-      f.put("fileSize", e.size());
-      files.add(f);
-    }
-    Map<String, Object> deps = new LinkedHashMap<>();
-    deps.put("minecraft", m.mcVersion);
-    if (m.loaderVersion != null) {
-      deps.put(m.loader.equals("fabric") ? "fabric-loader" : m.loader, m.loaderVersion);
-    }
-    Map<String, Object> index = new LinkedHashMap<>();
-    index.put("formatVersion", 1);
-    index.put("game", "minecraft");
-    index.put("versionId", String.valueOf(m.version));
-    index.put("name", m.name == null ? m.server : m.name);
-    index.put("summary", "Client-Pack für " + m.server + " (mcnet)");
-    index.put("files", files);
-    index.put("dependencies", deps);
-    ByteArrayOutputStream bo = new ByteArrayOutputStream();
-    try (ZipOutputStream z = new ZipOutputStream(bo)) {
-      z.putNextEntry(new ZipEntry("modrinth.index.json"));
-      z.write(Json.write(index).getBytes(StandardCharsets.UTF_8));
-      Path cfg = configRoot(m.server);
-      if (Files.isDirectory(cfg)) {
-        try (Stream<Path> w = Files.walk(cfg)) {
-          for (Path p : w.filter(Files::isRegularFile).sorted().toList()) {
-            z.putNextEntry(new ZipEntry("overrides/" + cfg.relativize(p).toString().replace('\\', '/')));
-            z.write(Files.readAllBytes(p));
-          }
-        }
-      }
-    }
-    return bo.toByteArray();
-  }
-
-  /** Öffentlicher Abruf /pack/&lt;token&gt;/&lt;datei&gt; (Karten-Port). */
-  public WebResponse serve(String path) {
-    Matcher x = Pattern.compile("/pack/([a-f0-9]{32})/[^/]{1,120}").matcher(path);
-    if (!x.matches()) {
-      return WebResponse.error(404, "Nicht gefunden");
-    }
-    for (ManagedServer s : mgr.all()) {
-      try {
-        if (!exists(s.name)) {
-          continue;
-        }
-        Manifest m = get(s.name);
-        if (x.group(1).equals(m.token) && m.version > 0) {
-          WebResponse r = new WebResponse();
-          r.type = "application/x-modrinth-modpack+zip";
-          r.body = mrpack(m);
-          r.headers.put("Content-Disposition", "attachment; filename=\"" + fileName(m) + "\"");
-          r.headers.put("Cache-Control", "no-store");
-          return r;
-        }
-      } catch (IOException | RuntimeException e) {
-        log.warn("Modpack von " + s.name + " nicht lieferbar: " + e.getMessage());
-      }
-    }
-    return WebResponse.error(404, "Nicht gefunden");
+    return export.link(m);
   }
 
   /** Für Dashboard und /mc info. */
@@ -733,8 +635,8 @@ public final class ModpackCreator {
     Manifest m = get(server);
     Map<String, Object> out = m.json();
     out.remove("token");
-    out.put("link", link(m));
-    out.put("fileName", fileName(m));
+    out.put("link", export.link(m));
+    out.put("fileName", export.fileName(m));
     out.put("configs", configs(m.server));
     out.put("loaderLabel", label(m.loader));
     out.put("managed", SERVER_MANAGED);
@@ -743,150 +645,8 @@ public final class ModpackCreator {
 
   // ---------------------------------------------------------------- Modrinth
 
-  static final class ModrinthApi implements Api {
-    @Override
-    public List<Hit> search(String query, String kind, String loader, String mcVersion) throws IOException {
-      List<Object> facets = new ArrayList<>();
-      facets.add(List.of("project_type:" + kind));
-      if (kind.equals("mod")) {
-        facets.add(List.of("categories:" + loader));
-      }
-      facets.add(List.of("versions:" + mcVersion));
-      String body = get("https://api.modrinth.com/v2/search?limit=15&index=relevance&query=" + ModpackInstaller.enc(query)
-          + "&facets=" + ModpackInstaller.enc(Json.write(facets)));
-      List<Hit> out = new ArrayList<>();
-      for (Object o : Json.arr(Json.obj(Json.parse(body == null ? "{}" : body)).get("hits"))) {
-        Map<String, Object> h = Json.obj(o);
-        String desc = String.valueOf(h.getOrDefault("description", ""));
-        Object d = h.get("downloads");
-        out.add(new Hit(Json.str(h, "project_id"), Json.str(h, "slug"), Json.str(h, "title"),
-            desc.length() > 140 ? desc.substring(0, 137) + "…" : desc, d instanceof Number n ? n.longValue() : 0,
-            kind.equals("mod") ? sideOf(Json.str(h, "client_side"), Json.str(h, "server_side")) : "client",
-            Json.str(h, "icon_url")));
-      }
-      return out;
-    }
 
-    @Override
-    public Version resolve(String project, String kind, String loader, String mcVersion) throws IOException {
-      List<String> loaders = switch (kind) {
-        case "resourcepack" -> List.of("minecraft");
-        case "shader" -> List.of("iris", "optifine", "canvas", "vanilla");
-        default -> List.of(loader);
-      };
-      String body = get("https://api.modrinth.com/v2/project/" + ModpackInstaller.enc(project) + "/version?loaders="
-          + ModpackInstaller.enc(Json.write(loaders)) + "&game_versions=" + ModpackInstaller.enc("[\"" + mcVersion + "\"]"));
-      if (body == null) {
-        return null;
-      }
-      Map<String, Object> pick = null;
-      for (Object o : Json.arr(Json.parse(body))) {
-        Map<String, Object> v = Json.obj(o);
-        if (pick == null) {
-          pick = v;
-        }
-        if ("release".equals(v.get("version_type"))) {
-          pick = v;
-          break;
-        }
-      }
-      if (pick == null) {
-        return null;
-      }
-      Map<String, Object> file = null;
-      for (Object o : Json.arr(pick.get("files"))) {
-        Map<String, Object> f = Json.obj(o);
-        if (file == null || Boolean.TRUE.equals(f.get("primary"))) {
-          file = f;
-        }
-      }
-      if (file == null) {
-        return null;
-      }
-      List<String> deps = new ArrayList<>();
-      for (Object o : Json.arr(pick.get("dependencies"))) {
-        Map<String, Object> d = Json.obj(o);
-        if ("required".equals(d.get("dependency_type")) && Json.str(d, "project_id") != null) {
-          deps.add(Json.str(d, "project_id"));
-        }
-      }
-      Map<String, Object> hashes = Json.obj(file.get("hashes"));
-      Object size = file.get("size");
-      return new Version(Json.str(pick, "project_id"), Json.str(pick, "id"), Json.str(pick, "version_number"),
-          Path.of(String.valueOf(file.get("filename"))).getFileName().toString(), String.valueOf(file.get("url")),
-          Json.str(hashes, "sha1"), Json.str(hashes, "sha512"), size instanceof Number n ? n.longValue() : 0, deps);
-    }
-
-    @Override
-    public Project project(String idOrSlug) throws IOException {
-      String body = get("https://api.modrinth.com/v2/project/" + ModpackInstaller.enc(idOrSlug));
-      if (body == null) {
-        return null;
-      }
-      Map<String, Object> p = Json.obj(Json.parse(body));
-      return new Project(Json.str(p, "id"), Json.str(p, "slug"), Json.str(p, "title"), Json.str(p, "client_side"),
-          Json.str(p, "server_side"));
-    }
-
-    @Override
-    public void download(String url, Path target) throws IOException {
-      try {
-        HttpResponse<InputStream> res = ModpackInstaller.HTTP.send(HttpRequest.newBuilder(URI.create(url))
-            .header("User-Agent", ModpackInstaller.UA).timeout(Duration.ofMinutes(3)).build(),
-            HttpResponse.BodyHandlers.ofInputStream());
-        if (res.statusCode() != 200) {
-          res.body().close();
-          throw new IOException("Download: HTTP " + res.statusCode());
-        }
-        try (InputStream in = res.body()) {
-          Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
-        }
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new IOException("Abgebrochen");
-      }
-    }
-
-    @Override
-    public String loaderVersion(String loader, String mcVersion) throws IOException {
-      switch (loader) {
-        case "fabric" -> {
-          String b = get("https://meta.fabricmc.net/v2/versions/loader/" + ModpackInstaller.enc(mcVersion));
-          List<Object> l = b == null ? List.of() : Json.arr(Json.parse(b));
-          return l.isEmpty() ? null : Json.str(Json.obj(Json.obj(l.get(0)).get("loader")), "version");
-        }
-        case "neoforge" -> {
-          String[] p = mcVersion.split("\\.");
-          String prefix = p.length >= 3 ? p[1] + "." + p[2] : (p.length == 2 ? p[1] + ".0" : mcVersion);
-          String b = get("https://maven.neoforged.net/api/maven/latest/version/releases/net/neoforged/neoforge?filter="
-              + ModpackInstaller.enc(prefix));
-          return b == null ? null : Json.str(Json.obj(Json.parse(b)), "version");
-        }
-        default -> {
-          String b = get("https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json");
-          Map<String, Object> promos = b == null ? Map.of() : Json.obj(Json.obj(Json.parse(b)).get("promos"));
-          String v = Json.str(promos, mcVersion + "-recommended");
-          return v != null ? v : Json.str(promos, mcVersion + "-latest");
-        }
-      }
-    }
-
-    private static String get(String url) throws IOException {
-      try {
-        HttpResponse<String> res = ModpackInstaller.HTTP.send(HttpRequest.newBuilder(URI.create(url))
-            .header("User-Agent", ModpackInstaller.UA).timeout(Duration.ofSeconds(20)).build(),
-            HttpResponse.BodyHandlers.ofString());
-        if (res.statusCode() == 404) {
-          return null;
-        }
-        if (res.statusCode() != 200) {
-          throw new IOException("HTTP " + res.statusCode() + " von " + URI.create(url).getHost());
-        }
-        return res.body();
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new IOException("Abgebrochen");
-      }
-    }
+  public MrpackExport export() {
+    return export;
   }
 }

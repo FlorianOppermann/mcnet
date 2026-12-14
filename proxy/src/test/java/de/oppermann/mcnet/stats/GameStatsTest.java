@@ -73,21 +73,21 @@ public class GameStatsTest {
   @Test
   void ranksPlayersPerServerAndWeek() throws Exception {
     // ------------------------------------------------------------ Dateien auswerten
-    Map<String, Long> v = GameStats.parseStats(statsJson(12, 3, 100, 5, 40, 7, 5000, 250_000, 900));
+    Map<String, Long> v = StatsFiles.parseStats(statsJson(12, 3, 100, 5, 40, 7, 5000, 250_000, 900));
     assertTrue(v.get("mob_kills") == 12 && v.get("deaths") == 3 && v.get("player_kills") == 1, "Kämpfe & Tode");
     assertTrue(v.get("mined") == 108 && v.get("ores") == 7, "abgebaut 108, davon Erze 7 (auch Mod-Erz)");
     assertTrue(v.get("placed") == 44, "platziert: Stein + Mod-Block, nicht Schwert/Schraubenschlüssel: " + v.get("placed"));
     assertTrue(v.get("walk") == 6000 && v.get("elytra") == 250_000 && v.get("boat") == 500 && v.get("ride") == 300
         && v.get("swim") == 200, "Strecken je Art");
     assertTrue(v.get("distance") == 6000 + 250_000 + 500 + 300 + 200, "Strecke gesamt ohne Fallen: " + v.get("distance"));
-    assertTrue(GameStats.parseStats("{\"stat.mobKills\":3}").isEmpty(), "altes Format (vor 1.13) wird übersprungen");
-    assertTrue(GameStats.countAdvancements(adv(4)) == 4, "Fortschritte ohne Rezepte und Unfertige");
-    assertTrue(GameStats.distance(250_000).equals("2,5 km") && GameStats.distance(4_550).equals("45 m")
-        && GameStats.distance(123_456_789).equals("1.235 km"), "Strecken lesbar");
-    assertTrue(GameStats.format(GameStats.metric("mined"), 12345).equals("12.345"), "Tausenderpunkte");
-    assertTrue(GameStats.alias("kills").equals("mob_kills") && GameStats.alias("Fortschritte").equals("advancements"),
+    assertTrue(StatsFiles.parseStats("{\"stat.mobKills\":3}").isEmpty(), "altes Format (vor 1.13) wird übersprungen");
+    assertTrue(StatsFiles.countAdvancements(adv(4)) == 4, "Fortschritte ohne Rezepte und Unfertige");
+    assertTrue(Metrics.distance(250_000).equals("2,5 km") && Metrics.distance(4_550).equals("45 m")
+        && Metrics.distance(123_456_789).equals("1.235 km"), "Strecken lesbar");
+    assertTrue(Metrics.format(Metrics.metric("mined"), 12345).equals("12.345"), "Tausenderpunkte");
+    assertTrue(Metrics.alias("kills").equals("mob_kills") && Metrics.alias("Fortschritte").equals("advancements"),
         "deutsche Kurzwörter");
-    assertTrue(TestSupport.errorOf(() -> GameStats.metric("quatsch")).contains("kills"), "unbekannter Wert nennt Möglichkeiten");
+    assertTrue(TestSupport.errorOf(() -> Metrics.metric("quatsch")).contains("kills"), "unbekannter Wert nennt Möglichkeiten");
     ZonedDateTime mon = ZonedDateTime.of(2026, 12, 14, 0, 30, 0, 0, ZoneId.of("Europe/Berlin"));
     assertTrue(GameStats.weekId(mon).equals("2026-W51") && GameStats.weekId(mon.minusHours(1)).equals("2026-W50"),
         "Woche wechselt Montag 0 Uhr");
@@ -194,30 +194,30 @@ public class GameStatsTest {
     assertTrue(gs.profile("niemand") == null, "unbekannter Spieler");
 
     // ------------------------------------------------------------ Web
-    WebResponse r = gs.api("top", Map.of("metric", "kills", "server", "*", "period", "total"));
+    WebResponse r = gs.web().api("top", Map.of("metric", "kills", "server", "*", "period", "total"));
     Map<String, Object> top = Json.obj(Json.parse(new String(r.body, StandardCharsets.UTF_8)));
     assertTrue(r.status == 200 && Json.arr(top.get("rows")).size() == 4, "API top (Kurzwort): " + top.get("rows"));
-    assertTrue(gs.api("top", Map.of("metric", "quatsch")).status == 400, "API: falscher Wert → 400");
-    assertTrue(gs.api("player", Map.of("name", "Mia")).status == 200 && gs.api("player", Map.of("name", "x")).status == 404, "API player");
-    Map<String, Object> meta = Json.obj(Json.parse(new String(gs.api("meta", Map.of()).body, StandardCharsets.UTF_8)));
+    assertTrue(gs.web().api("top", Map.of("metric", "quatsch")).status == 400, "API: falscher Wert → 400");
+    assertTrue(gs.web().api("player", Map.of("name", "Mia")).status == 200 && gs.web().api("player", Map.of("name", "x")).status == 404, "API player");
+    Map<String, Object> meta = Json.obj(Json.parse(new String(gs.web().api("meta", Map.of()).body, StandardCharsets.UTF_8)));
     assertTrue(Json.arr(meta.get("servers")).containsAll(List.of("survival", "neu")) && Json.arr(meta.get("metrics")).size() == 14
         && Json.arr(meta.get("players")).contains("Mia"), "API meta");
-    assertTrue(Json.arr(Json.obj(Json.parse(new String(gs.api("highlights", Map.of()).body, StandardCharsets.UTF_8))).get("rows"))
+    assertTrue(Json.arr(Json.obj(Json.parse(new String(gs.web().api("highlights", Map.of()).body, StandardCharsets.UTF_8))).get("rows"))
         .stream().map(Json::obj).anyMatch(x -> x.get("id").equals("elytra") && x.get("name").equals("Mia")), "Spitzenreiter");
-    WebResponse page = gs.servePublic("/stats/", Map.of());
+    WebResponse page = gs.web().servePublic("/stats/", Map.of());
     assertTrue(page.status == 200 && new String(page.body, StandardCharsets.UTF_8).contains("stats.js"), "öffentliche Seite");
-    assertTrue(gs.servePublic("/stats/stats.js", Map.of()).status == 200 && gs.servePublic("/stats/../x", Map.of()).status == 404,
+    assertTrue(gs.web().servePublic("/stats/stats.js", Map.of()).status == 200 && gs.web().servePublic("/stats/../x", Map.of()).status == 404,
         "Dateien der Seite, sonst nichts");
-    assertTrue(gs.servePublic("/stats", Map.of()).status == 302, "/stats → /stats/");
+    assertTrue(gs.web().servePublic("/stats", Map.of()).status == 302, "/stats → /stats/");
     gs.setPublicPage(false);
-    assertTrue(gs.servePublic("/stats/", Map.of()).status == 404 && gs.servePublic("/stats/api/meta", Map.of()).status == 404,
+    assertTrue(gs.web().servePublic("/stats/", Map.of()).status == 404 && gs.web().servePublic("/stats/api/meta", Map.of()).status == 404,
         "ausgeschaltet → 404");
     gs.setPublicPage(true);
 
     // ------------------------------------------------------------ Lobby-Bestenliste
     Map<String, Object> b0 = gs.board(0);
     Map<String, Object> b1 = gs.board(1);
-    Map<String, Object> b7 = gs.board(GameStats.BOARD.size());
+    Map<String, Object> b7 = gs.board(Metrics.BOARD.size());
     assertTrue(b0.get("title").equals("Spielzeit im Netzwerk") && b1.get("title").equals("Mob-Kills im Netzwerk")
         && b7.get("title").equals("Spielzeit – diese Woche"), "Bestenliste wechselt: " + b0.get("title") + " / " + b7.get("title"));
     assertTrue(Json.obj(Json.arr(b1.get("top")).get(0)).get("text").equals("30"), "Bestenliste: Text");
@@ -254,7 +254,7 @@ public class GameStatsTest {
     assertTrue(rowValue(again.top("mob_kills", null, true, 10), "Neuling") == 4
         && rowValue(again.top("mob_kills", null, false, 10), "Mia") == 30, "nach Neustart alles noch da");
     mgr.get("neu").running = false;
-    mgr.delete("neu").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().delete("neu").get(30, TimeUnit.SECONDS);
     assertTrue(rowValue(gs.top("advancements", null, false, 10), "Florian") == 12 && !gs.servers().contains("neu"),
         "Server gelöscht → seine Werte weg");
 

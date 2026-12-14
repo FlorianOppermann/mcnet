@@ -101,7 +101,7 @@ public final class UpdateService {
       throw new UserException("Für '" + s.name + "' ist kein Update bekannt. /mc updates prüft neu.");
     }
     boolean wasRunning = s.running;
-    CompletableFuture<Void> stopped = wasRunning ? mgr.stop(s.name, "Update auf " + u.to()) : CompletableFuture.completedFuture(null);
+    CompletableFuture<Void> stopped = wasRunning ? mgr.lifecycle().stop(s.name, "Update auf " + u.to()) : CompletableFuture.completedFuture(null);
     return stopped.thenCompose(v -> mgr.runBusy(s.name, () -> {
       progress.accept("Aktualisiere " + s.name + ": " + u.from() + " → " + u.to() + " …");
       DockerClient docker = mgr.dockerOf(s);
@@ -116,7 +116,7 @@ public final class UpdateService {
       docker.create(s.container(), mgr.containers().buildSpec(s, image, s.options), image);
       updates.remove(s.name);
       mgr.emit("⬆️ **" + s.name + "** aktualisiert: " + DiscordBot.md(u.from()) + " → " + DiscordBot.md(u.to()), null);
-    })).thenCompose(v -> wasRunning ? mgr.ensureRunning(s.name).thenApply(x -> (Void) null)
+    })).thenCompose(v -> wasRunning ? mgr.lifecycle().ensureRunning(s.name).thenApply(x -> (Void) null)
         : CompletableFuture.completedFuture(null));
   }
 }

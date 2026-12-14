@@ -7,6 +7,8 @@ import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.map.LiveMap;
 import de.oppermann.mcnet.server.ServerManager;
 import de.oppermann.mcnet.stats.GameStats;
+import de.oppermann.mcnet.stats.Metric;
+import de.oppermann.mcnet.stats.Metrics;
 import de.oppermann.mcnet.stats.PlaytimeStats;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
@@ -67,7 +69,7 @@ public final class StatsCommands {
       if (gs == null) {
         throw new UserException("Spielerstatistik ist nicht verfügbar.");
       }
-      String metric = GameStats.alias(a.length > 2 ? a[2] : "spielzeit");
+      String metric = Metrics.alias(a.length > 2 ? a[2] : "spielzeit");
       String server = null;
       boolean weekly = false;
       for (int i = 3; i < a.length; i++) {
@@ -82,7 +84,7 @@ public final class StatsCommands {
           throw new UserException("Unbekannter Server '" + a[i] + "'. Benutzung: /mc stats top <wert> [server] [woche]");
         }
       }
-      GameStats.Metric m = GameStats.metric(metric);
+      Metric m = Metrics.metric(metric);
       l.add("<gold>" + m.label() + "</gold> <gray>· " + (server == null ? "Netzwerk" : Msg.esc(server))
           + " · " + (weekly ? "diese Woche" : "gesamt") + "</gray>");
       List<GameStats.Row> rows = gs.top(metric, server, weekly, 10);
@@ -127,7 +129,7 @@ public final class StatsCommands {
         l.add(" <yellow>" + rank++ + ".</yellow> <white>" + Msg.esc(e.getKey()) + "</white> <gray>"
             + PlaytimeStats.duration(e.getValue()) + "</gray>");
       }
-      l.add("<gray>Mehr: /stats top <wert> [server] [woche] – Werte: " + String.join(", ", GameStats.ALIASES) + "</gray>");
+      l.add("<gray>Mehr: /stats top <wert> [server] [woche] – Werte: " + String.join(", ", Metrics.ALIASES) + "</gray>");
     }
     String u = statsUrl();
     if (u != null) {
@@ -173,12 +175,12 @@ public final class StatsCommands {
       if (mc.isAdmin(src)) {
         o.add("public");
       }
-      o.addAll(mc.onlineNames());
+      o.addAll(mc.completion().onlineNames());
       return CommandSupport.filter(o, last);
     }
     if (a[1].equalsIgnoreCase("top")) {
       if (a.length == 3) {
-        return CommandSupport.filter(GameStats.ALIASES, last);
+        return CommandSupport.filter(Metrics.ALIASES, last);
       }
       List<String> o = new ArrayList<>(List.of("woche"));
       if (gs != null) {

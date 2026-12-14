@@ -168,7 +168,7 @@ final class ServerCommands {
       p.createConnectionRequest(s.registered).fireAndForget();
       return;
     }
-    mgr.routing().connectWhenReady(p, s.name, mgr.ensureRunning(s.name));
+    mgr.routing().connectWhenReady(p, s.name, mgr.lifecycle().ensureRunning(s.name));
   }
 
   void create(CommandSource src, String[] a) {
@@ -359,7 +359,7 @@ final class ServerCommands {
   void start(CommandSource src, String[] a) {
     String name = CommandSupport.arg(a, 1, "/mc start <name>");
     src.sendRichMessage(Msg.info("Starte " + Msg.esc(name) + " …"));
-    mgr.ensureRunning(name).whenComplete((rs, err) -> src.sendRichMessage(err == null
+    mgr.lifecycle().ensureRunning(name).whenComplete((rs, err) -> src.sendRichMessage(err == null
         ? Msg.ok(name + " läuft. <click:run_command:'/mc join " + name
             + "'><green>[Beitreten]</green></click>")
         : Msg.error(Msg.describe(err))));
@@ -368,7 +368,7 @@ final class ServerCommands {
   void stop(CommandSource src, String[] a) {
     String name = CommandSupport.arg(a, 1, "/mc stop <name>");
     src.sendRichMessage(Msg.info("Stoppe " + Msg.esc(name) + " …"));
-    mgr.stop(name, "von " + CommandSupport.who(src)).whenComplete((v, err) -> src.sendRichMessage(err == null
+    mgr.lifecycle().stop(name, "von " + CommandSupport.who(src)).whenComplete((v, err) -> src.sendRichMessage(err == null
         ? Msg.ok(name + " gestoppt. Die Welt bleibt erhalten.") : Msg.error(Msg.describe(err))));
   }
 
@@ -384,7 +384,7 @@ final class ServerCommands {
       return;
     }
     src.sendRichMessage(Msg.info("Lösche " + name + " …"));
-    mgr.delete(name).whenComplete((v, err) -> src.sendRichMessage(err == null
+    mgr.lifecycle().delete(name).whenComplete((v, err) -> src.sendRichMessage(err == null
         ? Msg.ok(name + " gelöscht.") : Msg.error(Msg.describe(err))));
   }
 
@@ -398,7 +398,7 @@ final class ServerCommands {
         throw new UserException("Zeilenzahl muss eine Zahl sein.");
       }
     }
-    mgr.logs(name, lines).whenComplete((text, err) -> {
+    mgr.lifecycle().logs(name, lines).whenComplete((text, err) -> {
       if (err != null) {
         src.sendRichMessage(Msg.error(Msg.describe(err)));
         return;
@@ -422,7 +422,7 @@ final class ServerCommands {
     if (server.equals(mgr.settings().lobbyServer())) {
       throw new UserException("OP in der Lobby vergibst du im Admin-Menü (Spieler & Rechte).");
     }
-    mgr.op(server, player).whenComplete((res, err) -> src.sendRichMessage(err == null
+    mgr.lifecycle().op(server, player).whenComplete((res, err) -> src.sendRichMessage(err == null
         ? Msg.ok(server + ": " + Msg.esc(res)) : Msg.error(Msg.describe(err))));
   }
 

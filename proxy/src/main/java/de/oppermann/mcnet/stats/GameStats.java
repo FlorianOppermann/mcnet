@@ -1,15 +1,11 @@
 package de.oppermann.mcnet.stats;
 
 import de.oppermann.mcnet.common.Json;
-import de.oppermann.mcnet.map.BlockColors;
 import de.oppermann.mcnet.map.LiveMap;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
-import de.oppermann.mcnet.util.UserException;
-import de.oppermann.mcnet.web.WebResponse;
 import java.io.IOException;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,7 +23,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.regex.Pattern;
 import org.slf4j.Logger;
 
 /**
@@ -38,39 +33,10 @@ import org.slf4j.Logger;
  * {@link Stats} (zählt am Proxy mit, auch in der Lobby).
  */
 public final class GameStats {
+  private final GameStatsWeb web = new GameStatsWeb(this);
 
-  /** unit: n = Anzahl, time = Sekunden, cm = Strecke. */
-  public record Metric(String id, String label, String unit) {
-    Map<String, Object> json() {
-      return Map.of("id", id, "label", label, "unit", unit);
-    }
-  }
 
-  static final String PLAYTIME = "playtime";
-  static final List<Metric> METRICS = List.of(
-      new Metric(PLAYTIME, "Spielzeit", "time"),
-      new Metric("mob_kills", "Mob-Kills", "n"),
-      new Metric("player_kills", "Spieler-Kills", "n"),
-      new Metric("deaths", "Tode", "n"),
-      new Metric("mined", "Abgebaute Blöcke", "n"),
-      new Metric("ores", "Erze abgebaut", "n"),
-      new Metric("placed", "Platzierte Blöcke", "n"),
-      new Metric("distance", "Strecke gesamt", "cm"),
-      new Metric("walk", "zu Fuß", "cm"),
-      new Metric("swim", "geschwommen", "cm"),
-      new Metric("elytra", "mit Elytra", "cm"),
-      new Metric("boat", "mit dem Boot", "cm"),
-      new Metric("ride", "geritten & gefahren", "cm"),
-      new Metric("advancements", "Fortschritte", "n"));
-  /** Wechseln sich auf der Bestenliste in der Lobby ab. */
-  public static final List<String> BOARD = List.of(PLAYTIME, "mob_kills", "mined", "distance", "advancements", "deaths",
-      "placed");
   public static final long SCAN_INTERVAL_MS = 10 * 60_000L;
-
-  private static final Pattern UUID_FILE = Pattern.compile("[0-9a-fA-F-]{32,36}\\.json");
-  private static final Pattern ORE = Pattern.compile(".*:(.*_ore|ancient_debris)");
-  private static final Set<String> WALK = Set.of("walk", "sprint", "crouch", "walk_on_water", "walk_under_water");
-  private static final Set<String> RIDE = Set.of("horse", "pig", "strider", "minecart", "happy_ghast", "nautilus");
 
   private final ServerManager mgr;
   private final PlaytimeStats play;
@@ -94,12 +60,6 @@ public final class GameStats {
   private boolean dirty;
   /** Für Tests: Uhr. */
   public java.util.function.LongSupplier clock = System::currentTimeMillis;
-
-  /** Deutsche Kurzwörter für Befehle → Wert. */
-  static final Map<String, String> ALIAS_MAP = aliasMap();
-
-  public static final List<String> ALIASES = List.of("spielzeit", "kills", "pvp", "tode", "abgebaut", "erze", "platziert",
-      "strecke", "fuss", "schwimmen", "elytra", "boot", "reiten", "fortschritte");
 
   public GameStats(ServerManager mgr, PlaytimeStats play, Path file, Logger log, String timezone) {
     this.mgr = mgr;
@@ -272,13 +232,13 @@ public final class GameStats {
       base.put(s.getKey(), copy);
     }
     play.playtimes().forEach((p, servers) -> servers.forEach((srv, sec) ->
-        base.computeIfAbsent(srv, k -> new HashMap<>()).computeIfAbsent(p, k -> new HashMap<>()).put(PLAYTIME, sec)));
+        base.computeIfAbsent(srv, k -> new HashMap<>()).computeIfAbsent(p, k -> new HashMap<>()).put(Metrics.PLAYTIME, sec)));
     week = w;
     dirty = true;
   }
 
   private void ensurePlayBase() {
-    play.playtimes().forEach((p, servers) -> servers.forEach((srv, sec) -> ensureBase(srv, p, PLAYTIME, sec)));
+    play.playtimes().forEach((p, servers) -> servers.forEach((srv, sec) -> ensureBase(srv, p, Metrics.PLAYTIME, sec)));
   }
 
   /** Fehlt ein Ausgangswert, ist das neu in dieser Woche (0) – außer in der Woche, in der mcnet anfing zu zählen. */
@@ -345,16 +305,16 @@ public final class GameStats {
   Map<String, Map<String, Long>> read(ManagedServer s) throws IOException {
     ServerFiles fs = mgr.filesOf(s);
     String level = LiveMap.levelName(fs, s.name);
-    Map<String, String> cache = usercache(fs, s.name);
+    Map<String, String> cache = StatsFiles.usercache(fs, s.name);
     Map<String, Map<String, Long>> out = new HashMap<>();
     for (String dir : List.of(level + "/stats", level + "/players/stats")) {
-      for (Map.Entry<String, byte[]> f : jsonFiles(fs, s.name + "/" + dir).entrySet()) {
+      for (Map.Entry<String, byte[]> f : StatsFiles.jsonFiles(fs, s.name + "/" + dir).entrySet()) {
         String player = player(f.getKey(), cache);
         if (player == null) {
           continue;
         }
         try {
-          Map<String, Long> v = parseStats(new String(f.getValue(), StandardCharsets.UTF_8));
+          Map<String, Long> v = StatsFiles.parseStats(new String(f.getValue(), StandardCharsets.UTF_8));
           if (!v.isEmpty()) {
             out.computeIfAbsent(player, k -> new HashMap<>()).putAll(v);
           }
@@ -364,13 +324,13 @@ public final class GameStats {
       }
     }
     for (String dir : List.of(level + "/advancements", level + "/players/advancements")) {
-      for (Map.Entry<String, byte[]> f : jsonFiles(fs, s.name + "/" + dir).entrySet()) {
+      for (Map.Entry<String, byte[]> f : StatsFiles.jsonFiles(fs, s.name + "/" + dir).entrySet()) {
         String player = player(f.getKey(), cache);
         if (player == null) {
           continue;
         }
         try {
-          long n = countAdvancements(new String(f.getValue(), StandardCharsets.UTF_8));
+          long n = StatsFiles.countAdvancements(new String(f.getValue(), StandardCharsets.UTF_8));
           out.computeIfAbsent(player, k -> new HashMap<>()).put("advancements", n);
         } catch (RuntimeException e) {
           log.debug("Fortschritte " + s.name + "/" + f.getKey() + ": " + e.getMessage());
@@ -398,154 +358,7 @@ public final class GameStats {
     return name == null ? null : name.toLowerCase(Locale.ROOT);
   }
 
-  private static Map<String, String> usercache(ServerFiles fs, String server) {
-    Map<String, String> m = new HashMap<>();
-    try {
-      byte[] b = fs.read(server + "/usercache.json", 4 * 1024 * 1024);
-      if (b != null) {
-        for (Object o : Json.arr(Json.parse(new String(b, StandardCharsets.UTF_8)))) {
-          Map<String, Object> e = Json.obj(o);
-          String uuid = Json.str(e, "uuid");
-          String name = Json.str(e, "name");
-          if (uuid != null && name != null) {
-            m.put(uuid, name);
-          }
-        }
-      }
-    } catch (IOException | RuntimeException e) {
-      // ohne Cache nur Spieler, die übers Proxy kamen
-    }
-    return m;
-  }
-
-  /** uuid → Inhalt aller &lt;uuid&gt;.json in einem Ordner (fehlt der Ordner: leer). */
-  private static Map<String, byte[]> jsonFiles(ServerFiles fs, String dir) throws IOException {
-    Map<String, byte[]> out = new HashMap<>();
-    if (!fs.exists(dir)) {
-      return out;
-    }
-    for (ServerFiles.FileInfo f : fs.list(dir)) {
-      if (f.dir() || !UUID_FILE.matcher(f.name()).matches() || f.size() > 4 * 1024 * 1024) {
-        continue;
-      }
-      byte[] b = fs.read(dir + "/" + f.name(), 4 * 1024 * 1024);
-      if (b != null) {
-        out.put(f.name().substring(0, f.name().length() - 5).toLowerCase(Locale.ROOT), b);
-      }
-    }
-    return out;
-  }
-
-  private static long num(Object o) {
-    return o instanceof Number n ? n.longValue() : 0;
-  }
-
-  /** stats/&lt;uuid&gt;.json (ab 1.13) → unsere Werte. Ältere Formate ergeben eine leere Map. */
-  public static Map<String, Long> parseStats(String json) {
-    Map<String, Object> stats = Json.obj(Json.obj(Json.parse(json)).get("stats"));
-    Map<String, Long> v = new HashMap<>();
-    if (stats.isEmpty()) {
-      return v;
-    }
-    Map<String, Object> custom = Json.obj(stats.get("minecraft:custom"));
-    v.put("mob_kills", num(custom.get("minecraft:mob_kills")));
-    v.put("player_kills", num(custom.get("minecraft:player_kills")));
-    v.put("deaths", num(custom.get("minecraft:deaths")));
-    Map<String, Object> mined = Json.obj(stats.get("minecraft:mined"));
-    long minedSum = 0;
-    long ores = 0;
-    for (Map.Entry<String, Object> e : mined.entrySet()) {
-      long n = num(e.getValue());
-      minedSum += n;
-      if (ORE.matcher(e.getKey()).matches()) {
-        ores += n;
-      }
-    }
-    v.put("mined", minedSum);
-    v.put("ores", ores);
-    long placed = 0;
-    for (Map.Entry<String, Object> e : Json.obj(stats.get("minecraft:used")).entrySet()) {
-      // "used" zählt jede Benutzung eines Gegenstands – Blöcke werden dabei platziert.
-      if (BlockColors.knownBlock(e.getKey()) || (!e.getKey().startsWith("minecraft:") && mined.containsKey(e.getKey()))) {
-        placed += num(e.getValue());
-      }
-    }
-    v.put("placed", placed);
-    long distance = 0;
-    long walk = 0;
-    long ride = 0;
-    for (Map.Entry<String, Object> e : custom.entrySet()) {
-      String k = e.getKey();
-      if (!k.startsWith("minecraft:") || !k.endsWith("_one_cm")) {
-        continue;
-      }
-      String what = k.substring(10, k.length() - 7);
-      long n = num(e.getValue());
-      if (what.equals("fall")) {
-        continue;
-      }
-      distance += n;
-      if (WALK.contains(what)) {
-        walk += n;
-      } else if (RIDE.contains(what)) {
-        ride += n;
-      }
-    }
-    v.put("distance", distance);
-    v.put("walk", walk);
-    v.put("ride", ride);
-    v.put("swim", num(custom.get("minecraft:swim_one_cm")));
-    v.put("elytra", num(custom.get("minecraft:aviate_one_cm")));
-    v.put("boat", num(custom.get("minecraft:boat_one_cm")));
-    return v;
-  }
-
-  /** Erledigte Fortschritte ohne Rezepte. */
-  public static long countAdvancements(String json) {
-    long n = 0;
-    for (Map.Entry<String, Object> e : Json.obj(Json.parse(json)).entrySet()) {
-      if (e.getValue() instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("done")) && !e.getKey().contains(":recipes/")) {
-        n++;
-      }
-    }
-    return n;
-  }
-
   // ================================================================ Abfragen
-
-  private static Map<String, String> aliasMap() {
-    Map<String, String> m = new HashMap<>();
-    String[] ids = {PLAYTIME, "mob_kills", "player_kills", "deaths", "mined", "ores", "placed", "distance", "walk",
-        "swim", "elytra", "boat", "ride", "advancements"};
-    String[] de = {"spielzeit", "kills", "pvp", "tode", "abgebaut", "erze", "platziert", "strecke", "fuss",
-        "schwimmen", "elytra", "boot", "reiten", "fortschritte"};
-    for (int i = 0; i < ids.length; i++) {
-      m.put(de[i], ids[i]);
-      m.put(ids[i], ids[i]);
-    }
-    m.put("zeit", PLAYTIME);
-    m.put("mobs", "mob_kills");
-    m.put("blöcke", "mined");
-    m.put("bloecke", "mined");
-    m.put("fuß", "walk");
-    m.put("km", "distance");
-    return m;
-  }
-
-  /** "kills" → "mob_kills"; Unbekanntes bleibt (metric() meldet dann den Fehler). */
-  public static String alias(String s) {
-    String k = s.toLowerCase(Locale.ROOT);
-    return ALIAS_MAP.getOrDefault(k, k);
-  }
-
-  public static Metric metric(String id) {
-    for (Metric m : METRICS) {
-      if (m.id().equals(id)) {
-        return m;
-      }
-    }
-    throw new UserException("Unbekannter Wert '" + id + "'. Möglich: " + String.join(", ", ALIASES));
-  }
 
   /** Server mit Daten (ohne Lobby), alphabetisch. */
   public synchronized List<String> servers() {
@@ -559,7 +372,7 @@ public final class GameStats {
   /** Wert eines Spielers – server null = ganzes Netzwerk. */
   private long value(String player, String metric, String server, boolean weekly, Map<String, Map<String, Long>> pt) {
     long sum = 0;
-    if (metric.equals(PLAYTIME)) {
+    if (metric.equals(Metrics.PLAYTIME)) {
       Map<String, Long> per = pt.getOrDefault(player, Map.of());
       for (Map.Entry<String, Long> e : per.entrySet()) {
         if (server == null || server.equals(e.getKey())) {
@@ -610,14 +423,14 @@ public final class GameStats {
 
   /** Rangliste (ohne Nullen). */
   public List<Row> top(String metric, String server, boolean weekly, int n) {
-    Metric m = metric(metric);
+    Metric m = Metrics.metric(metric);
     Map<String, Map<String, Long>> pt = play.playtimes();
     List<Row> rows = new ArrayList<>();
     synchronized (this) {
       for (String p : players(pt)) {
         long v = value(p, m.id(), server, weekly, pt);
         if (v > 0) {
-          rows.add(new Row(nameOf(p), v, format(m, v)));
+          rows.add(new Row(nameOf(p), v, Metrics.format(m, v)));
         }
       }
     }
@@ -641,14 +454,14 @@ public final class GameStats {
         out.put("first", first);
       }
       List<Object> metrics = new ArrayList<>();
-      for (Metric m : METRICS) {
+      for (Metric m : Metrics.METRICS) {
         long t = value(p, m.id(), null, false, pt);
         long w = value(p, m.id(), null, true, pt);
         Map<String, Object> e = new LinkedHashMap<>(m.json());
         e.put("total", t);
         e.put("week", w);
-        e.put("totalText", format(m, t));
-        e.put("weekText", format(m, w));
+        e.put("totalText", Metrics.format(m, t));
+        e.put("weekText", Metrics.format(m, w));
         e.put("rank", rank(p, m.id(), pt));
         metrics.add(e);
       }
@@ -661,10 +474,10 @@ public final class GameStats {
         e.put("server", s);
         Map<String, Object> vals = new LinkedHashMap<>();
         boolean any = false;
-        for (Metric m : METRICS) {
+        for (Metric m : Metrics.METRICS) {
           long v = value(p, m.id(), s, false, pt);
           any |= v > 0;
-          vals.put(m.id(), format(m, v));
+          vals.put(m.id(), Metrics.format(m, v));
         }
         if (any) {
           e.put("values", vals);
@@ -694,7 +507,7 @@ public final class GameStats {
   /** Für Auswahllisten. */
   Map<String, Object> meta() {
     Map<String, Object> out = new LinkedHashMap<>();
-    out.put("metrics", METRICS.stream().map(Metric::json).toList());
+    out.put("metrics", Metrics.METRICS.stream().map(Metric::json).toList());
     out.put("servers", servers());
     List<String> pl = new ArrayList<>();
     Map<String, Map<String, Long>> pt = play.playtimes();
@@ -714,7 +527,7 @@ public final class GameStats {
   /** Wer führt in jedem Wert (Netzwerk)? */
   List<Object> highlights(boolean weekly) {
     List<Object> out = new ArrayList<>();
-    for (Metric m : METRICS) {
+    for (Metric m : Metrics.METRICS) {
       List<Row> r = top(m.id(), null, weekly, 1);
       if (!r.isEmpty()) {
         Map<String, Object> e = new LinkedHashMap<>(m.json());
@@ -728,9 +541,9 @@ public final class GameStats {
 
   /** Bestenliste für die Lobby (wechselt mit jedem Aufruf). */
   public Map<String, Object> board(int i) {
-    String id = BOARD.get(Math.floorMod(i, BOARD.size()));
-    boolean weekly = Math.floorMod(i / BOARD.size(), 2) == 1;
-    Metric m = metric(id);
+    String id = Metrics.BOARD.get(Math.floorMod(i, Metrics.BOARD.size()));
+    boolean weekly = Math.floorMod(i / Metrics.BOARD.size(), 2) == 1;
+    Metric m = Metrics.metric(id);
     List<Object> top = new ArrayList<>();
     for (Row r : top(id, null, weekly, 10)) {
       top.add(Map.of("name", r.name(), "seconds", r.value(), "text", r.text()));
@@ -738,99 +551,10 @@ public final class GameStats {
     return Map.of("title", m.label() + (weekly ? " – diese Woche" : " im Netzwerk"), "top", top);
   }
 
-  public static String format(Metric m, long v) {
-    return switch (m.unit()) {
-      case "time" -> PlaytimeStats.duration(v);
-      case "cm" -> distance(v);
-      default -> String.format(Locale.GERMANY, "%,d", v);
-    };
-  }
-
-  public static String distance(long cm) {
-    if (cm >= 100_000) {
-      double km = cm / 100_000.0;
-      return String.format(Locale.GERMANY, km >= 100 ? "%,.0f km" : "%,.1f km", km);
-    }
-    return String.format(Locale.GERMANY, "%,d m", cm / 100);
-  }
-
   // ================================================================ Web
 
-  /** Antwort für /stats/api/… (öffentlich) und /api/gamestats/… (Dashboard). */
-  public WebResponse api(String op, Map<String, String> q) {
-    try {
-      return switch (op) {
-        case "meta" -> WebResponse.json(meta());
-        case "highlights" -> WebResponse.json(Map.of("rows", highlights("week".equals(q.get("period")))));
-        case "top" -> {
-          String server = q.get("server");
-          if (server != null && (server.isBlank() || server.equals("*"))) {
-            server = null;
-          }
-          boolean weekly = "week".equals(q.get("period"));
-          int n = 25;
-          try {
-            n = Math.max(1, Math.min(100, Integer.parseInt(q.getOrDefault("n", "25"))));
-          } catch (NumberFormatException e) {
-            // Standard
-          }
-          String metric = alias(q.getOrDefault("metric", PLAYTIME));
-          Metric m = metric(metric);
-          Map<String, Object> out = new LinkedHashMap<>();
-          out.put("metric", m.json());
-          out.put("server", server == null ? "*" : server);
-          out.put("period", weekly ? "week" : "total");
-          out.put("rows", top(metric, server, weekly, n).stream().map(Row::json).toList());
-          yield WebResponse.json(out);
-        }
-        case "player" -> {
-          String name = q.get("name");
-          Map<String, Object> p = name == null ? null : profile(name);
-          yield p == null ? WebResponse.error(404, "Spieler unbekannt") : WebResponse.json(p);
-        }
-        default -> WebResponse.error(404, "Nicht gefunden");
-      };
-    } catch (UserException e) {
-      return WebResponse.error(400, e.getMessage());
-    }
-  }
 
-  /** Öffentliche Seite unter /stats/ auf dem Karten-Port. */
-  public WebResponse servePublic(String path, Map<String, String> q) throws IOException {
-    if (!publicPage()) {
-      return WebResponse.error(404, "Die Statistik-Seite ist ausgeschaltet.");
-    }
-    if (path.equals("/stats")) {
-      WebResponse r = new WebResponse();
-      r.status = 302;
-      r.headers.put("Location", "/stats/");
-      return r;
-    }
-    if (path.startsWith("/stats/api/")) {
-      return api(path.substring("/stats/api/".length()), q);
-    }
-    String f = switch (path) {
-      case "/stats/" -> "index.html";
-      case "/stats/stats.js" -> "stats.js";
-      case "/stats/stats.css" -> "stats.css";
-      default -> null;
-    };
-    if (f == null) {
-      return WebResponse.error(404, "Nicht gefunden");
-    }
-    try (java.io.InputStream in = GameStats.class.getResourceAsStream("/stats/" + f)) {
-      if (in == null) {
-        return WebResponse.error(404, "Nicht gefunden");
-      }
-      WebResponse r = new WebResponse();
-      r.body = in.readAllBytes();
-      r.type = f.endsWith(".html") ? "text/html; charset=utf-8"
-          : f.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8";
-      return r;
-    }
-  }
-
-  static String decode(String s) {
-    return s == null ? null : URLDecoder.decode(s, StandardCharsets.UTF_8);
+  public GameStatsWeb web() {
+    return web;
   }
 }

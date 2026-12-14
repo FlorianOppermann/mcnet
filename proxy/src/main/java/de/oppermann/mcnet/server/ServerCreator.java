@@ -194,7 +194,7 @@ public final class ServerCreator {
       allocatePorts(s, node);
     }
     checkCapacity(s.name, r.ram(), s.node);
-    s.rconPassword = ServerManager.randomHex(16);
+    s.rconPassword = ServerLifecycle.randomHex(16);
     s.options = new LinkedHashMap<>(r.options());
     s.options.remove("node"); // steht als eigenes Label am Container
     String packsOpt = s.options.remove("packs"); // Zustand liegt in state.json
@@ -304,7 +304,7 @@ public final class ServerCreator {
         ? "Mod-Server wird installiert – beim ersten Start kann das 5–20 Minuten dauern …"
         : "Server-Software wird geladen und gestartet – beim ersten Start dauert das "
             + "ein bis drei Minuten …");
-    return mgr.start(s);
+    return mgr.lifecycle().start(s);
   }
 
   /** Freies Port-Paar (Spiel, RCON) im Bereich des Knotens. */

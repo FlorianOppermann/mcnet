@@ -4,7 +4,6 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import com.velocitypowered.api.proxy.server.ServerInfo;
-import com.velocitypowered.api.proxy.server.ServerPing;
 import de.oppermann.mcnet.backup.BackupService;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.config.Settings;
@@ -12,6 +11,7 @@ import de.oppermann.mcnet.content.ModpackCreator;
 import de.oppermann.mcnet.content.PluginPacks;
 import de.oppermann.mcnet.discord.DiscordBot;
 import de.oppermann.mcnet.docker.DockerClient;
+import de.oppermann.mcnet.monitor.AlertKind;
 import de.oppermann.mcnet.monitor.PerformanceMonitor;
 import de.oppermann.mcnet.node.NodeRegistry;
 import de.oppermann.mcnet.node.ProxmoxClient;
@@ -22,7 +22,6 @@ import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -37,11 +36,9 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -49,7 +46,9 @@ import org.slf4j.Logger;
 
 /** Kern: legt Server als Docker-Container an, startet/stoppt sie und meldet sie bei Velocity an. */
 public final class ServerManager {
-  private final ServerCreator creator = new ServerCreator(this);
+  private final ServerLifecycle lifecycle = new ServerLifecycle(this);
+
+  final ServerCreator creator = new ServerCreator(this);
 
   final ContainerSpecs containers = new ContainerSpecs(this);
 
@@ -61,7 +60,7 @@ public final class ServerManager {
 
   private final ServerAccess access = new ServerAccess(this);
 
-  private final PluginOperations plugins = new PluginOperations(this);
+  final PluginOperations plugins = new PluginOperations(this);
 
   final WorldOperations worlds = new WorldOperations(this);
 
@@ -125,15 +124,15 @@ public final class ServerManager {
 
   volatile PluginPacks packs;
 
-  private volatile ModpackCreator modpacks;
+  volatile ModpackCreator modpacks;
 
-  private volatile GameStats gameStats;
+  volatile GameStats gameStats;
 
   private volatile BackupService backups;
 
   private volatile Path jarStage = Path.of(System.getProperty("java.io.tmpdir"), "mcnet-jars");
 
-  private static final java.util.regex.Pattern MC_VERSION = java.util.regex.Pattern.compile(
+  static final java.util.regex.Pattern MC_VERSION = java.util.regex.Pattern.compile(
       "(\\d{1,2}\\.\\d{1,2}(?:\\.\\d{1,2})?(?:-(?:pre|rc|snapshot)-?\\d+)?)", java.util.regex.Pattern.CASE_INSENSITIVE);
 
   volatile java.util.function.Supplier<String> addressSupplier = () -> null;
@@ -276,7 +275,7 @@ public final class ServerManager {
     n.idleSince = 0;
   }
 
-  private boolean nodeOnline(ManagedServer s) {
+  boolean nodeOnline(ManagedServer s) {
     NodeRegistry.Node n = nodes.get(s.node);
     return n != null && n.online;
   }
@@ -598,323 +597,7 @@ public final class ServerManager {
         + " – " + kind.label + ".");
   }
 
-  public CompletableFuture<RegisteredServer> ensureRunning(String name) {
-    ManagedServer s = get(name);
-    if (s == null) {
-      return CompletableFuture.failedFuture(
-          new UserException("Server '" + name + "' gibt es nicht. Siehe /mc list"));
-    }
-    if (busy.contains(s.name)) {
-      return CompletableFuture.failedFuture(
-          new UserException("'" + s.name + "' wird gerade gestoppt oder gelöscht."));
-    }
-    return runPending(s.name, () -> start(s));
-  }
-
-  RegisteredServer start(ManagedServer s) {
-    DockerClient docker = dockerOf(s);
-    if (s.remote() && !nodeOnline(s)) {
-      wake(nodeOf(s), m -> { });
-    }
-    Map<String, Object> info = docker.inspect(s.container());
-    if (info == null) {
-      throw new UserException("Container für '" + s.name + "' fehlt. Aufräumen mit /mc delete "
-          + s.name + " confirm");
-    }
-    boolean running = Boolean.TRUE.equals(Json.obj(info.get("State")).get("Running"));
-    if (!running) {
-      creator.checkCapacity(s.name, s.ram, s.node);
-      plugins.syncPacks(s, m -> { });
-      if (containers.memoryModeOutdated(info)) {
-        // Server von vor 0.17 (fester Heap) bzw. Einstellung geändert: Container mit neuem Speichermodell
-        recreateContainer(s, () -> { });
-        log.info(s.name + ": Container auf " + (cfg.dynamicHeap() ? "dynamischen" : "festen") + " Heap umgestellt");
-      }
-      docker.start(s.container());
-      log.info("Server " + s.name + " gestartet");
-    }
-    s.running = true;
-    emptySince.put(s.name, System.currentTimeMillis());
-    if (s.registered == null) {
-      register(s);
-    }
-    waitUntilReady(s);
-    emptySince.put(s.name, System.currentTimeMillis());
-    if (!running) {
-      applyOps(s);
-      applyDirectWhitelist(s);
-      emit("🟢 **" + s.name + "** ist online", null);
-    }
-    if (pregen.pregenActive(s.name)) {
-      pregen.startPregen(s); // auch nach einem Neustart mitten im Vorgenerieren
-    }
-    return s.registered;
-  }
-
-  /** Gibt allen Admins aus MCNET_ADMINS OP (per RCON, bei jedem Start – ist idempotent). */
-  private void applyOps(ManagedServer s) {
-    if (!cfg.autoOp()) {
-      return;
-    }
-    List<String> names = cfg.admins().stream().filter(a -> !a.equals("*")).sorted().toList();
-    if (names.isEmpty()) {
-      return;
-    }
-    String password = s.rconPassword != null ? s.rconPassword : readRconPasswordFile(s);
-    if (password == null) {
-      log.warn("Kein RCON-Passwort für " + s.name + " gefunden – Admins bekommen kein OP");
-      return;
-    }
-    List<String> cmds = names.stream().map(n -> "op " + n).toList();
-    for (int attempt = 1; attempt <= 5; attempt++) {
-      try {
-        List<String> out = RconClient.run(rconHost(s), rconPort(s), password, cmds);
-        log.info("OP auf " + s.name + ": " + String.join(" | ", out).strip());
-        return;
-      } catch (IOException e) {
-        if (attempt == 5) {
-          log.warn("OP auf " + s.name + " fehlgeschlagen: " + e.getMessage());
-        } else {
-          sleep(2000); // RCON startet manchmal kurz nach dem Server-Ping
-        }
-      }
-    }
-  }
-
-  /**
-   * Direkt-Server sind nicht durch die Netzwerk-Whitelist geschützt (kein Velocity davor) – ist sie an,
-   * wird sie beim Start per RCON übernommen (Whitelist-Namen + Admins).
-   */
-  private void applyDirectWhitelist(ManagedServer s) {
-    NetworkState st = netState;
-    if (!s.direct() || st == null || !st.whitelistOn()) {
-      return;
-    }
-    Set<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-    names.addAll(st.whitelistNames());
-    cfg.admins().stream().filter(a -> !a.equals("*")).forEach(names::add);
-    List<String> cmds = new ArrayList<>();
-    for (String n : names) {
-      if (n.matches("[A-Za-z0-9_.]{1,16}")) {
-        cmds.add("whitelist add " + n);
-      }
-    }
-    cmds.add("whitelist on");
-    String password = s.rconPassword != null ? s.rconPassword : readRconPasswordFile(s);
-    if (password == null) {
-      return;
-    }
-    for (int attempt = 1; attempt <= 5; attempt++) {
-      try {
-        RconClient.run(rconHost(s), rconPort(s), password, cmds);
-        log.info("Whitelist auf " + s.name + " übernommen (" + names.size() + " Namen)");
-        return;
-      } catch (IOException e) {
-        if (attempt == 5) {
-          log.warn("Whitelist auf " + s.name + " fehlgeschlagen: " + e.getMessage());
-        } else {
-          sleep(2000);
-        }
-      }
-    }
-  }
-
-  /** OP für einen Spieler auf einem laufenden dynamischen Server (per RCON). */
-  public CompletableFuture<String> op(String server, String player) {
-    ManagedServer s = require(server);
-    return CompletableFuture.supplyAsync(() -> {
-      if (!s.running) {
-        throw new UserException("'" + s.name + "' läuft gerade nicht – erst starten.");
-      }
-      String password = s.rconPassword != null ? s.rconPassword : readRconPasswordFile(s);
-      if (password == null) {
-        throw new UserException("Kein RCON-Passwort für " + s.name + " gefunden.");
-      }
-      try {
-        return RconClient.run(rconHost(s), rconPort(s), password, List.of("op " + player)).get(0).strip();
-      } catch (IOException e) {
-        throw new UserException("RCON zu " + s.name + " fehlgeschlagen: " + e.getMessage());
-      }
-    }, executor);
-  }
-
-  /** Fallback für ältere Server: itzg legt das Passwort in /data/.rcon-cli.env ab. */
-  String readRconPasswordFile(ManagedServer s) {
-    for (String file : List.of(".rcon-cli.env", ".rcon-cli.yaml")) {
-      try {
-        byte[] b = filesOf(s).read(s.name + "/" + file, 8192);
-        if (b == null) {
-          continue;
-        }
-        for (String line : new String(b, StandardCharsets.UTF_8).split("\n")) {
-          String l = line.strip();
-          if (l.startsWith("password=") || l.startsWith("password:")) {
-            String v = l.substring(9).strip();
-            if (v.length() >= 2 && (v.startsWith("\"") || v.startsWith("'"))) {
-              v = v.substring(1, v.length() - 1);
-            }
-            return v.isEmpty() ? null : v;
-          }
-        }
-      } catch (IOException | RuntimeException ignored) {
-        // Datei fehlt – nächste probieren
-      }
-    }
-    return null;
-  }
-
-  static String randomHex(int bytes) {
-    byte[] b = new byte[bytes];
-    new java.security.SecureRandom().nextBytes(b);
-    StringBuilder sb = new StringBuilder();
-    for (byte x : b) {
-      sb.append(String.format("%02x", x));
-    }
-    return sb.toString();
-  }
-
-  /** "Paper 1.21.4" / "1.21.4" / "26.3" → Versionsnummer oder null. */
-  public static String parseMcVersion(String pingName) {
-    if (pingName == null) {
-      return null;
-    }
-    java.util.regex.Matcher m = MC_VERSION.matcher(pingName);
-    return m.find() ? m.group(1) : null;
-  }
-
-  /** Merkt sich die echte Minecraft-Version aus einem Ping (für "LATEST"). */
-  void noteVersion(ManagedServer s, ServerPing ping) {
-    try {
-      if (ping != null && ping.getVersion() != null && ping.getVersion().getProtocol() > 0) {
-        s.protocol = ping.getVersion().getProtocol();
-      }
-      String v = ping == null || ping.getVersion() == null ? null : parseMcVersion(ping.getVersion().getName());
-      if (v != null && !v.equals(s.mcVersion)) {
-        s.mcVersion = v;
-        NetworkState ns = netState;
-        if (ns != null) {
-          ns.setMcVersion(s.name, v);
-        }
-      }
-    } catch (RuntimeException e) {
-      // Ping ohne Versionsangabe – egal
-    }
-  }
-
-  /** Version per Ping nachholen (z. B. für Server, die schon liefen, als mcnet startete). */
-  public boolean refreshVersion(ManagedServer s) {
-    RegisteredServer r = s.registered;
-    if (r == null || !s.running) {
-      return false;
-    }
-    try {
-      noteVersion(s, r.ping().get(3, TimeUnit.SECONDS));
-    } catch (ExecutionException | TimeoutException | RuntimeException e) {
-      return false;
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      return false;
-    }
-    return s.mcVersion != null;
-  }
-
-  private void waitUntilReady(ManagedServer s) {
-    int timeout = s.type.isModded()
-        ? Math.max(cfg.startTimeoutSeconds(), 1800) : cfg.startTimeoutSeconds();
-    long deadline = System.currentTimeMillis() + timeout * 1000L;
-    while (System.currentTimeMillis() < deadline) {
-      try {
-        noteVersion(s, s.registered.ping().get(4, TimeUnit.SECONDS));
-        return; // antwortet auf Server-List-Ping → bereit
-      } catch (ExecutionException | TimeoutException e) {
-        // noch nicht bereit
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new UserException("Start abgebrochen");
-      }
-      Map<String, Object> info = dockerOf(s).inspect(s.container());
-      Map<String, Object> state = Json.obj(info == null ? null : info.get("State"));
-      if (!Boolean.TRUE.equals(state.get("Running"))) {
-        s.running = false;
-        Object exit = state.getOrDefault("ExitCode", "?");
-        boolean oom = Boolean.TRUE.equals(state.get("OOMKilled"));
-        String why = oom ? "zu wenig RAM – mehr ram= geben" : "Exit-Code " + exit;
-        crashEvent(s.name, "💥 **" + s.name + "** ist beim Start abgestürzt (" + why + ")", tailLogs(s));
-        throw new UserException("'" + s.name + "' ist beim Start abgestürzt (" + why
-            + "). Details: /mc logs " + s.name);
-      }
-      sleep(3000);
-    }
-    throw new UserException("'" + s.name + "' ist nach " + timeout
-        + " s noch nicht erreichbar. Details: /mc logs " + s.name);
-  }
-
   // ---------------------------------------------------------------- stop / delete
-
-  public CompletableFuture<Void> stop(String name, String reason) {
-    ManagedServer s = require(name);
-    return runBusy(s.name, () -> {
-      moveToLobby(s, "'" + s.name + "' wird gestoppt (" + reason + ").");
-      dockerOf(s).stop(s.container(), 60);
-      s.running = false;
-      emptySince.remove(s.name);
-      log.info("Server " + s.name + " gestoppt (" + reason + ")");
-      emit(reason.contains("leer") ? "💤 **" + s.name + "** schläft (" + reason + ")"
-          : "⏹ **" + s.name + "** wurde gestoppt (" + DiscordBot.md(reason) + ")", null);
-    });
-  }
-
-  public CompletableFuture<Void> delete(String name) {
-    ManagedServer s = require(name);
-    return runBusy(s.name, () -> {
-      moveToLobby(s, "'" + s.name + "' wird gelöscht.");
-      DockerClient docker = dockerOf(s);
-      docker.stop(s.container(), 30);
-      docker.remove(s.container());
-      unregister(s);
-      servers.remove(s.name);
-      if (netState != null) {
-        netState.forgetServer(s.name);
-      }
-      emptySince.remove(s.name);
-      try {
-        filesOf(s).delete(s.name);
-      } catch (IOException e) {
-        throw new UserException("Container gelöscht, aber Ordner nicht: " + e.getMessage());
-      }
-      ModpackCreator mp = modpacks;
-      if (mp != null) {
-        mp.forget(s.name);
-      }
-      GameStats gs = gameStats;
-      if (gs != null) {
-        gs.forget(s.name);
-      }
-      log.info("Server " + s.name + " gelöscht");
-      emit("🗑 **" + s.name + "** wurde gelöscht", null);
-    });
-  }
-
-  private void moveToLobby(ManagedServer s, String message) {
-    if (s.registered == null) {
-      return;
-    }
-    Optional<RegisteredServer> lobby = proxy.getServer(cfg.lobbyServer());
-    boolean any = false;
-    for (Player p : s.registered.getPlayersConnected()) {
-      any = true;
-      p.sendRichMessage(Msg.info(Msg.esc(message)));
-      lobby.ifPresent(l -> p.createConnectionRequest(l).fireAndForget());
-    }
-    if (any) {
-      sleep(2000);
-    }
-  }
-
-  public CompletableFuture<String> logs(String name, int lines) {
-    ManagedServer s = require(name);
-    return CompletableFuture.supplyAsync(() -> dockerOf(s).logs(s.container(), lines), executor);
-  }
 
   // ---------------------------------------------------------------- Velocity hooks
 
@@ -944,10 +627,10 @@ public final class ServerManager {
     this.monitor = m;
   }
 
-  private void crashEvent(String server, String text, String logs) {
+  void crashEvent(String server, String text, String logs) {
     PerformanceMonitor m = monitor;
     if (m != null) {
-      m.event(PerformanceMonitor.Kind.CRASH, server, text, logs);
+      m.alerts().event(AlertKind.CRASH, server, text, logs);
     } else {
       emit(text, logs);
     }
@@ -961,7 +644,7 @@ public final class ServerManager {
     }
   }
 
-  private String tailLogs(ManagedServer s) {
+  String tailLogs(ManagedServer s) {
     try {
       return dockerOf(s).logs(s.container(), 15);
     } catch (RuntimeException e) {
@@ -1018,7 +701,7 @@ public final class ServerManager {
       }
       long since = emptySince.computeIfAbsent(s.name, k -> now);
       if (now - since >= cfg.idleMinutes() * 60_000L) {
-        stop(s.name, "seit " + cfg.idleMinutes() + " min leer").exceptionally(t -> {
+        lifecycle.stop(s.name, "seit " + cfg.idleMinutes() + " min leer").exceptionally(t -> {
           log.warn("Idle-Stop von " + s.name + " fehlgeschlagen: " + Msg.unwrap(t).getMessage());
           return null;
         });
@@ -1179,5 +862,9 @@ public final class ServerManager {
 
   public ServerCreator creator() {
     return creator;
+  }
+
+  public ServerLifecycle lifecycle() {
+    return lifecycle;
   }
 }

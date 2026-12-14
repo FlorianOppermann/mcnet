@@ -147,13 +147,15 @@ Packages of the Velocity plugin (`de.oppermann.mcnet.*`):
 | Package | Responsibility |
 |---|---|
 | (root) | `McNetPlugin` – wiring, events, scheduled ticks |
-| `server` | `ServerManager` (registry and lifecycle) and its parts: `ConnectionRouter`, `ServerScheduler`, `ContainerSpecs`, `WorldOperations`, `PluginOperations`, `PregenService`, `UpdateService`, `HealthWatch`, `ServerMover`, `ServerAccess` |
-| `command` | `/mc` and its command groups (`ServerCommands`, `ServerAdminCommands`, `BackupCommands`, `NetworkCommands`, `MapCommands`, `StatsCommands`) |
+| `server` | `ServerManager` (registry, sync, nodes) and its parts: `ServerCreator`, `ServerLifecycle`, `ConnectionRouter`, `ServerScheduler`, `ContainerSpecs`, `WorldOperations`, `PluginOperations`, `PregenService`, `UpdateService`, `HealthWatch`, `ServerMover`, `ServerAccess` |
+| `command` | `/mc` dispatch and permissions (`McCommand`), command groups (`ServerCommands`, `ServerAdminCommands`, `BackupCommands`, `NetworkCommands`, `MapCommands`, `StatsCommands`), `CommandHelp`, `TabCompletion` |
 | `web` | Small HTTP server (`HttpCodec`, `WebRequest`, `WebResponse`), dashboard routing (`Web`) and API groups |
 | `node` | Nodes (local, remote over Tailscale), Proxmox power control, file access |
 | `docker` | Docker Engine API client |
-| `backup`, `content` | Backups; plugin packs, modpack creator, plugin browser |
-| `map`, `stats`, `monitor` | Live map renderer, player statistics, performance monitor |
+| `backup`, `content` | Backups; plugin packs, modpack creator (`ModpackCreator`, `MrpackExport`, `ModrinthModpackApi`), plugin browser |
+| `map` | Live map: region renderer, block colours, tiles |
+| `stats` | Playtime (`PlaytimeStats`) and world statistics (`GameStats`, `StatsFiles`, `Metrics`, `GameStatsWeb`) |
+| `monitor` | Performance monitor: sampling (`PerformanceMonitor`), `MetricSeries`, `MetricParsers`, `AlertCenter`, `MonitorViews` |
 | `moderation`, `social`, `discord`, `lobby` | Moderation and audit log, chat and parties, Discord bot, lobby bridge |
 | `state`, `config`, `util` | Persistent network state, settings and setup assistant, helpers |
 

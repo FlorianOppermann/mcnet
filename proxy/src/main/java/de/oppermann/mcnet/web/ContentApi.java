@@ -38,7 +38,7 @@ final class ContentApi {
       return WebResponse.json(Map.of("public", on));
     }
     String op = req.q("op") == null ? "meta" : req.q("op");
-    WebResponse r = gs.api(op, req.query);
+    WebResponse r = gs.web().api(op, req.query);
     if (r.status == 200 && op.equals("meta") && r.body != null) {
       Map<String, Object> m = new LinkedHashMap<>(Json.obj(Json.parse(new String(r.body, java.nio.charset.StandardCharsets.UTF_8))));
       LiveMap lm = web.map;

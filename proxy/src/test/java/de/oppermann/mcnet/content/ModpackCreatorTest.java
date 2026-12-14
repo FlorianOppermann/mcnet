@@ -172,13 +172,13 @@ public class ModpackCreatorTest {
     assertTrue(Files.readString(localServers.resolve("modded/config/sodium-options.json")).equals("{\"q\":1}"), "Configs auf dem Server");
     ModpackCreator.Manifest m1 = mp.get("modded");
     assertTrue(m1.version == 1 && !m1.dirty && "0.16.10".equals(m1.loaderVersion), "v1, Loader-Version aus dem Server gelesen: " + m1.loaderVersion);
-    String link = mp.link(m1);
+    String link = mp.export().link(m1);
     assertTrue(link.equals("http://203.0.113.10.nip.io:8100/pack/" + m1.token + "/modded-v1.mrpack"), "Link: " + link);
     assertTrue(events.stream().anyMatch(t -> t.contains("Modpack") && t.contains("v1") && t.contains(link)), "Meldung mit Link");
     assertTrue(msg.contains("v1"), "Rückmeldung: " + msg);
 
     // ------------------------------------------------------------ Client-Pack
-    WebResponse r = mp.serve("/pack/" + m1.token + "/egal.mrpack");
+    WebResponse r = mp.export().serve("/pack/" + m1.token + "/egal.mrpack");
     assertTrue(r.status == 200 && r.headers.get("Content-Disposition").contains("modded-v1.mrpack"), "öffentlicher Abruf");
     Map<String, byte[]> zip = new HashMap<>();
     try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(r.body))) {
@@ -204,10 +204,10 @@ public class ModpackCreatorTest {
         && Json.arr(byPath.get("mods/lithium-1.0.jar").get("downloads")).get(0).toString().startsWith("https://cdn.modrinth.com/"),
         "Hashes und Download-Link");
     assertTrue(new String(zip.get("overrides/config/sodium-options.json")).equals("{\"q\":1}"), "Configs als overrides");
-    assertTrue(mp.serve("/pack/" + "0".repeat(32) + "/x.mrpack").status == 404 && mp.serve("/pack/../x").status == 404, "falscher Link → 404");
+    assertTrue(mp.export().serve("/pack/" + "0".repeat(32) + "/x.mrpack").status == 404 && mp.export().serve("/pack/../x").status == 404, "falscher Link → 404");
     String old = m1.token;
     mp.newToken("modded");
-    assertTrue(mp.serve("/pack/" + old + "/x.mrpack").status == 404, "neuer Link macht den alten ungültig");
+    assertTrue(mp.export().serve("/pack/" + old + "/x.mrpack").status == 404, "neuer Link macht den alten ungültig");
 
     // ------------------------------------------------------------ Entfernen, Update, erneut übernehmen
     List<String> gone = mp.remove("modded", "ledger");
@@ -225,7 +225,7 @@ public class ModpackCreatorTest {
 
     // ------------------------------------------------------------ Löschen
     assertTrue(mp.exists("modded"), "Pack gespeichert");
-    mgr.delete("modded").get(30, TimeUnit.SECONDS);
+    mgr.lifecycle().delete("modded").get(30, TimeUnit.SECONDS);
     assertTrue(!mp.exists("modded") && !Files.exists(data.resolve("modpacks/modded")), "Server gelöscht → Pack weg");
 
   }

@@ -62,7 +62,7 @@ public final class ServerAccess {
     if (hook != null) {
       return hook.run(s, commands);
     }
-    String password = s.rconPassword != null ? s.rconPassword : mgr.readRconPasswordFile(s);
+    String password = s.rconPassword != null ? s.rconPassword : mgr.lifecycle().readRconPasswordFile(s);
     if (password == null) {
       throw new IOException("Kein RCON-Passwort für " + s.name);
     }
@@ -82,7 +82,7 @@ public final class ServerAccess {
       if (!s.running) {
         throw new UserException("'" + s.name + "' läuft nicht.");
       }
-      String password = s.rconPassword != null ? s.rconPassword : mgr.readRconPasswordFile(s);
+      String password = s.rconPassword != null ? s.rconPassword : mgr.lifecycle().readRconPasswordFile(s);
       if (password == null) {
         throw new UserException("Kein RCON-Passwort für " + s.name + " gefunden.");
       }
