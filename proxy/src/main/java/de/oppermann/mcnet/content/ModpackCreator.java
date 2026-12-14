@@ -541,7 +541,7 @@ public final class ModpackCreator {
     save(m);
     String link = export.link(m);
     log.info(s.name + ": Modpack v" + m.version + " übernommen (+" + added + " / -" + removed + ")");
-    mgr.event(I18n.tr("modpackcreator.modpack_fuer_ist_jetzt_v", "md", DiscordBot.md(m.name), "name", s.name, "version", m.version, "value", (link == null ? "" : I18n.tr("modpackcreator.client_pack", "link", link))));
+    mgr.event(I18n.shared(() -> I18n.tr("modpackcreator.modpack_fuer_ist_jetzt_v", "md", DiscordBot.md(m.name), "name", s.name, "version", m.version, "value", (link == null ? "" : I18n.tr("modpackcreator.client_pack", "link", link)))));
     return I18n.tr("modpackcreator.modpack_v_uebernommen_mods_auf", "version", m.version, "size", wanted.size(), "added", added, "removed", removed);
   }
 

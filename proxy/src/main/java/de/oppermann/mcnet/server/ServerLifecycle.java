@@ -81,7 +81,7 @@ public final class ServerLifecycle {
     if (!running) {
       applyOps(s);
       applyDirectWhitelist(s);
-      mgr.emit(I18n.tr("serverlifecycle.ist_online", "name", s.name), null);
+      mgr.emit(I18n.shared(() -> I18n.tr("serverlifecycle.ist_online", "name", s.name)), null);
     }
     if (mgr.pregen.pregenActive(s.name)) {
       mgr.pregen.startPregen(s); // auch nach einem Neustart mitten im Vorgenerieren
@@ -277,7 +277,7 @@ public final class ServerLifecycle {
         Object exit = state.getOrDefault("ExitCode", "?");
         boolean oom = Boolean.TRUE.equals(state.get("OOMKilled"));
         String why = oom ? I18n.tr("serverlifecycle.zu_wenig_ram_mehr_ram") : I18n.tr("serverlifecycle.exit_code", "exit", exit);
-        mgr.crashEvent(s.name, I18n.tr("serverlifecycle.ist_beim_start_abgestuerzt", "name", s.name, "why", why), mgr.tailLogs(s));
+        mgr.crashEvent(s.name, I18n.shared(() -> I18n.tr("serverlifecycle.ist_beim_start_abgestuerzt", "name", s.name, "why", why)), mgr.tailLogs(s));
         throw new UserException(I18n.tr("serverlifecycle.ist_beim_start_abgestuerzt_details", "name", s.name, "why", why, "name2", s.name));
       }
       ServerManager.sleep(3000);
@@ -293,8 +293,8 @@ public final class ServerLifecycle {
       s.running = false;
       mgr.emptySince.remove(s.name);
       mgr.log.info("Server " + s.name + " gestoppt (" + reason + ")");
-      mgr.emit(reason.contains("leer") ? I18n.tr("serverlifecycle.schlaeft", "name", s.name, "reason", reason)
-          : I18n.tr("serverlifecycle.wurde_gestoppt", "name", s.name, "md", DiscordBot.md(reason)), null);
+      mgr.emit(I18n.shared(() -> reason.contains("leer") ? I18n.tr("serverlifecycle.schlaeft", "name", s.name, "reason", reason)
+          : I18n.tr("serverlifecycle.wurde_gestoppt", "name", s.name, "md", DiscordBot.md(reason))), null);
     });
   }
 
@@ -325,7 +325,7 @@ public final class ServerLifecycle {
         gs.forget(s.name);
       }
       mgr.log.info("Server " + s.name + " gelöscht");
-      mgr.emit(I18n.tr("serverlifecycle.wurde_geloescht", "name", s.name), null);
+      mgr.emit(I18n.shared(() -> I18n.tr("serverlifecycle.wurde_geloescht", "name", s.name)), null);
     });
   }
 

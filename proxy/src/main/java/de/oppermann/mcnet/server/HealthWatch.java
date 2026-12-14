@@ -74,12 +74,12 @@ public final class HealthWatch {
           int n = lowTps.merge(s.name, 1, Integer::sum);
           if (n >= 3 && cooldown("tps:" + s.name, 30 * 60_000L)) {
             tpsAlerted.add(s.name);
-            mgr.emit(I18n.tr("healthwatch.laggt_tps_seit_messungen_unter", "name", s.name, "t", t, "n", n), null);
+            mgr.emit(I18n.shared(() -> I18n.tr("healthwatch.laggt_tps_seit_messungen_unter", "name", s.name, "t", t, "n", n)), null);
           }
         } else {
           lowTps.remove(s.name);
           if (tps >= 18 && tpsAlerted.remove(s.name)) {
-            mgr.emit(I18n.tr("healthwatch.laeuft_wieder_fluessig_tps", "name", s.name, "t", t), null);
+            mgr.emit(I18n.shared(() -> I18n.tr("healthwatch.laeuft_wieder_fluessig_tps", "name", s.name, "t", t)), null);
           }
         }
       });
@@ -95,7 +95,7 @@ public final class HealthWatch {
         int pct = n.files.diskPercent();
         n.diskPercent = pct;
         if (mgr.monitor == null && pct >= 90 && cooldown("disk:" + n.name, 6 * 3600_000L)) {
-          mgr.emit(I18n.tr("healthwatch.platte_auf_ist_zu_voll", "ServerMover", ServerMover.label(n), "pct", pct), null);
+          mgr.emit(I18n.shared(() -> I18n.tr("healthwatch.platte_auf_ist_zu_voll", "ServerMover", ServerMover.label(n), "pct", pct)), null);
         }
       } catch (IOException | RuntimeException e) {
         mgr.log.debug("Plattenplatz " + n.name + ": " + e.getMessage());

@@ -119,7 +119,7 @@ final class BackupCommands {
             src.sendRichMessage(Msg.error(Msg.describe(err)));
           } else if (e != null) {
             src.sendRichMessage(Msg.ok(I18n.tr("backupcommands.steht_wieder_auf_starten", "name", name, "backupLabel", Msg.esc(backupLabel(e)), "name2", name)));
-            mgr.event(I18n.tr("backupcommands.wurde_auf_backup_vom_zurueckgesetzt", "name", name, "value", backupLabel(e).split(" · ")[0]));
+            mgr.event(I18n.shared(() -> I18n.tr("backupcommands.wurde_auf_backup_vom_zurueckgesetzt", "name", name, "value", backupLabel(e).split(" · ")[0])));
           }
         });
       }

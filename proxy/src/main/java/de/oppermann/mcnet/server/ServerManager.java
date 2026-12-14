@@ -343,7 +343,7 @@ public final class ServerManager {
         if (!n.online) {
           log.info("Knoten " + n.name + " ist wieder erreichbar");
           if (!n.poweredOff) {
-            emit(I18n.tr("servermanager.knoten_ist_wieder_erreichbar", "name", n.name), null);
+            emit(I18n.shared(() -> I18n.tr("servermanager.knoten_ist_wieder_erreichbar", "name", n.name)), null);
           }
         }
         n.online = true;
@@ -355,7 +355,7 @@ public final class ServerManager {
         }
         if (n.online && !n.poweredOff) {
           log.warn("Knoten " + n.name + " nicht erreichbar: " + e.getMessage());
-          emit(I18n.tr("servermanager.knoten_ist_nicht_erreichbar_server", "name", n.name), null);
+          emit(I18n.shared(() -> I18n.tr("servermanager.knoten_ist_nicht_erreichbar_server", "name", n.name)), null);
         }
         n.online = false;
         n.lastError = e.getMessage();
@@ -398,7 +398,7 @@ public final class ServerManager {
           executor.execute(() -> {
             Map<String, Object> info = dockerOf(crashed).inspect(crashed.container());
             boolean oom = info != null && Boolean.TRUE.equals(Json.obj(info.get("State")).get("OOMKilled"));
-            crashEvent(crashed.name, I18n.tr("servermanager.hat_sich_unerwartet_beendet", "name", crashed.name, "value", (oom ? I18n.tr("servermanager.zu_wenig_ram_vom_system") : DiscordBot.md(status))), tailLogs(crashed));
+            crashEvent(crashed.name, I18n.shared(() -> I18n.tr("servermanager.hat_sich_unerwartet_beendet", "name", crashed.name, "value", (oom ? I18n.tr("servermanager.zu_wenig_ram_vom_system") : DiscordBot.md(status)))), tailLogs(crashed));
           });
           log.warn("Server " + known.name + " hat sich unerwartet beendet: " + status);
         }

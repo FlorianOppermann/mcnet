@@ -135,7 +135,7 @@ public final class PregenService {
         mgr.netState.setPregen(s.name, new NetworkState.Pregen(p.radius(), p.border(), true, p.percent(), p.eta()));
         mgr.log.info(s.name + ": Vorgenerierung gestartet (Radius " + p.radius() + ")");
         if (first) {
-          mgr.emit(I18n.tr("pregenservice.welt_wird_vorgeneriert_radius_bloecke", "name", s.name, "radius", p.radius()), null);
+          mgr.emit(I18n.shared(() -> I18n.tr("pregenservice.welt_wird_vorgeneriert_radius_bloecke", "name", s.name, "radius", p.radius())), null);
         }
         return;
       } catch (IOException e) {
@@ -230,8 +230,8 @@ public final class PregenService {
     mgr.netState.setPregen(s.name, null);
     pregenRetries.remove(s.name);
     mgr.emptySince.put(s.name, System.currentTimeMillis());
-    mgr.emit(done ? I18n.tr("pregenservice.welt_vorgeneriert_radius_server_ist", "name", s.name, "radius", p.radius())
-        : I18n.tr("pregenservice.vorgenerierung_abgebrochen_server_ist_offen", "name", s.name), null);
+    mgr.emit(I18n.shared(() -> done ? I18n.tr("pregenservice.welt_vorgeneriert_radius_server_ist", "name", s.name, "radius", p.radius())
+        : I18n.tr("pregenservice.vorgenerierung_abgebrochen_server_ist_offen", "name", s.name)), null);
     Set<java.util.UUID> waiting = pregenWaiters.remove(s.name);
     if (waiting == null || mgr.proxy == null) {
       return;

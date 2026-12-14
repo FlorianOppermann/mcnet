@@ -340,7 +340,7 @@ public final class PerformanceMonitor {
       if (l.rconSeen) {
         l.rconFails++;
         if (l.rconFails >= config.hangMinutes) {
-          alerts.raise(AlertKind.CRASH, s.name, I18n.tr("performancemonitor.reagiert_nicht_mehr_seit_min", "name", s.name, "rconFails", l.rconFails), null);
+          alerts.raise(AlertKind.CRASH, s.name, I18n.shared(() -> I18n.tr("performancemonitor.reagiert_nicht_mehr_seit_min", "name", s.name, "rconFails", l.rconFails)), null);
         }
       }
     }
@@ -407,7 +407,7 @@ public final class PerformanceMonitor {
     if (tps < config.lagTps) {
       l.lowTps++;
       if (l.lowTps >= config.lagMinutes) {
-        alerts.raise(AlertKind.LAG, name, I18n.tr("performancemonitor.laggt_tps_seit_min_unter", "name", name, "t", t, "value", (Double.isNaN(mspt) ? "" : I18n.tr("performancemonitor.ms_pro_tick", "round", Math.round(mspt))), "lowTps", l.lowTps, "fmt", MonitorViews.fmt(config.lagTps)), null);
+        alerts.raise(AlertKind.LAG, name, I18n.shared(() -> I18n.tr("performancemonitor.laggt_tps_seit_min_unter", "name", name, "t", t, "value", (Double.isNaN(mspt) ? "" : I18n.tr("performancemonitor.ms_pro_tick", "round", Math.round(mspt))), "lowTps", l.lowTps, "fmt", MonitorViews.fmt(config.lagTps))), null);
       }
     } else {
       l.lowTps = 0;
@@ -425,7 +425,7 @@ public final class PerformanceMonitor {
     if (pct >= config.ramPercent) {
       l.highRam++;
       if (l.highRam >= 3) {
-        alerts.raise(AlertKind.RAM, name, I18n.tr("performancemonitor.braucht_fast_den_ganzen_ram", "name", name, "gb", MonitorViews.gb(mem), "gb2", MonitorViews.gb(max), "round", Math.round(pct)), null);
+        alerts.raise(AlertKind.RAM, name, I18n.shared(() -> I18n.tr("performancemonitor.braucht_fast_den_ganzen_ram", "name", name, "gb", MonitorViews.gb(mem), "gb2", MonitorViews.gb(max), "round", Math.round(pct))), null);
       }
     } else {
       l.highRam = 0;
@@ -461,7 +461,7 @@ public final class PerformanceMonitor {
       double pct = 100 * row[2] / row[3];
       if (pct >= config.hostRamPercent) {
         if (++h.highRam >= 3) {
-          alerts.raise(AlertKind.RAM, subject, I18n.tr("performancemonitor.knoten_hat_kaum_noch_freien", "lbl", lbl, "gb", MonitorViews.gb(row[2]), "gb2", MonitorViews.gb(row[3])), null);
+          alerts.raise(AlertKind.RAM, subject, I18n.shared(() -> I18n.tr("performancemonitor.knoten_hat_kaum_noch_freien", "lbl", lbl, "gb", MonitorViews.gb(row[2]), "gb2", MonitorViews.gb(row[3]))), null);
         }
       } else {
         h.highRam = 0;
@@ -472,7 +472,7 @@ public final class PerformanceMonitor {
     }
     if (!Double.isNaN(row[4])) {
       if (row[4] >= config.diskPercent) {
-        alerts.raise(AlertKind.DISK, subject, I18n.tr("performancemonitor.platte_auf_ist_zu_voll", "lbl", lbl, "round", Math.round(row[4])), null);
+        alerts.raise(AlertKind.DISK, subject, I18n.shared(() -> I18n.tr("performancemonitor.platte_auf_ist_zu_voll", "lbl", lbl, "round", Math.round(row[4]))), null);
       } else if (row[4] < config.diskPercent - 3) {
         alerts.resolve(AlertKind.DISK, subject, I18n.tr("performancemonitor.platte_auf_wieder_bei", "lbl", lbl, "round", Math.round(row[4])));
       }

@@ -82,7 +82,8 @@ public final class UpdateService {
         updates.put(s.name, u);
         if (mgr.netState != null && !u.toId().equals(mgr.netState.updateNotified(s.name))) {
           mgr.netState.setUpdateNotified(s.name, u.toId());
-          mgr.emit(I18n.tr("updateservice.update_fuer_im_dashboard_oder", "name", s.name, "md", DiscordBot.md(u.from()), "md2", DiscordBot.md(u.to()), "name2", s.name), null);
+          var found = u;
+          mgr.emit(I18n.shared(() -> I18n.tr("updateservice.update_fuer_im_dashboard_oder", "name", s.name, "md", DiscordBot.md(found.from()), "md2", DiscordBot.md(found.to()), "name2", s.name)), null);
         }
       } catch (IOException | RuntimeException e) {
         mgr.log.debug("Update-Prüfung " + s.name + ": " + e.getMessage());
@@ -115,7 +116,7 @@ public final class UpdateService {
       docker.remove(s.container());
       docker.create(s.container(), mgr.containers().buildSpec(s, image, s.options), image);
       updates.remove(s.name);
-      mgr.emit(I18n.tr("updateservice.aktualisiert", "name", s.name, "md", DiscordBot.md(u.from()), "md2", DiscordBot.md(u.to())), null);
+      mgr.emit(I18n.shared(() -> I18n.tr("updateservice.aktualisiert", "name", s.name, "md", DiscordBot.md(u.from()), "md2", DiscordBot.md(u.to()))), null);
     })).thenCompose(v -> wasRunning ? mgr.lifecycle().ensureRunning(s.name).thenApply(x -> (Void) null)
         : CompletableFuture.completedFuture(null));
   }

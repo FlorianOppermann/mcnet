@@ -183,7 +183,8 @@ public final class ModerationService {
         return;
       }
       src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen", "what", what)));
-      event(I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen_2", "md", DiscordBot.md(server == null ? I18n.tr("common.network") : server)));
+      String srv = server;
+      event(I18n.shared(() -> I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen_2", "md", DiscordBot.md(srv == null ? I18n.tr("common.network") : srv))));
       return;
     }
     long until = 0;
@@ -225,7 +226,9 @@ public final class ModerationService {
       }
     }
     src.sendRichMessage(Msg.ok(I18n.tr("moderationservice.ist_jetzt_in_wartung_admins", "what", what, "until", until(until), "value", (moved > 0 ? I18n.tr("moderationservice.spieler", "moved", moved, "value", (server == null ? I18n.tr("common.disconnected") : I18n.tr("moderationservice.in_lobby_geschickt"))) : ""))));
-    event(I18n.tr("moderationservice.wartung_2", "md", DiscordBot.md(server == null ? I18n.tr("common.network") : server), "until", until(until), "value", (m.reason() == null ? "" : " – " + DiscordBot.md(m.reason()))));
+    String srv = server;
+    var end = until;
+    event(I18n.shared(() -> I18n.tr("moderationservice.wartung_2", "md", DiscordBot.md(srv == null ? I18n.tr("common.network") : srv), "until", until(end), "value", (m.reason() == null ? "" : " – " + DiscordBot.md(m.reason())))));
   }
 
   String maintenanceScreen(NetworkState.Maint m) {
@@ -246,7 +249,7 @@ public final class ModerationService {
     for (String k : state.expireMaintenance(System.currentTimeMillis())) {
       String what = k.isEmpty() ? I18n.tr("common.network") : k;
       audit.record(AuditLog.SYSTEM, AuditLog.SYSTEM, "maintenance off", what, "Zeit abgelaufen");
-      event(I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen_2", "md", DiscordBot.md(what)));
+      event(I18n.shared(() -> I18n.tr("moderationservice.wartung_beendet_ist_wieder_offen_2", "md", DiscordBot.md(what))));
     }
   }
 
@@ -402,7 +405,7 @@ public final class ModerationService {
       case ModerationStore.KICK -> "👢";
       default -> "⚠️";
     };
-    event(I18n.tr("moderationservice.wurde_von_2", "icon", icon, "md", DiscordBot.md(name), "md2", DiscordBot.md(who(src)), "done", done, "value", (dur == null ? "" : " (" + dur + ")"), "value2", (p.reason == null ? "" : ": " + DiscordBot.md(p.reason))));
+    event(I18n.shared(() -> I18n.tr("moderationservice.wurde_von_2", "icon", icon, "md", DiscordBot.md(name), "md2", DiscordBot.md(who(src)), "done", done, "value", (dur == null ? "" : " (" + dur + ")"), "value2", (p.reason == null ? "" : ": " + DiscordBot.md(p.reason)))));
   }
 
   /** /mc unban|unmute <spieler> */
@@ -421,7 +424,7 @@ public final class ModerationService {
         lobbyRefresh.accept(pl);
       });
     }
-    event(I18n.tr("moderationservice.ist_von_2", "value", ((type.equals(ModerationStore.BAN) ? "🔓 **" : "🔊 **") + DiscordBot.md(p.name)), "done", done, "md", DiscordBot.md(who(src))));
+    event(I18n.shared(() -> I18n.tr("moderationservice.ist_von_2", "value", ((type.equals(ModerationStore.BAN) ? "🔓 **" : "🔊 **") + DiscordBot.md(p.name)), "done", done, "md", DiscordBot.md(who(src)))));
   }
 
   /** /mc history <spieler> */
@@ -475,7 +478,7 @@ public final class ModerationService {
     long staffOnline = proxy.getAllPlayers().stream().filter(x -> x != p && mc.isStaff(x)).count();
     p.sendRichMessage(Msg.ok(I18n.tr("moderationservice.danke_dein_report_ist_beim", "id", r.id, "value", (staffOnline == 0 ? I18n.tr("moderationservice.gerade_ist_niemand_online_er") : ""))));
     notifyStaff(() -> Msg.PREFIX + I18n.tr("moderationservice.report_meldet_hin_verlauf_erledigt", "id", r.id, "username", p.getUsername(), "target", r.target, "value", (server == null ? "" : " <gray>(" + server + ")</gray>"), "reason", Msg.esc(reason), "id2", r.id, "target2", r.target, "id3", r.id), p);
-    event(I18n.tr("moderationservice.report_meldet", "id", r.id, "md", DiscordBot.md(p.getUsername()), "md2", DiscordBot.md(r.target), "value", (server == null ? "" : " (" + DiscordBot.md(server) + ")"), "md3", DiscordBot.md(reason)));
+    event(I18n.shared(() -> I18n.tr("moderationservice.report_meldet", "id", r.id, "md", DiscordBot.md(p.getUsername()), "md2", DiscordBot.md(r.target), "value", (server == null ? "" : " (" + DiscordBot.md(server) + ")"), "md3", DiscordBot.md(reason))));
   }
 
   /** /mc reports [all|close <id> [notiz]|tp <id>] */
@@ -572,7 +575,7 @@ public final class ModerationService {
 
   /** Neuer Strecken-Rekord im Lobby-Parkour → Discord. */
   public void parkourRecord(String player, String course, long ms) {
-    event(I18n.tr("moderationservice.hat_auf_einen_neuen_parkour", "md", DiscordBot.md(player), "md2", DiscordBot.md(course), "formatTime", formatTime(ms)));
+    event(I18n.shared(() -> I18n.tr("moderationservice.hat_auf_einen_neuen_parkour", "md", DiscordBot.md(player), "md2", DiscordBot.md(course), "formatTime", formatTime(ms))));
   }
 
   /** 83456 → "1:23.45". */

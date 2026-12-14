@@ -324,7 +324,7 @@ final class NetworkCommands {
     switch (op) {
       case "reload" -> src.sendRichMessage(Msg.info(Msg.esc(d.reload())));
       case "test" -> {
-        d.event(I18n.tr("networkcommands.testnachricht_von_mcnet", "md", DiscordBot.md(CommandSupport.who(src))), null);
+        d.event(I18n.shared(() -> I18n.tr("networkcommands.testnachricht_von_mcnet", "md", DiscordBot.md(CommandSupport.who(src)))), null);
         src.sendRichMessage(Msg.info(I18n.tr("networkcommands.testnachricht_geschickt_status", "statusText", Msg.esc(d.statusText()))));
       }
       default -> src.sendRichMessage(Msg.info(I18n.tr("networkcommands.discord_befehle_mc_discord_reload", "statusText", Msg.esc(d.statusText()))));

@@ -169,6 +169,14 @@ public final class I18n {
     }
   }
 
+  /**
+   * Text für alle (Discord, Ereignisprotokoll, Warnungen): immer in der Netzwerk-Standardsprache,
+   * egal wer das Ereignis ausgelöst hat.
+   */
+  public static String shared(Supplier<String> text) {
+    return with(defaultLang, text);
+  }
+
   public static void run(String lang, Runnable task) {
     with(lang, () -> {
       task.run();

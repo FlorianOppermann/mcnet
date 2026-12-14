@@ -103,7 +103,7 @@ public final class ServerScheduler {
         mgr.proxy.getScheduler().buildTask(mgr.plugin, () -> tell(s, () -> Msg.PREFIX + I18n.tr("serverscheduler.neustart_in", "reason", Msg.esc(reason), "value", (mark >= 60 ? I18n.tr("serverscheduler.min", "value", mark / 60) : mark + " s")))).delay(delay - mark, TimeUnit.SECONDS).schedule();
       }
     }
-    mgr.emit(I18n.tr("serverscheduler.wird_neu_gestartet", "name", s.name, "md", DiscordBot.md(reason), "value", (delay > 0 ? I18n.tr("serverscheduler.in_s", "delay", delay) : "")), null);
+    mgr.emit(I18n.shared(() -> I18n.tr("serverscheduler.wird_neu_gestartet", "name", s.name, "md", DiscordBot.md(reason), "value", (delay > 0 ? I18n.tr("serverscheduler.in_s", "delay", delay) : ""))), null);
     mgr.proxy.getScheduler().buildTask(mgr.plugin, () -> {
       List<java.util.UUID> back = new ArrayList<>();
       if (s.registered != null && !s.type.isModded()) {

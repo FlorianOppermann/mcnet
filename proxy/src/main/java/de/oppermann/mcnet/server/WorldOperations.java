@@ -104,7 +104,7 @@ public final class WorldOperations {
         Thread.currentThread().interrupt();
         throw new UserException("Abgebrochen");
       }
-      mgr.emit(I18n.tr("worldoperations.welt_von_wurde_zurueckgesetzt", "name", s.name), null);
+      mgr.emit(I18n.shared(() -> I18n.tr("worldoperations.welt_von_wurde_zurueckgesetzt", "name", s.name)), null);
     });
   }
 
@@ -159,7 +159,7 @@ public final class WorldOperations {
           discard(s, stage);
         }
       }
-      mgr.emit(I18n.tr("worldoperations.hat_neue_welt_bekommen", "name", s.name), null);
+      mgr.emit(I18n.shared(() -> I18n.tr("worldoperations.hat_neue_welt_bekommen", "name", s.name)), null);
     });
   }
 

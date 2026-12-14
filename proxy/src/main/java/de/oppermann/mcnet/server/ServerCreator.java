@@ -287,7 +287,7 @@ public final class ServerCreator {
     }
     mgr.log.info(r.owner() + " hat " + s.name + " erstellt (" + s.type.id() + " " + s.version + ", "
         + s.ram + ", " + image + (s.remote() ? ", Knoten " + s.node : "") + ")");
-    mgr.emit(I18n.tr("servercreator.wurde_von_erstellt", "name", s.name, "md", DiscordBot.md(r.owner()), "value", (s.pack != null ? I18n.tr("servercreator.modpack", "md", DiscordBot.md(s.pack)) : s.type.id() + " " + s.version), "value2", (s.remote() ? ", " + s.node : "")), null);
+    mgr.emit(I18n.shared(() -> I18n.tr("servercreator.wurde_von_erstellt", "name", s.name, "md", DiscordBot.md(r.owner()), "value", (s.pack != null ? I18n.tr("servercreator.modpack", "md", DiscordBot.md(s.pack)) : s.type.id() + " " + s.version), "value2", (s.remote() ? ", " + s.node : ""))), null);
     if (s.direct()) {
       progress.accept(I18n.tr("servercreator.hinweis_kann_nicht_ueber_netzwerk", "orDefault", s.options.getOrDefault("jarsoftware", "Diese Jar"), "connectAddress", mgr.routing.connectAddress(s), "publicPort", s.publicPort()));
     }

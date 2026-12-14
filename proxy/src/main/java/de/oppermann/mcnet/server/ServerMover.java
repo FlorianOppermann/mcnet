@@ -87,7 +87,7 @@ public final class ServerMover {
         mgr.unregister(s);
         mgr.register(s);
         mgr.log.info(s.name + " umgezogen: " + oldNode + " → " + to.name);
-        mgr.emit(I18n.tr("servermover.ist_umgezogen", "name", s.name, "label", label(from), "label2", label(to)), null);
+        mgr.emit(I18n.shared(() -> I18n.tr("servermover.ist_umgezogen", "name", s.name, "label", label(from), "label2", label(to))), null);
       } catch (IOException e) {
         throw new UserException(I18n.tr("servermover.umzug_fehlgeschlagen", "message", e.getMessage()));
       } finally {
