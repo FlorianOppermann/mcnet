@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.lobby.world;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import java.io.File;
 import java.io.IOException;
@@ -23,12 +24,12 @@ public final class LobbyObjects {
     public static Target parse(String s) {
       int c = s == null ? -1 : s.indexOf(':');
       if (c <= 0) {
-        throw new IllegalArgumentException("Ziel muss server:<name> oder warp:<name> sein");
+        throw new IllegalArgumentException(I18n.tr("lobbyobjects.ziel_muss_server_oder_warp"));
       }
       String kind = s.substring(0, c).toLowerCase(Locale.ROOT);
       String name = s.substring(c + 1).toLowerCase(Locale.ROOT);
       if (!(kind.equals("server") || kind.equals("warp")) || !name.matches("[a-z0-9_\\-]{1,24}")) {
-        throw new IllegalArgumentException("Ziel muss server:<name> oder warp:<name> sein");
+        throw new IllegalArgumentException(I18n.tr("lobbyobjects.ziel_muss_server_oder_warp"));
       }
       return new Target(kind, name);
     }

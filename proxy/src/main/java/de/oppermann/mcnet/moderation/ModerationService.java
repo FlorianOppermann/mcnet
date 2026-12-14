@@ -474,7 +474,7 @@ public final class ModerationService {
     ModerationStore.Report r = mod.addReport(p.getUsername(), name, server, reason, now);
     long staffOnline = proxy.getAllPlayers().stream().filter(x -> x != p && mc.isStaff(x)).count();
     p.sendRichMessage(Msg.ok(I18n.tr("moderationservice.danke_dein_report_ist_beim", "id", r.id, "value", (staffOnline == 0 ? I18n.tr("moderationservice.gerade_ist_niemand_online_er") : ""))));
-    notifyStaff(() -> I18n.tr("moderationservice.report_meldet_hin_verlauf_erledigt", "PREFIX", Msg.PREFIX, "id", r.id, "username", p.getUsername(), "target", r.target, "value", (server == null ? "" : " <gray>(" + server + ")</gray>"), "reason", Msg.esc(reason), "id2", r.id, "target2", r.target, "id3", r.id), p);
+    notifyStaff(() -> Msg.PREFIX + I18n.tr("moderationservice.report_meldet_hin_verlauf_erledigt", "id", r.id, "username", p.getUsername(), "target", r.target, "value", (server == null ? "" : " <gray>(" + server + ")</gray>"), "reason", Msg.esc(reason), "id2", r.id, "target2", r.target, "id3", r.id), p);
     event(I18n.tr("moderationservice.report_meldet", "id", r.id, "md", DiscordBot.md(p.getUsername()), "md2", DiscordBot.md(r.target), "value", (server == null ? "" : " (" + DiscordBot.md(server) + ")"), "md3", DiscordBot.md(reason)));
   }
 

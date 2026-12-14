@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.lobby.parkour;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.lobby.ui.Text;
 import java.util.Map;
 import org.bukkit.entity.Player;
@@ -27,10 +28,10 @@ public interface ParkourHost {
   /** Hotbar während eines Laufs: Checkpoint, Neustart, Aufgeben. */
   default void giveRunItems(Player p) {
     PlayerInventory inv = p.getInventory();
-    inv.setItem(Parkour.SLOT_CHECKPOINT, Text.item(Parkour.ITEM_CHECKPOINT, "<aqua><b>Zum Checkpoint",
-        "Rechtsklick: zurück zum letzten Checkpoint"));
-    inv.setItem(Parkour.SLOT_RESTART, Text.item(Parkour.ITEM_RESTART, "<yellow><b>Neu starten",
-        "Rechtsklick: zurück zum Start"));
-    inv.setItem(Parkour.SLOT_QUIT, Text.item(Parkour.ITEM_QUIT, "<red><b>Aufgeben", "Rechtsklick: Parkour beenden"));
+    inv.setItem(Parkour.SLOT_CHECKPOINT, Text.item(Parkour.ITEM_CHECKPOINT, I18n.tr("parkourhost.zum_checkpoint"),
+        I18n.tr("parkourhost.rechtsklick_zurueck_zum_letzten_checkpoint")));
+    inv.setItem(Parkour.SLOT_RESTART, Text.item(Parkour.ITEM_RESTART, I18n.tr("parkourhost.neu_starten"),
+        I18n.tr("parkourhost.rechtsklick_zurueck_zum_start")));
+    inv.setItem(Parkour.SLOT_QUIT, Text.item(Parkour.ITEM_QUIT, I18n.tr("parkourhost.aufgeben"), I18n.tr("parkourhost.rechtsklick_parkour_beenden")));
   }
 }

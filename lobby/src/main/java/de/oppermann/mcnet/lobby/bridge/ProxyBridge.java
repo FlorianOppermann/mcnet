@@ -1,7 +1,9 @@
 package de.oppermann.mcnet.lobby.bridge;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.lobby.LobbyPlugin;
+import de.oppermann.mcnet.lobby.ui.Lang;
 import de.oppermann.mcnet.lobby.ui.Text;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
@@ -61,10 +63,18 @@ public final class ProxyBridge {
       plugin.getLogger().warning("Ungültige Antwort von Velocity: " + e.getMessage());
       return;
     }
+    Lang.fromProxy(p, res.get("lang"), res.get("langDefault"));
+    Lang.run(p, () -> handle(p, res));
+  }
+
+  private void handle(Player p, Map<String, Object> res) {
     if (res.get("event") != null) {
       // Velocity meldet sich von selbst, z. B. nach einem Mute: Infos neu holen
       if ("refresh".equals(res.get("event"))) {
         plugin.withMeta(p, m -> { });
+      } else if ("lang".equals(res.get("event"))) {
+        // Sprache gewechselt (/lang): Gegenstände mit neuen Namen
+        plugin.restoreItems(p);
       } else if ("setup".equals(res.get("event"))) {
         plugin.menus().setupMenus().openSetup(p);
       }
@@ -73,7 +83,7 @@ public final class ProxyBridge {
     Object re = res.get("re");
     Pending pd = re instanceof Number n ? pending.remove(n.intValue()) : null;
     if (!Boolean.TRUE.equals(res.get("ok"))) {
-      p.sendRichMessage(Text.PREFIX + "<red>" + Text.esc(String.valueOf(res.get("error"))) + "</red>");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("proxybridge.text", "res", Text.esc(String.valueOf(res.get("error")))));
       return;
     }
     if (pd != null && pd.onData() != null) {

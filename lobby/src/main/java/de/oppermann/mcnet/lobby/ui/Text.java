@@ -12,7 +12,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 /** MiniMessage-Helfer und Item-Bau. */
 public final class Text {
 
-  public static final String PREFIX = "<dark_gray>[<aqua>mcnet</aqua>]</dark_gray> ";
+  public static final String PREFIX = "<dark_gray>[<aqua>mcnet</aqua>]</dark_gray> "; // i18n-ignore (Markenname)
 
   private Text() {
   }
@@ -33,7 +33,7 @@ public final class Text {
       meta.displayName(mm("<!i>" + name));
       List<Component> l = new ArrayList<>();
       for (String line : lore) {
-        l.add(mm("<!i><gray>" + line));
+        l.add(mm("<!i><gray>" + line)); // i18n-ignore
       }
       meta.lore(l);
       it.setItemMeta(meta);

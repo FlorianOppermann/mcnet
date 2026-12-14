@@ -126,6 +126,7 @@ public final class LobbyBridge {
     Map<String, Object> res = new LinkedHashMap<>();
     res.put("re", id);
     res.put("lang", lang);
+    res.put("langDefault", I18n.defaultLanguage());
     res.put("ok", false);
     res.put("error", error);
     send(conn, id, res);
@@ -136,6 +137,7 @@ public final class LobbyBridge {
     Map<String, Object> res = new LinkedHashMap<>();
     res.put("re", id);
     res.put("lang", lang);
+    res.put("langDefault", I18n.defaultLanguage());
     res.put("data", data);
     res.put("ok", true);
     send(conn, id, res);
@@ -675,7 +677,8 @@ public final class LobbyBridge {
   public void pushEvent(Player p, String event) {
     p.getCurrentServer().ifPresent(conn -> {
       if (conn.getServerInfo().getName().equals(mgr.settings().lobbyServer())) {
-        conn.sendPluginMessage(CHANNEL, Json.write(Map.of("event", event, "lang", Languages.of(p)))
+        conn.sendPluginMessage(CHANNEL, Json.write(Map.of("event", event, "lang", Languages.of(p),
+            "langDefault", I18n.defaultLanguage()))
             .getBytes(StandardCharsets.UTF_8));
       }
     });
@@ -685,7 +688,8 @@ public final class LobbyBridge {
   public void pushRefresh(Player p) {
     p.getCurrentServer().ifPresent(conn -> {
       if (conn.getServerInfo().getName().equals(mgr.settings().lobbyServer())) {
-        conn.sendPluginMessage(CHANNEL, "{\"event\":\"refresh\"}".getBytes(StandardCharsets.UTF_8));
+        conn.sendPluginMessage(CHANNEL, Json.write(Map.of("event", "refresh", "lang", Languages.of(p),
+            "langDefault", I18n.defaultLanguage())).getBytes(StandardCharsets.UTF_8));
       }
     });
   }

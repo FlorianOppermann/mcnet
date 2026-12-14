@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.lobby.ui;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.lobby.LobbyConfig;
 import java.util.List;
 import java.util.Map;
@@ -29,16 +30,16 @@ public final class SetupMenus {
     menus.bridge().request(p, "setup", null, data -> {
       int done = ((Number) data.getOrDefault("done", 0)).intValue();
       int total = ((Number) data.getOrDefault("total", 4)).intValue();
-      Gui gui = new Gui(3, "<dark_green>Einrichtung " + done + "/" + total);
+      Gui gui = new Gui(3, I18n.tr("setupmenus.einrichtung", "done", done, "total", total));
       gui.set(4, Text.item(done == total ? Material.NETHER_STAR : Material.WRITABLE_BOOK,
-          "<gold><b>Willkommen bei mcnet!",
-          done == total ? "<green>Alles eingerichtet – viel Spaß!" : "Vier kurze Schritte, jederzeit unterbrechbar.",
-          "Den gleichen Stand gibt es im Dashboard unter <white>Einrichtung</white>."), null);
+          I18n.tr("setupmenus.willkommen_bei_mcnet"),
+          done == total ? I18n.tr("setupmenus.alles_eingerichtet_viel_spass") : I18n.tr("setupmenus.vier_kurze_schritte_jederzeit_unterbrechbar"),
+          I18n.tr("setupmenus.den_gleichen_stand_gibt_es")), null);
       String[][] steps = {
-          {"server", "1", "Ersten Server anlegen", "Typ, Version, RAM – danach direkt hin"},
-          {"rules", "2", "Regeln & Grenzen", "Whitelist, Admins, wer Server anlegen darf, RAM, Schlafmodus"},
-          {"lobby", "3", "Lobby gestalten", "Spawn, NPCs/Portale zu deinen Servern, Serverlisten-Text"},
-          {"extras", "4", "Extras verbinden", "Dashboard, Discord, Bedrock, Live-Karte"}};
+          {"server", "1", I18n.tr("setupmenus.ersten_server_anlegen"), I18n.tr("setupmenus.typ_version_ram_danach_direkt")},
+          {"rules", "2", I18n.tr("setupmenus.regeln_grenzen"), I18n.tr("setupmenus.whitelist_admins_wer_server_anlegen")},
+          {"lobby", "3", I18n.tr("setupmenus.lobby_gestalten"), I18n.tr("setupmenus.spawn_npcs_portale_zu_deinen")},
+          {"extras", "4", I18n.tr("setupmenus.extras_verbinden"), I18n.tr("setupmenus.dashboard_discord_bedrock_live_karte")}};
       Material[] icons = {Material.GRASS_BLOCK, Material.COMPARATOR, Material.SUNFLOWER, Material.ENDER_EYE};
       int[] slots = {10, 12, 14, 16};
       for (int i = 0; i < steps.length; i++) {
@@ -46,7 +47,7 @@ public final class SetupMenus {
         boolean ok = MenuSupport.stepDone(data, st[0]);
         gui.set(slots[i], Text.item(ok ? Material.LIME_DYE : icons[i],
             (ok ? "<green>✔ " : "<yellow>" + st[1] + ". ") + "<b>" + st[2], st[3], "",
-            ok ? "<gray>Erledigt – Klick: nochmal ansehen" : "<aqua>Klick: los geht's"), pl -> {
+            ok ? I18n.tr("setupmenus.erledigt_klick_nochmal_ansehen") : I18n.tr("setupmenus.klick_los_geht_s")), pl -> {
               switch (st[0]) {
                 case "server" -> setupServer(pl, data);
                 case "rules" -> openSetupRules(pl);
@@ -55,11 +56,11 @@ public final class SetupMenus {
               }
             });
       }
-      gui.set(22, Text.item(Material.BARRIER, "<gray>Später", "Weiter mit <white>/mc setup"), Player::closeInventory);
-      gui.set(26, Text.item(Material.GRAY_DYE, "<gray>Nicht mehr anzeigen",
-          "Zurückholen mit <white>/mc setup show"), pl -> setupOp(pl, "dismiss", null, () -> {
+      gui.set(22, Text.item(Material.BARRIER, I18n.tr("setupmenus.spaeter"), I18n.tr("setupmenus.weiter_mit_mc_setup")), Player::closeInventory);
+      gui.set(26, Text.item(Material.GRAY_DYE, I18n.tr("setupmenus.nicht_mehr_anzeigen"),
+          I18n.tr("setupmenus.zurueckholen_mit_mc_setup_show")), pl -> setupOp(pl, "dismiss", null, () -> {
             pl.closeInventory();
-            pl.sendRichMessage(Text.PREFIX + "<gray>Einrichtung ausgeblendet. Zurück mit <white>/mc setup show</white>.");
+            pl.sendRichMessage(Text.PREFIX + I18n.tr("setupmenus.einrichtung_ausgeblendet_zurueck_mit_mc"));
           }));
       gui.open(p);
     });
@@ -69,20 +70,19 @@ public final class SetupMenus {
     List<?> servers = (List<?>) data.getOrDefault("servers", List.of());
     if (servers.isEmpty()) {
       p.closeInventory();
-      p.sendRichMessage(Text.PREFIX + "<gray>Tipp: <white>paper</white> + <white>latest</white> ist ein guter Start. "
-          + "Nach dem Erstellen findest du den Server im Kompass.");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("setupmenus.tipp_paper_latest_ist_guter"));
       menus.plugin.withMeta(p, meta -> menus.plugin.dialogs().createServer(p, meta));
       return;
     }
-    Gui gui = new Gui(3, "<dark_green>1. Erster Server");
-    gui.set(11, Text.item(Material.LIME_DYE, "<green>✔ <b>Du hast schon Server",
+    Gui gui = new Gui(3, I18n.tr("setupmenus.1_erster_server"));
+    gui.set(11, Text.item(Material.LIME_DYE, I18n.tr("setupmenus.du_hast_schon_server"),
         servers.stream().map(String::valueOf).limit(6).map(n -> "<white>" + n).toArray(String[]::new)), null);
-    gui.set(13, Text.item(Material.GRASS_BLOCK, "<aqua><b>Weiteren Server anlegen"), pl -> {
+    gui.set(13, Text.item(Material.GRASS_BLOCK, I18n.tr("setupmenus.weiteren_server_anlegen")), pl -> {
       pl.closeInventory();
       menus.plugin.withMeta(pl, meta -> menus.plugin.dialogs().createServer(pl, meta));
     });
-    gui.set(15, Text.item(Material.COMPASS, "<aqua><b>Server ansehen", "Starten, beitreten, verwalten"), menus.serverMenus::openServers);
-    gui.set(22, Text.item(Material.ARROW, "<gray>Zurück"), this::openSetup);
+    gui.set(15, Text.item(Material.COMPASS, I18n.tr("setupmenus.server_ansehen"), I18n.tr("setupmenus.starten_beitreten_verwalten")), menus.serverMenus::openServers);
+    gui.set(22, Text.item(Material.ARROW, I18n.tr("setupmenus.zurueck")), this::openSetup);
     gui.open(p);
   }
 
@@ -91,63 +91,62 @@ public final class SetupMenus {
     menus.plugin.withMeta(p, meta -> menus.bridge().request(p, "setup", null, data -> {
       Map<String, Object> r = data.get("rules") instanceof Map<?, ?> m ? (Map<String, Object>) (Map<?, ?>) m : Map.of();
       boolean wl = Boolean.TRUE.equals(r.get("whitelist"));
-      Gui gui = new Gui(3, "<dark_green>2. Regeln & Grenzen");
+      Gui gui = new Gui(3, I18n.tr("setupmenus.2_regeln_grenzen"));
       gui.set(10, Text.item(wl ? Material.IRON_DOOR : Material.OAK_DOOR,
-          "<aqua><b>Whitelist: " + (wl ? "<green>AN" : "<red>AUS"),
-          wl ? "Nur eingetragene Spieler kommen rein" : "Jeder mit der Adresse kann joinen",
-          "", "<aqua>Klick: umschalten"), pl -> {
+          I18n.tr("setupmenus.whitelist", "value", (wl ? I18n.tr("setupmenus.an") : I18n.tr("setupmenus.aus"))),
+          wl ? I18n.tr("setupmenus.nur_eingetragene_spieler_kommen_rein") : I18n.tr("setupmenus.jeder_mit_adresse_kann_joinen"),
+          "", I18n.tr("setupmenus.klick_umschalten")), pl -> {
             menus.bridge().cmd(pl, "whitelist", wl ? "off" : "on");
             menus.plugin.later(() -> openSetupRules(pl), 10);
           });
-      gui.set(11, Text.item(Material.PLAYER_HEAD, "<aqua><b>Spieler & Admins",
-          "Whitelist-Einträge, weitere Admins, OP"), menus::openPlayers);
-      gui.set(12, Text.item(Material.EMERALD, "<aqua><b>Eigene Server für Spieler",
-          "Freigeschaltet: <white>" + MenuSupport.s(r, "creators"),
-          "Je Spieler: <white>" + MenuSupport.s(r, "playerServers") + " Server à " + MenuSupport.s(r, "playerRam"),
-          "", "<aqua>Klick: Spieler freischalten"), pl -> {
+      gui.set(11, Text.item(Material.PLAYER_HEAD, I18n.tr("setupmenus.spieler_admins"),
+          I18n.tr("setupmenus.whitelist_eintraege_weitere_admins_op")), menus::openPlayers);
+      gui.set(12, Text.item(Material.EMERALD, I18n.tr("setupmenus.eigene_server_fuer_spieler"),
+          I18n.tr("setupmenus.freigeschaltet", "s", MenuSupport.s(r, "creators")),
+          I18n.tr("setupmenus.je_spieler_server_a", "s", MenuSupport.s(r, "playerServers"), "s2", MenuSupport.s(r, "playerRam")),
+          "", I18n.tr("setupmenus.klick_spieler_freischalten")), pl -> {
             pl.closeInventory();
-            menus.plugin.dialogs().prompt(pl, MenuSupport.dialogs(meta), "Spieler freischalten",
-                "Spielername – darf dann eigene Server anlegen", "/mc creators add ",
+            menus.plugin.dialogs().prompt(pl, MenuSupport.dialogs(meta), I18n.tr("setupmenus.spieler_freischalten"),
+                I18n.tr("setupmenus.spielername_darf_dann_eigene_server"), "/mc creators add ",
                 name -> menus.bridge().cmd(pl, "creators", "add", name));
           });
-      gui.set(14, Text.item(Material.REDSTONE, "<aqua><b>Grenzen & Schlafmodus",
-          "Gleichzeitig: <white>" + MenuSupport.s(r, "maxrunning") + "</white> · RAM: <white>" + MenuSupport.s(r, "defaultram")
-              + "</white> (max. <white>" + MenuSupport.s(r, "maxram") + "</white>)",
-          "Schlafen nach <white>" + MenuSupport.s(r, "idle") + " min</white> ohne Spieler",
-          "", "<aqua>Klick: ändern"), menus::openSettings);
-      gui.set(16, Text.item(Material.LIME_DYE, "<green><b>Fertig ✔", "Schritt abhaken"),
+      gui.set(14, Text.item(Material.REDSTONE, I18n.tr("setupmenus.grenzen_schlafmodus"),
+          I18n.tr("setupmenus.gleichzeitig_ram_max", "s", MenuSupport.s(r, "maxrunning"), "s2", MenuSupport.s(r, "defaultram"), "s3", MenuSupport.s(r, "maxram")),
+          I18n.tr("setupmenus.schlafen_nach_min_ohne_spieler", "s", MenuSupport.s(r, "idle")),
+          "", I18n.tr("setupmenus.klick_aendern")), menus::openSettings);
+      gui.set(16, Text.item(Material.LIME_DYE, I18n.tr("setupmenus.fertig"), I18n.tr("setupmenus.schritt_abhaken")),
           pl -> setupOp(pl, "done", "rules", () -> openSetup(pl)));
-      gui.set(22, Text.item(Material.ARROW, "<gray>Zurück"), this::openSetup);
+      gui.set(22, Text.item(Material.ARROW, I18n.tr("setupmenus.zurueck")), this::openSetup);
       gui.open(p);
     }));
   }
 
   private void openSetupLobby(Player p) {
     LobbyConfig cfg = menus.plugin.config();
-    Gui gui = new Gui(3, "<dark_green>3. Lobby gestalten");
-    gui.set(10, Text.item(Material.RECOVERY_COMPASS, "<aqua><b>Spawn hier setzen",
-        "Hier landen alle beim Betreten der Lobby"), pl -> {
+    Gui gui = new Gui(3, I18n.tr("setupmenus.3_lobby_gestalten"));
+    gui.set(10, Text.item(Material.RECOVERY_COMPASS, I18n.tr("setupmenus.spawn_hier_setzen"),
+        I18n.tr("setupmenus.hier_landen_alle_beim_betreten")), pl -> {
           cfg.setSpawn(pl.getLocation());
-          pl.sendRichMessage(Text.PREFIX + "<green>Spawn gesetzt.");
+          pl.sendRichMessage(Text.PREFIX + I18n.tr("setupmenus.spawn_gesetzt"));
         });
-    gui.set(11, Text.item(Material.ARMOR_STAND, "<aqua><b>NPC hier aufstellen",
-        "Rechtsklick auf den NPC bringt Spieler zum Server"), pl -> {
+    gui.set(11, Text.item(Material.ARMOR_STAND, I18n.tr("setupmenus.npc_hier_aufstellen"),
+        I18n.tr("setupmenus.rechtsklick_auf_den_npc_bringt")), pl -> {
           pl.closeInventory();
           menus.objectMenus.withTargets(pl, (dialogs, targets) -> menus.plugin.dialogs().createNpc(pl, dialogs, targets));
         });
-    gui.set(12, Text.item(Material.END_PORTAL_FRAME, "<aqua><b>Portale, NPCs & Orte",
-        "Portal bauen: Ecke 1, Ecke 2, erstellen"), menus.objectMenus::openObjects);
+    gui.set(12, Text.item(Material.END_PORTAL_FRAME, I18n.tr("setupmenus.portale_npcs_orte"),
+        I18n.tr("setupmenus.portal_bauen_ecke_1_ecke")), menus.objectMenus::openObjects);
     boolean building = menus.plugin.isBuilder(p);
-    gui.set(14, Text.item(Material.BRICKS, "<aqua><b>Baumodus: " + (building ? "<green>AN" : "<red>AUS"),
-        "Kreativ und Schutz aus – nur für dich, zum Umbauen"), pl -> {
+    gui.set(14, Text.item(Material.BRICKS, I18n.tr("setupmenus.baumodus", "value", (building ? I18n.tr("setupmenus.an") : I18n.tr("setupmenus.aus"))),
+        I18n.tr("setupmenus.kreativ_und_schutz_aus_nur")), pl -> {
           menus.plugin.toggleBuild(pl);
           openSetupLobby(pl);
         });
-    gui.set(15, Text.item(Material.OAK_SIGN, "<aqua><b>Text in der Serverliste",
-        "MOTD und weitere Einstellungen"), menus::openSettings);
-    gui.set(16, Text.item(Material.LIME_DYE, "<green><b>Fertig ✔", "Schritt abhaken"),
+    gui.set(15, Text.item(Material.OAK_SIGN, I18n.tr("setupmenus.text_in_serverliste"),
+        I18n.tr("setupmenus.motd_und_weitere_einstellungen")), menus::openSettings);
+    gui.set(16, Text.item(Material.LIME_DYE, I18n.tr("setupmenus.fertig"), I18n.tr("setupmenus.schritt_abhaken")),
         pl -> setupOp(pl, "done", "lobby", () -> openSetup(pl)));
-    gui.set(22, Text.item(Material.ARROW, "<gray>Zurück"), this::openSetup);
+    gui.set(22, Text.item(Material.ARROW, I18n.tr("setupmenus.zurueck")), this::openSetup);
     gui.open(p);
   }
 
@@ -158,36 +157,33 @@ public final class SetupMenus {
       boolean discordOk = Boolean.TRUE.equals(MenuSupport.extra(data, "discord").get("ok"));
       boolean bedrockOk = Boolean.TRUE.equals(MenuSupport.extra(data, "bedrock").get("ok"));
       boolean mapOk = Boolean.TRUE.equals(MenuSupport.extra(data, "map").get("ok"));
-      Gui gui = new Gui(3, "<dark_green>4. Extras");
+      Gui gui = new Gui(3, I18n.tr("setupmenus.4_extras"));
       gui.set(10, Text.item(dashOk ? Material.LIME_DYE : Material.PAPER,
-          (dashOk ? "<green>✔ " : "<yellow>") + "<b>Web-Dashboard",
-          dashOk ? "Klick: Code für dein Konto holen" : "Auf dem Server einmal ausführen:",
-          dashOk ? "" : "<white>sudo mcnet dashboard"), pl -> {
+          I18n.tr("setupmenus.web_dashboard", "value", (dashOk ? "<green>✔ " : "<yellow>")),
+          dashOk ? I18n.tr("setupmenus.klick_code_fuer_dein_konto") : I18n.tr("setupmenus.auf_dem_server_einmal_ausfuehren"),
+          dashOk ? "" : I18n.tr("setupmenus.sudo_mcnet_dashboard")), pl -> {
             pl.closeInventory();
             if (dashOk) {
               menus.bridge().cmd(pl, "web");
             } else {
-              pl.sendRichMessage(Text.PREFIX + "<gray>Dashboard einrichten: auf dem Server <white>sudo mcnet dashboard</white>, "
-                  + "danach hier <white>/mc web</white> für dein Konto.");
+              pl.sendRichMessage(Text.PREFIX + I18n.tr("setupmenus.dashboard_einrichten_auf_dem_server"));
             }
           });
       gui.set(12, Text.item(discordOk ? Material.LIME_DYE : Material.BELL,
-          (discordOk ? "<green>✔ " : "<yellow>") + "<b>Discord",
-          discordOk ? "Bot ist verbunden" : "Chat-Brücke, Meldungen, Befehle", "", "<aqua>Klick: Anleitung"), pl -> {
+          I18n.tr("setupmenus.discord", "value", (discordOk ? "<green>✔ " : "<yellow>")),
+          discordOk ? I18n.tr("setupmenus.bot_ist_verbunden") : I18n.tr("setupmenus.chat_bruecke_meldungen_befehle"), "", I18n.tr("setupmenus.klick_anleitung")), pl -> {
             pl.closeInventory();
-            pl.sendRichMessage(Text.PREFIX + "<gray>Discord-Bot: <aqua><u><click:open_url:'"
-                + "https://github.com/FlorianOppermann/mcnet/blob/main/README.de.md#discord'>Anleitung öffnen</click></u></aqua>"
-                + " · Token kommt in <white>discord.properties</white>, dann <white>/mc discord reload</white>.");
+            pl.sendRichMessage(Text.PREFIX + I18n.tr("setupmenus.discord_bot_anleitung_oeffnen_token"));
           });
       gui.set(14, Text.item(bedrockOk ? Material.LIME_DYE : Material.PRISMARINE_SHARD,
-          (bedrockOk ? "<green>✔ " : "<yellow>") + "<b>Bedrock-Crossplay",
-          bedrockOk ? "Geyser ist installiert" : "Handy/Konsole spielen mit – auf dem Server:",
-          bedrockOk ? "" : "<white>sudo mcnet bedrock"), null);
+          I18n.tr("setupmenus.bedrock_crossplay", "value", (bedrockOk ? "<green>✔ " : "<yellow>")),
+          bedrockOk ? I18n.tr("setupmenus.geyser_ist_installiert") : I18n.tr("setupmenus.handy_konsole_spielen_mit_auf"),
+          bedrockOk ? "" : I18n.tr("setupmenus.sudo_mcnet_bedrock")), null);
       gui.set(16, Text.item(mapOk ? Material.LIME_DYE : Material.FILLED_MAP,
-          (mapOk ? "<green>✔ " : "<yellow>") + "<b>Live-Karte",
-          "Karte im Browser pro Server", "", "<aqua>Klick: ein-/ausschalten"), menus::openLiveMaps);
-      gui.set(22, Text.item(Material.ARROW, "<gray>Zurück"), this::openSetup);
-      gui.set(26, Text.item(Material.LIME_DYE, "<green><b>Fertig ✔", "Schritt abhaken"),
+          I18n.tr("setupmenus.live_karte", "value", (mapOk ? "<green>✔ " : "<yellow>")),
+          I18n.tr("setupmenus.karte_im_browser_pro_server"), "", I18n.tr("setupmenus.klick_ausschalten")), menus::openLiveMaps);
+      gui.set(22, Text.item(Material.ARROW, I18n.tr("setupmenus.zurueck")), this::openSetup);
+      gui.set(26, Text.item(Material.LIME_DYE, I18n.tr("setupmenus.fertig"), I18n.tr("setupmenus.schritt_abhaken")),
           pl -> setupOp(pl, "done", "extras", () -> openSetup(pl)));
       gui.open(p);
     });

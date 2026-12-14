@@ -424,7 +424,7 @@ public final class McNetPlugin {
           t.onJoin(p);
         }
         if (p.isActive() && manager != null) {
-          p.sendRichMessage(I18n.tr("mcnetplugin.willkommen_mc_list_zeigt_alle", "PREFIX", Msg.PREFIX));
+          p.sendRichMessage(Msg.PREFIX + I18n.tr("mcnetplugin.willkommen_mc_list_zeigt_alle"));
         }
       }).delay(2, TimeUnit.SECONDS).schedule();
     });
