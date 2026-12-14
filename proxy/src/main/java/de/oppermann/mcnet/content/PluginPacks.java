@@ -89,6 +89,9 @@ public final class PluginPacks {
   private static final Pattern MODRINTH_LINK = Pattern.compile(
       "https?://(?:www\\.)?modrinth\\.com/(?:mod|plugin|datapack|project)/([A-Za-z0-9_.-]+).*");
 
+  /** Projekte mit diesem Vorsatz liegen im Velocity-Jar (bundled/mcnet-&lt;id&gt;.jar) statt auf Modrinth. */
+  static final String BUNDLED = "mcnet:";
+
   static final List<Pack> BUILTIN = List.of(
       new Pack("performance", null, null, true,
           platforms(List.of(), List.of("spark", "lithium", "ferrite-core", "modernfix", "krypton"),
@@ -99,7 +102,12 @@ public final class PluginPacks {
               List.of("luckperms", "tab-was-taken"), List.of("luckperms", "tab-was-taken"))),
       new Pack("bauen", null, null, true,
           platforms(List.of("worldedit", "coreprotect", "griefprevention"),
-              List.of("worldedit", "ledger", "flan"), List.of("worldedit", "flan"), List.of("worldedit", "flan"))));
+              List.of("worldedit", "ledger", "flan"), List.of("worldedit", "flan"), List.of("worldedit", "flan"))),
+      // mitgelieferte mcnet-Plugins (nur Paper/Purpur ab 1.21)
+      new Pack("admin", null, null, true, platforms(List.of(BUNDLED + "admin"), List.of(), List.of(), List.of())),
+      new Pack("economy", null, null, true,
+          platforms(List.of(BUNDLED + "economy", "vaultunlocked"), List.of(), List.of(), List.of())));
+
 
   private static Map<String, List<String>> platforms(List<String> plugin, List<String> fabric,
       List<String> neoforge, List<String> forge) {
@@ -443,7 +451,8 @@ public final class PluginPacks {
     if (hit != null && System.currentTimeMillis() - (long) hit[0] < 6 * 3600_000L) {
       return (Resolved) hit[1];
     }
-    Resolved r = source.resolve(project, loaders, gameVersion);
+    Resolved r = project.startsWith(BUNDLED) ? bundled(project.substring(BUNDLED.length()), loaders, gameVersion)
+        : source.resolve(project, loaders, gameVersion);
     resolveCache.put(key, new Object[] {System.currentTimeMillis(), r});
     return r;
   }
@@ -462,13 +471,71 @@ public final class PluginPacks {
     }
     Files.createDirectories(dir);
     Path tmp = dir.resolve(r.file() + ".part");
-    source.download(r, tmp);
+    if (r.url().startsWith(BUNDLED)) {
+      try (InputStream in = bundledJar(r.slug())) {
+        Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+      }
+    } else {
+      source.download(r, tmp);
+    }
     if (r.sha1() != null && !r.sha1().equalsIgnoreCase(sha1(tmp))) {
       Files.deleteIfExists(tmp);
       throw new IOException(I18n.tr("pluginpacks.pruefsumme_von_stimmt_nicht", "file", r.file()));
     }
     Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
     return f;
+  }
+
+  // ---------------------------------------------------------------- mitgelieferte Plugins
+
+  /** Version der mitgelieferten Plugins (= mcnet-Version; Tests setzen sie selbst). */
+  static volatile String bundledVersion = de.oppermann.mcnet.BuildConstants.VERSION;
+
+  /** Liest bundled/&lt;slug&gt;.jar aus dem Velocity-Jar (null = nicht mitgeliefert). */
+  static InputStream bundledJar(String slug) {
+    return PluginPacks.class.getClassLoader().getResourceAsStream("bundled/" + slug + ".jar");
+  }
+
+  /**
+   * Mitgeliefertes mcnet-Plugin: nur für Paper/Purpur ab Minecraft 1.21 (Java 21). Der Dateiname trägt
+   * die mcnet-Version, damit ein Update das alte Jar ersetzt.
+   */
+  static Resolved bundled(String id, List<String> loaders, String gameVersion) throws IOException {
+    if (!loaders.contains("paper") || !atLeast121(gameVersion)) {
+      return null;
+    }
+    String slug = "mcnet-" + id;
+    byte[] data;
+    try (InputStream in = bundledJar(slug)) {
+      if (in == null) {
+        return null;
+      }
+      data = in.readAllBytes();
+    }
+    String sha;
+    try {
+      sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(data));
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IOException(e);
+    }
+    return new Resolved(slug, slug, slug + "-" + bundledVersion + ".jar", BUNDLED + slug, sha, List.of());
+  }
+
+  /** "latest"/null, 1.21.x und die Jahresversionen (26.x) – alles ab 1.21. */
+  static boolean atLeast121(String v) {
+    if (v == null || v.isBlank() || v.equalsIgnoreCase("latest")) {
+      return true;
+    }
+    String[] p = v.split("[.\\-]");
+    try {
+      int major = Integer.parseInt(p[0]);
+      if (major != 1) {
+        return major > 1;
+      }
+      return p.length > 1 && Integer.parseInt(p[1]) >= 21;
+    } catch (NumberFormatException e) {
+      return true;
+    }
   }
 
   static String sha1(Path f) throws IOException {

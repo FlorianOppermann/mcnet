@@ -9,7 +9,13 @@ java {
 }
 
 tasks.compileJava {
-    options.release = 25
+    // Java 21: steckt auch in den Server-Plugins (admin, economy), die auf 1.21.x-Servern (Java 21) laufen
+    options.release = 21
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+}
+
+tasks.named<JavaCompile>("compileTestFixturesJava") {
+    options.release = 21 // auch von den Tests der Server-Plugins (Java 21) genutzt
+    options.encoding = "UTF-8"
 }

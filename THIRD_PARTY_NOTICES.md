@@ -16,6 +16,17 @@ and [SLF4J](https://www.slf4j.org/). They exist only so the plugins can be compi
 tool or network access. They are **not** packaged into the plugin jars – at runtime the server
 provides the real classes.
 
+## SimpleEconomy
+
+`economy/` (mcnet-economy) is a rewrite of [SimpleEconomy](https://github.com/PixHD/SimpleEconomy) by
+Famoushistory and PixHD (Florian Oppermann), published here under the MIT License with their consent.
+
+## Vault / VaultUnlocked (not included)
+
+mcnet-economy offers its balances through the Vault API at runtime. It does not contain Vault code: the
+interface is loaded from [VaultUnlocked](https://modrinth.com/plugin/vaultunlocked), which the "economy"
+pack installs from Modrinth.
+
 ## Runtime software (not included)
 
 mcnet starts and manages, but does not contain: Velocity, Paper, the

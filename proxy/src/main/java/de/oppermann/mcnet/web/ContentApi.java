@@ -106,7 +106,7 @@ final class ContentApi {
     for (PluginPacks.Pack p : pk.all()) {
       Map<String, Object> m = p.json();
       m.put("enabled", on.contains(p.id()));
-      m.put("here", PluginPacks.itemsFor(p, s));
+      m.put("here", PluginPacks.itemsFor(p, s).stream().map(x -> x.replace(":", "-")).toList()); // mcnet:admin → Datei-Slug mcnet-admin
       list.add(m);
     }
     out.put("platform", PluginPacks.platform(s));

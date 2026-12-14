@@ -187,8 +187,12 @@ final class Menus {
   }
 
   static void heal(Player x) {
-    AttributeInstance max = x.getAttribute(Attribute.MAX_HEALTH);
-    x.setHealth(max == null ? 20 : max.getValue());
+    try {
+      AttributeInstance max = x.getAttribute(Attribute.MAX_HEALTH);
+      x.setHealth(max == null ? 20 : max.getValue());
+    } catch (LinkageError | IllegalArgumentException e) {
+      x.setHealth(Math.max(x.getHealth(), 1)); // sehr alte Server ohne MAX_HEALTH: Leben lassen, Rest heilt
+    }
     x.setFoodLevel(20);
     x.setSaturation(20f);
     x.setFireTicks(0);

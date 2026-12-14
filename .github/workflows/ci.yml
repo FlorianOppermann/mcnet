@@ -34,3 +34,5 @@ jobs:
             build/dist/mcnet.zip
             proxy/build/libs/mcnet-velocity.jar
             lobby/build/libs/mcnet-lobby.jar
+            admin/build/libs/mcnet-admin.jar
+            economy/build/libs/mcnet-economy.jar

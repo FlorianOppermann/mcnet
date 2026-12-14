@@ -19,9 +19,9 @@ interface Archives {
 dependencies {
     implementation(project(":common"))
     bundled(project(":common"))
-    compileOnly(libs.paper.api)
+    compileOnly(libs.paper.api.compat)
 
-    testImplementation(libs.paper.api)
+    testImplementation(libs.paper.api.compat)
     testImplementation(testFixtures(project(":common")))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
@@ -29,13 +29,13 @@ dependencies {
 }
 
 tasks.compileJava {
-    options.release = 25
+    options.release = 21 // läuft auf Paper 1.21.x (Java 21) und 26.x (Java 25)
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Werror"))
 }
 
 tasks.compileTestJava {
-    options.release = 25
+    options.release = 21
     options.encoding = "UTF-8"
 }
 

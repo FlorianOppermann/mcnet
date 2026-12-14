@@ -1,11 +1,15 @@
 [versions]
 velocity = "4.3.1"
 paper = "26.3.build.222-stable"
+# Ältestes Paper, gegen das die mitgelieferten Server-Plugins (admin, economy) gebaut werden – Java 21,
+# damit sie auch auf 1.21.x-Servern laufen (und auf 26.x sowieso)
+paper-compat = "1.21.8-R0.1-SNAPSHOT"
 junit = "5.13.4"
 
 [libraries]
 velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+paper-api-compat = { module = "io.papermc.paper:paper-api", version.ref = "paper-compat" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
