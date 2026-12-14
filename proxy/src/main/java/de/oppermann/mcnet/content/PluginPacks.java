@@ -200,7 +200,7 @@ public final class PluginPacks {
     }
     List<String> clean = normalizeSlugs(slugs);
     if (clean.isEmpty()) {
-      throw new UserException("Das Paket braucht mindestens ein Plugin bzw. eine Mod (Modrinth-Name oder -Link).");
+      throw new UserException(I18n.tr("pluginpacks.paket_braucht_mindestens_plugin_bzw"));
     }
     String desc = description == null ? "" : description.strip();
     if (desc.length() > 200) {
@@ -303,10 +303,10 @@ public final class PluginPacks {
         parts.add(I18n.tr("pluginpacks.neu", "join", String.join(", ", added)));
       }
       if (!updated.isEmpty()) {
-        parts.add("aktualisiert: " + String.join(", ", updated));
+        parts.add(I18n.tr("pluginpacks.aktualisiert", "join", String.join(", ", updated)));
       }
       if (!removed.isEmpty()) {
-        parts.add("entfernt: " + String.join(", ", removed));
+        parts.add(I18n.tr("pluginpacks.entfernt", "join", String.join(", ", removed)));
       }
       if (!skipped.isEmpty()) {
         parts.add(I18n.tr("pluginpacks.uebersprungen", "join", String.join(", ", skipped)));

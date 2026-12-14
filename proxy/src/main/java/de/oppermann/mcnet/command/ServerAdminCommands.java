@@ -162,7 +162,7 @@ final class ServerAdminCommands {
           l.add(I18n.tr("serveradmincommands.noch_keine_aus_einem_server"));
         }
         for (Templates.Template t : list) {
-          String extra = t.hasFiles() ? (t.withWorld() ? I18n.tr("serveradmincommands.dateien_welt") : " · Dateien") : "";
+          String extra = t.hasFiles() ? (t.withWorld() ? I18n.tr("serveradmincommands.dateien_welt") : I18n.tr("serveradmincommands.dateien")) : "";
           String map = t.options().containsKey("map") ? " · Map" : "";
           l.add(I18n.tr("serveradmincommands.erstellen", "t", t.name(), "type", t.type(), "version", t.version(), "value", (t.ram() != null ? " · " + t.ram() : ""), "extra", extra, "map", map, "t2", t.name()));
         }

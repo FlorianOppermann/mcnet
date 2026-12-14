@@ -533,7 +533,7 @@ public final class ModerationStore {
   public static String formatDuration(long ms) {
     long min = Math.max(1, Math.round(ms / 60_000.0));
     if (min < 60) {
-      return min + " Min.";
+      return I18n.tr("moderationstore.min", "min", min);
     }
     long h = Math.round(min / 60.0);
     if (h < 24 || (h < 48 && h % 24 != 0)) {

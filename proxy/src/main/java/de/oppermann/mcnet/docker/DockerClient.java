@@ -134,7 +134,7 @@ public final class DockerClient {
     // Fehler beim Pull kommen trotz HTTP 200 als {"error": "..."} im Stream
     for (String line : text.split("\n")) {
       if (line.contains("\"error\"")) {
-        throw new DockerException(500, "Image-Pull fehlgeschlagen: " + line.strip());
+        throw new DockerException(500, I18n.tr("dockerclient.image_pull_fehlgeschlagen", "strip", line.strip()));
       }
     }
   }

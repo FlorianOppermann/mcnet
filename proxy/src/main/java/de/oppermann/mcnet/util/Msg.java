@@ -8,7 +8,7 @@ import java.util.concurrent.ExecutionException;
 /** Nachrichten im MiniMessage-Format (werden mit sendRichMessage verschickt). */
 public final class Msg {
 
-  public static final String PREFIX = "<dark_gray>[<aqua>mcnet</aqua>]</dark_gray> ";
+  public static final String PREFIX = "<dark_gray>[<aqua>mcnet</aqua>]</dark_gray> "; // i18n-ignore: Markenname
 
   private Msg() {
   }

@@ -525,14 +525,14 @@ public final class LiveMap {
   public List<String> diagnose(ManagedServer s) {
     List<String> out = new ArrayList<>();
     refresh(s.name);
-    out.add(I18n.tr("livemap.knoten_server", "node", s.node, "value", (mgr.access().nodeAwake(s) ? " erreichbar" : I18n.tr("livemap.schlaeft")), "value2", (s.running ? I18n.tr("livemap.laeuft") : "aus")));
+    out.add(I18n.tr("livemap.knoten_server", "node", s.node, "value", (mgr.access().nodeAwake(s) ? I18n.tr("livemap.erreichbar") : I18n.tr("livemap.schlaeft")), "value2", (s.running ? I18n.tr("livemap.laeuft") : I18n.tr("livemap.aus"))));
     List<Dim> ds = dims(s);
     if (ds.isEmpty()) {
       out.add(I18n.tr("livemap.keine_welt_mit_region_dateien"));
     }
     for (Dim d : ds) {
       Map<Long, Long> regions = regions(s, d);
-      String line = d.label() + " (" + d.dir() + "): " + regions.size() + " Regionen";
+      String line = I18n.tr("livemap.regionen", "d", d.label(), "dir", d.dir(), "size", regions.size());
       long newest = regions.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(Long.MIN_VALUE);
       if (newest != Long.MIN_VALUE && d.dir() != null && mgr.access().nodeAwake(s)) {
         int x = (int) (newest >> 32);
@@ -545,12 +545,12 @@ public final class LiveMap {
               RegionRenderer.Result r = RegionRenderer.renderRegion(mca, d.kind());
               return I18n.tr("livemap.probe_r_kb_gemalt_gelesen", "x", x, "z", z, "value", (mca == null ? 0 : mca.length / 1024), "chunks", r.chunks(), "parsed", r.parsed(), "skippedOld", r.skippedOld(), "errors", r.errors(), "dataVersion", r.dataVersion(), "value2", (System.nanoTime() - t0) / 1_000_000, "value3", (r.skipped().isEmpty() ? "" : I18n.tr("livemap.uebersprungen", "skippedText", r.skippedText())));
             } catch (IOException e) {
-              return " · Probe fehlgeschlagen: " + e.getMessage();
+              return I18n.tr("livemap.probe_fehlgeschlagen", "message", e.getMessage());
             }
           }, render);
           line += f.get(2, TimeUnit.MINUTES);
         } catch (Exception e) {
-          line += " · Probe abgebrochen: " + e.getMessage();
+          line += I18n.tr("livemap.probe_abgebrochen", "message", e.getMessage());
         }
       }
       out.add(line);

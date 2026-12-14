@@ -169,7 +169,7 @@ final class ContentApi {
             web.rec(req.user, "modpack newlink", s.name, null);
           }
           default -> {
-            return WebResponse.error(400, "Unbekannte Aktion.");
+            return WebResponse.error(400, I18n.tr("contentapi.unbekannte_aktion"));
           }
         }
         out.put("view", mp.view(s.name));

@@ -275,7 +275,7 @@ public final class ServerLifecycle {
         s.running = false;
         Object exit = state.getOrDefault("ExitCode", "?");
         boolean oom = Boolean.TRUE.equals(state.get("OOMKilled"));
-        String why = oom ? I18n.tr("serverlifecycle.zu_wenig_ram_mehr_ram") : "Exit-Code " + exit;
+        String why = oom ? I18n.tr("serverlifecycle.zu_wenig_ram_mehr_ram") : I18n.tr("serverlifecycle.exit_code", "exit", exit);
         mgr.crashEvent(s.name, I18n.tr("serverlifecycle.ist_beim_start_abgestuerzt", "name", s.name, "why", why), mgr.tailLogs(s));
         throw new UserException(I18n.tr("serverlifecycle.ist_beim_start_abgestuerzt_details", "name", s.name, "why", why, "name2", s.name));
       }

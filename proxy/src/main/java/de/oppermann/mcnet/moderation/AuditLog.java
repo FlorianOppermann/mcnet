@@ -26,7 +26,7 @@ import org.slf4j.Logger;
 public final class AuditLog {
 
   public static final String GAME = "Spiel";
-  public static final String MENU = "Lobby-Menü";
+  public static final String MENU = "Lobby-Menü"; // i18n-ignore: wird so ins Protokoll gespeichert
   public static final String WEB = "Dashboard";
   public static final String DISCORD = "Discord";
   public static final String CONSOLE = "Konsole";

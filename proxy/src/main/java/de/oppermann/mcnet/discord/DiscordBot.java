@@ -260,7 +260,7 @@ public final class DiscordBot {
     exec.execute(this::init);
     tasks.add(exec.scheduleWithFixedDelay(this::poll, 5, 3, TimeUnit.SECONDS));
     tasks.add(exec.scheduleWithFixedDelay(this::updateStatus, 3, 30, TimeUnit.SECONDS));
-    return "Discord aktiv (Kanal " + chatChannel + ").";
+    return I18n.tr("discordbot.discord_aktiv_kanal", "chatChannel", chatChannel);
   }
 
   private void init() {

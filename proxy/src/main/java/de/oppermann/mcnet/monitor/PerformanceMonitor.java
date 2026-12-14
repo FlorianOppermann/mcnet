@@ -348,7 +348,7 @@ public final class PerformanceMonitor {
     if (out != null) {
       l.rconFails = 0;
       l.rconSeen = true;
-      alerts.resolve(AlertKind.CRASH, s.name, "✅ **" + s.name + "** reagiert wieder");
+      alerts.resolve(AlertKind.CRASH, s.name, I18n.tr("performancemonitor.reagiert_wieder", "name", s.name));
       double[] tq = null;
       double[] mspt = null;
       for (int i = 0; i < cmds.size() && i < out.size(); i++) {
@@ -407,7 +407,7 @@ public final class PerformanceMonitor {
     if (tps < config.lagTps) {
       l.lowTps++;
       if (l.lowTps >= config.lagMinutes) {
-        alerts.raise(AlertKind.LAG, name, I18n.tr("performancemonitor.laggt_tps_seit_min_unter", "name", name, "t", t, "value", (Double.isNaN(mspt) ? "" : " · " + Math.round(mspt) + " ms pro Tick"), "lowTps", l.lowTps, "fmt", MonitorViews.fmt(config.lagTps)), null);
+        alerts.raise(AlertKind.LAG, name, I18n.tr("performancemonitor.laggt_tps_seit_min_unter", "name", name, "t", t, "value", (Double.isNaN(mspt) ? "" : I18n.tr("performancemonitor.ms_pro_tick", "round", Math.round(mspt))), "lowTps", l.lowTps, "fmt", MonitorViews.fmt(config.lagTps)), null);
       }
     } else {
       l.lowTps = 0;

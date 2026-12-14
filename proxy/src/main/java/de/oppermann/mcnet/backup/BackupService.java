@@ -390,7 +390,7 @@ public final class BackupService {
         lastRunSummary = I18n.tr("backupservice.nichts_zu_sichern");
         return;
       }
-      lastRunSummary = ok.size() + " gesichert" + (failed.isEmpty() ? "" : ", " + failed.size() + " fehlgeschlagen");
+      lastRunSummary = I18n.tr("backupservice.gesichert", "size", ok.size(), "value", (failed.isEmpty() ? "" : I18n.tr("backupservice.fehlgeschlagen_2", "size", failed.size())));
       mgr.event((failed.isEmpty() ? I18n.tr("backupservice.automatisches_backup") : I18n.tr("backupservice.automatisches_backup_2"))
           + (ok.isEmpty() ? "" : String.join(", ", ok) + " (" + size(bytes) + ")")
           + (failed.isEmpty() ? "" : I18n.tr("backupservice.fehlgeschlagen", "value", (ok.isEmpty() ? "" : " – "), "join", String.join(", ", failed))));

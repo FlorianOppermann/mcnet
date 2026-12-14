@@ -235,7 +235,7 @@ public final class ModerationService {
     if (m == null) {
       return null;
     }
-    return I18n.tr("moderationservice.wartung_3", "until", until(m.until()), "value", (m.reason() == null ? "Gleich geht's weiter." : Msg.esc(m.reason())));
+    return I18n.tr("moderationservice.wartung_3", "until", until(m.until()), "value", (m.reason() == null ? I18n.tr("moderationservice.gleich_geht_s_weiter") : Msg.esc(m.reason())));
   }
 
   /** Abgelaufene Wartungen beenden (alle 30 s). */
@@ -344,8 +344,7 @@ public final class ModerationService {
       default -> "verwarnen";
     };
     boolean timed = type.equals(ModerationStore.BAN) || type.equals(ModerationStore.MUTE);
-    String usage = "/" + type + " <spieler>" + (timed ? " [30m|2h|3d|dauerhaft]" : "")
-        + (type.equals(ModerationStore.WARN) ? " <grund>" : " [grund]");
+    String usage = I18n.tr("moderationservice.text_9", "type", type, "value", (timed ? I18n.tr("moderationservice.30m_2h_3d_dauerhaft") : ""), "value2", (type.equals(ModerationStore.WARN) ? I18n.tr("moderationservice.text_8") : I18n.tr("moderationservice.grund_2")));
     String name = target(a, usage);
     checkAllowed(src, name, verb);
     long duration = 0;

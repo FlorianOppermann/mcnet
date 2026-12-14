@@ -38,7 +38,7 @@ public final class RconClient {
         auth = read(in);
       }
       if (auth.id == -1) {
-        throw new IOException("RCON-Anmeldung abgelehnt (falsches Passwort)");
+        throw new IOException(I18n.tr("rconclient.rcon_anmeldung_abgelehnt_falsches_passwort"));
       }
       List<String> responses = new ArrayList<>();
       int id = 2;
@@ -74,7 +74,7 @@ public final class RconClient {
   public static Packet read(InputStream in) throws IOException {
     byte[] lenBytes = in.readNBytes(4);
     if (lenBytes.length < 4) {
-      throw new EOFException("RCON-Verbindung geschlossen");
+      throw new EOFException(I18n.tr("rconclient.rcon_verbindung_geschlossen"));
     }
     int len = ByteBuffer.wrap(lenBytes).order(ByteOrder.LITTLE_ENDIAN).getInt();
     if (len < 10 || len > 1 << 20) {

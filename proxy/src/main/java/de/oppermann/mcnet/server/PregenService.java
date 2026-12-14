@@ -56,8 +56,7 @@ public final class PregenService {
     if (!p.started()) {
       return I18n.tr("pregenservice.startet_gleich_radius", "radius", p.radius());
     }
-    return String.format(Locale.GERMANY, "%.1f %%", p.percent())
-        + (p.eta() != null ? I18n.tr("pregenservice.noch_ca", "eta", p.eta()) : "") + " (Radius " + p.radius() + ")";
+    return I18n.tr("pregenservice.radius", "format", (String.format(Locale.GERMANY, "%.1f %%", p.percent()) + (p.eta() != null ? I18n.tr("pregenservice.noch_ca", "eta", p.eta()) : "")), "radius", p.radius());
   }
 
   /** Für Tests ersetzbar: Mod/Plugin von Modrinth laden (gameVersion null = neueste). */
