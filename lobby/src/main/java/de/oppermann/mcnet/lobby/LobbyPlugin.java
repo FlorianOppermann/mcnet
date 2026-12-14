@@ -1,11 +1,13 @@
 package de.oppermann.mcnet.lobby;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.lobby.bridge.ProxyBridge;
 import de.oppermann.mcnet.lobby.parkour.Parkour;
 import de.oppermann.mcnet.lobby.parkour.ParkourHost;
 import de.oppermann.mcnet.lobby.ui.Dialogs;
 import de.oppermann.mcnet.lobby.ui.Gui;
 import de.oppermann.mcnet.lobby.ui.Hud;
+import de.oppermann.mcnet.lobby.ui.Lang;
 import de.oppermann.mcnet.lobby.ui.Menus;
 import de.oppermann.mcnet.lobby.ui.Text;
 import de.oppermann.mcnet.lobby.world.LobbyObjects;
@@ -103,7 +105,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     command("build", (s, a) -> withAdmin(s, () -> toggleBuild(s)));
     command("lobbyop", (s, a) -> withAdmin(s, () -> {
       if (a.length != 1 || !a[0].matches("[A-Za-z0-9_]{1,16}")) {
-        s.sendRichMessage(Text.PREFIX + "<red>Benutzung: /lobbyop \\<spieler>");
+        s.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.benutzung_lobbyop"));
         return;
       }
       opInLobby(s, a[0]);
@@ -138,9 +140,9 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
       @Override
       public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (sender instanceof Player p) {
-          handler.run(p, args);
+          Lang.run(p, () -> handler.run(p, args));
         } else {
-          sender.sendRichMessage("Nur im Spiel.");
+          sender.sendRichMessage(I18n.tr("lobbyplugin.nur_im_spiel"));
         }
         return true;
       }
@@ -185,17 +187,17 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
         if (parkour.isRunning(p)) {
           parkour.abort(p, "aufgegeben.");
         } else {
-          p.sendRichMessage(Text.PREFIX + "<gray>Du bist gerade in keinem Parkour.");
+          p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.du_bist_gerade_in_keinem"));
         }
       }
       case "create" -> withAdmin(p, () -> {
         String name = String.join(" ", java.util.Arrays.copyOfRange(a, 1, a.length));
         try {
           Parkour.Course c = parkour.create(name, p.getLocation());
-          p.sendRichMessage(Text.PREFIX + "<green>Strecke „" + Text.esc(c.name) + "“ angelegt – der Start liegt da, wo du stehst.");
+          p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.strecke_angelegt_start_liegt_da", "name", Text.esc(c.name)));
           menus.parkourMenus().openCourse(p, c.id);
         } catch (IllegalArgumentException e) {
-          p.sendRichMessage(Text.PREFIX + "<red>" + Text.esc(e.getMessage()));
+          p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.text", "message", Text.esc(e.getMessage())));
         }
       });
       default -> menus.parkourMenus().openParkour(p);
@@ -211,8 +213,8 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
 
   public String selectionInfo(Player p, int which) {
     Location l = (which == 1 ? pos1 : pos2).get(p.getUniqueId());
-    return l == null ? "<gray>noch nicht gesetzt"
-        : "<gray>gesetzt: <white>" + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ();
+    return l == null ? I18n.tr("lobbyplugin.noch_nicht_gesetzt")
+        : I18n.tr("lobbyplugin.gesetzt", "blockX", l.getBlockX(), "blockY", l.getBlockY(), "blockZ", l.getBlockZ());
   }
 
   /**
@@ -224,14 +226,14 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     String op = a.length > 1 ? a[1].toLowerCase(java.util.Locale.ROOT) : "";
     if (kind.equals("warp") && !op.equals("set") && !op.equals("remove")) {
       if (op.isEmpty() || op.equals("list")) {
-        p.sendRichMessage(Text.PREFIX + "<gray>Orte: <white>" + (objects.data.warps.isEmpty() ? "–"
-            : String.join(", ", objects.data.warps.keySet())));
+        p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.orte", "value", (objects.data.warps.isEmpty() ? "–"
+            : String.join(", ", objects.data.warps.keySet()))));
         return;
       }
       LobbyObjects.Loc w = objects.data.warps.get(op);
       Location l = w == null ? null : w.toLocation();
       if (l == null) {
-        p.sendRichMessage(Text.PREFIX + "<red>Den Ort gibt es nicht. /warp list");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.den_ort_gibt_es_nicht"));
         return;
       }
       p.setFallDistance(0f);
@@ -242,7 +244,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
       try {
         runObjectsCommand(p, kind, op, a);
       } catch (IllegalArgumentException e) {
-        p.sendRichMessage(Text.PREFIX + "<red>" + Text.esc(e.getMessage()));
+        p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.text", "message", Text.esc(e.getMessage())));
       }
     });
   }
@@ -252,84 +254,81 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     switch (kind + " " + op) {
       case "npc create" -> {
         if (arg == null) {
-          throw new IllegalArgumentException("Benutzung: /npc create server:<name>|warp:<name> [skin]");
+          throw new IllegalArgumentException(I18n.tr("lobbyplugin.benutzung_npc_create_server_warp"));
         }
         String skin = a.length > 3 ? a[3] : p.getName();
         if (!skin.matches("[A-Za-z0-9_]{1,16}")) {
-          throw new IllegalArgumentException("Ungültiger Skin-Name.");
+          throw new IllegalArgumentException(I18n.tr("lobbyplugin.ungueltiger_skin_name"));
         }
         String id = objects.createNpc(p.getLocation(), skin, LobbyObjects.Target.parse(arg));
-        p.sendRichMessage(Text.PREFIX + "<green>NPC " + id + " erstellt. Tipp: einen Schritt zur Seite gehen.");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.npc_erstellt_tipp_einen_schritt", "id", id));
       }
       case "npc remove", "npc skin", "npc target" -> {
         LobbyObjects.Npc n = objects.npcNear(p.getLocation());
         if (n == null) {
-          throw new IllegalArgumentException("Kein NPC in deiner Nähe (max. 4 Blöcke).");
+          throw new IllegalArgumentException(I18n.tr("lobbyplugin.kein_npc_in_deiner_naehe"));
         }
         if (op.equals("remove")) {
           objects.remove(n.id);
-          p.sendRichMessage(Text.PREFIX + "<green>NPC " + n.id + " gelöscht.");
+          p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.npc_geloescht", "id", n.id));
         } else if (arg == null) {
-          throw new IllegalArgumentException("Wert fehlt.");
+          throw new IllegalArgumentException(I18n.tr("lobbyplugin.wert_fehlt"));
         } else if (op.equals("skin")) {
           if (!arg.matches("[A-Za-z0-9_]{1,16}")) {
-            throw new IllegalArgumentException("Ungültiger Skin-Name.");
+            throw new IllegalArgumentException(I18n.tr("lobbyplugin.ungueltiger_skin_name"));
           }
           objects.setNpcSkin(n.id, arg);
-          p.sendRichMessage(Text.PREFIX + "<green>Skin geändert.");
+          p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.skin_geaendert"));
         } else {
           objects.setTarget(n.id, LobbyObjects.Target.parse(arg));
-          p.sendRichMessage(Text.PREFIX + "<green>Ziel geändert.");
+          p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.ziel_geaendert"));
         }
       }
       case "portal pos1", "portal pos2" -> {
         Location l = p.getLocation();
         (op.equals("pos1") ? pos1 : pos2).put(p.getUniqueId(), l);
-        p.sendRichMessage(Text.PREFIX + "<green>Ecke " + op.charAt(3) + " gesetzt: "
-            + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ()
-            + " <gray>(der Block, in dem deine Füße stehen)");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.ecke_gesetzt_block_in_dem", "charAt", op.charAt(3), "blockX", l.getBlockX(), "blockY", l.getBlockY(), "blockZ", l.getBlockZ()));
       }
       case "portal create" -> {
         Location a1 = pos1.get(p.getUniqueId());
         Location a2 = pos2.get(p.getUniqueId());
         if (a1 == null || a2 == null) {
-          throw new IllegalArgumentException("Erst Ecke 1 und Ecke 2 setzen.");
+          throw new IllegalArgumentException(I18n.tr("lobbyplugin.erst_ecke_1_und_ecke"));
         }
         if (arg == null) {
-          throw new IllegalArgumentException("Benutzung: /portal create server:<name>|warp:<name>");
+          throw new IllegalArgumentException(I18n.tr("lobbyplugin.benutzung_portal_create_server_warp"));
         }
         String id = objects.createPortal(a1, a2, LobbyObjects.Target.parse(arg));
         pos1.remove(p.getUniqueId());
         pos2.remove(p.getUniqueId());
-        p.sendRichMessage(Text.PREFIX + "<green>Portal " + id + " erstellt.");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.portal_erstellt", "id", id));
       }
       case "portal remove" -> {
         LobbyObjects.Portal po = objects.portalAt(p.getLocation());
         if (po == null) {
-          throw new IllegalArgumentException("Stell dich in das Portal, das du löschen willst.");
+          throw new IllegalArgumentException(I18n.tr("lobbyplugin.stell_dich_in_portal_du"));
         }
         objects.remove(po.id);
-        p.sendRichMessage(Text.PREFIX + "<green>Portal " + po.id + " gelöscht.");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.portal_geloescht", "id", po.id));
       }
       case "warp set" -> {
         if (arg == null || !arg.toLowerCase(java.util.Locale.ROOT).matches("[a-z0-9_\\-]{1,24}")) {
-          throw new IllegalArgumentException("Name: a-z, 0-9, _ und -, max. 24 Zeichen.");
+          throw new IllegalArgumentException(I18n.tr("lobbyplugin.name_a_z_0_9"));
         }
         objects.setWarp(arg.toLowerCase(java.util.Locale.ROOT), p.getLocation());
-        p.sendRichMessage(Text.PREFIX + "<green>Ort " + arg.toLowerCase(java.util.Locale.ROOT)
-            + " gespeichert. Ziel für Portale/NPCs: warp:" + arg.toLowerCase(java.util.Locale.ROOT));
+        p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.ort_gespeichert_ziel_fuer_portale", "ROOT", arg.toLowerCase(java.util.Locale.ROOT), "ROOT2", arg.toLowerCase(java.util.Locale.ROOT)));
       }
       case "warp remove" -> {
         if (arg == null || !objects.data.warps.containsKey(arg.toLowerCase(java.util.Locale.ROOT))) {
-          throw new IllegalArgumentException("Den Ort gibt es nicht.");
+          throw new IllegalArgumentException(I18n.tr("lobbyplugin.den_ort_gibt_es_nicht_2"));
         }
         objects.remove(arg.toLowerCase(java.util.Locale.ROOT));
-        p.sendRichMessage(Text.PREFIX + "<green>Ort gelöscht.");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.ort_geloescht"));
       }
       default -> throw new IllegalArgumentException(switch (kind) {
-        case "npc" -> "Befehle: /npc create|remove|skin|target";
-        case "portal" -> "Befehle: /portal pos1|pos2|create|remove";
-        default -> "Befehle: /warp <name>|list|set|remove";
+        case "npc" -> I18n.tr("lobbyplugin.befehle_npc_create_remove_skin");
+        case "portal" -> I18n.tr("lobbyplugin.befehle_portal_pos1_pos2_create");
+        default -> I18n.tr("lobbyplugin.befehle_warp_list_set_remove");
       });
     }
   }
@@ -369,7 +368,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
 
   @Override
   public void later(Runnable r, long ticks) {
-    Bukkit.getScheduler().runTaskLater(this, r, ticks);
+    Bukkit.getScheduler().runTaskLater(this, I18n.carry(r), ticks); // Sprache des Auslösers mitnehmen
   }
 
   /** Holt frische Infos von Velocity (z. B. nach Rechteänderungen) und ruft dann then auf. */
@@ -389,7 +388,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
       if (Boolean.TRUE.equals(m.get("admin"))) {
         action.run();
       } else {
-        p.sendRichMessage(Text.PREFIX + "<red>Nur für Admins.");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.nur_fuer_admins"));
       }
     });
   }
@@ -399,7 +398,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     withAdmin(by, () -> {
       OfflinePlayer target = Bukkit.getOfflinePlayer(name);
       target.setOp(true);
-      by.sendRichMessage(Text.PREFIX + "<green>" + name + " ist jetzt OP in der Lobby.");
+      by.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.ist_jetzt_op_in_lobby", "name", name));
     });
   }
 
@@ -408,13 +407,12 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     if (builders.remove(p.getUniqueId())) {
       p.setGameMode(GameMode.ADVENTURE);
       giveItems(p);
-      p.sendRichMessage(Text.PREFIX + "<gray>Baumodus <red>aus</red>.");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.baumodus_aus"));
     } else {
       builders.add(p.getUniqueId());
       p.getInventory().clear();
       p.setGameMode(GameMode.CREATIVE);
-      p.sendRichMessage(Text.PREFIX + "<gray>Baumodus <green>an</green> – Schutz für dich aus. "
-          + "Beenden mit /build.");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.baumodus_an_schutz_fuer_dich"));
     }
   }
 
@@ -459,14 +457,14 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
   private void giveItems(Player p) {
     PlayerInventory inv = p.getInventory();
     inv.clear();
-    inv.setItem(COMPASS_SLOT, Text.item(Material.COMPASS, "<aqua><b>Server",
-        "Rechtsklick: Serverauswahl"));
+    inv.setItem(COMPASS_SLOT, Text.item(Material.COMPASS, I18n.tr("lobbyplugin.server"),
+        I18n.tr("lobbyplugin.rechtsklick_serverauswahl")));
     if (isAdmin(p)) {
-      inv.setItem(ADMIN_SLOT, Text.item(Material.NETHER_STAR, "<red><b>Admin",
-          "Rechtsklick: Admin-Menü"));
+      inv.setItem(ADMIN_SLOT, Text.item(Material.NETHER_STAR, I18n.tr("lobbyplugin.admin"),
+          I18n.tr("lobbyplugin.rechtsklick_admin_menue")));
     } else if (isStaff(p)) {
-      inv.setItem(ADMIN_SLOT, Text.item(Material.NETHER_STAR, "<gold><b>Moderation",
-          "Rechtsklick: Spieler, Reports, Strafen"));
+      inv.setItem(ADMIN_SLOT, Text.item(Material.NETHER_STAR, I18n.tr("lobbyplugin.moderation"),
+          I18n.tr("lobbyplugin.rechtsklick_spieler_reports_strafen")));
     }
     inv.setHeldItemSlot(COMPASS_SLOT);
   }
@@ -479,35 +477,35 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
 
   @EventHandler
   public void onJoin(PlayerJoinEvent e) {
-    Player p = e.getPlayer();
-    builders.remove(p.getUniqueId());
-    toSpawn(p);
-    p.setGameMode(GameMode.ADVENTURE);
-    p.setFoodLevel(20);
-    p.setSaturation(20f);
-    p.setAllowFlight(config.doubleJump());
-    giveItems(p);
-    hud.show(p);
-    // Velocity nach Rechten fragen (kurz warten, bis die Verbindung steht)
-    later(() -> {
-      if (p.isOnline()) {
-        withMeta(p, m -> {
-          giveItems(p);
-          if (m.get("setup") != null) {
-            welcomeSetup(p, String.valueOf(m.get("setup")));
-          }
-        });
-      }
-    }, 10L);
+    Lang.run(e.getPlayer(), () -> {
+      Player p = e.getPlayer();
+      builders.remove(p.getUniqueId());
+      toSpawn(p);
+      p.setGameMode(GameMode.ADVENTURE);
+      p.setFoodLevel(20);
+      p.setSaturation(20f);
+      p.setAllowFlight(config.doubleJump());
+      giveItems(p);
+      hud.show(p);
+      // Velocity nach Rechten fragen (kurz warten, bis die Verbindung steht)
+      later(() -> {
+        if (p.isOnline()) {
+          withMeta(p, m -> {
+            giveItems(p);
+            if (m.get("setup") != null) {
+              welcomeSetup(p, String.valueOf(m.get("setup")));
+            }
+          });
+        }
+      }, 10L);
+    });
   }
 
   /** Admins sehen den Einrichtungs-Assistenten, bis er erledigt oder ausgeblendet ist (pro Neustart einmal offen). */
   private final java.util.Set<UUID> setupShown = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
   private void welcomeSetup(Player p, String progress) {
-    p.sendRichMessage(Text.PREFIX + "<gold>Einrichtung " + Text.esc(progress) + "</gold> <gray>– "
-        + "<click:run_command:'/mc setup'><green><u>weiter einrichten</u></green></click> <dark_gray>·</dark_gray> "
-        + "<click:run_command:'/mc setup hide'><gray><u>ausblenden</u></gray></click>");
+    p.sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.einrichtung_weiter_einrichten_ausblenden", "progress", Text.esc(progress)));
     if (setupShown.add(p.getUniqueId())) {
       later(() -> {
         if (p.isOnline()) {
@@ -523,6 +521,7 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
     meta.remove(id);
     builders.remove(id);
     bridge.forget(id);
+    Lang.forget(id);
     objects.forget(id);
     pos1.remove(id);
     pos2.remove(id);
@@ -531,69 +530,77 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
 
   @EventHandler
   public void onTeleport(PlayerTeleportEvent e) {
-    parkour.onTeleport(e.getPlayer());
+    Lang.run(e.getPlayer(), () -> {
+      parkour.onTeleport(e.getPlayer());
+    });
   }
 
   /** Stummgeschaltete Spieler: in der Lobby wird ihr Chat ganz geblockt. */
   @EventHandler(priority = EventPriority.LOWEST)
   public void onChat(AsyncChatEvent e) {
-    String m = muted(e.getPlayer());
-    if (m != null) {
-      e.setCancelled(true);
-      e.getPlayer().sendRichMessage(Text.PREFIX + "<red>" + Text.esc(m));
-    }
+    Lang.run(e.getPlayer(), () -> {
+      String m = muted(e.getPlayer());
+      if (m != null) {
+        e.setCancelled(true);
+        e.getPlayer().sendRichMessage(Text.PREFIX + I18n.tr("lobbyplugin.text_2", "m", Text.esc(m)));
+      }
+    });
   }
 
   @EventHandler(priority = EventPriority.HIGHEST)
   public void onInteract(PlayerInteractEvent e) {
-    if (e.getHand() == EquipmentSlot.OFF_HAND) {
-      return;
-    }
-    Player p = e.getPlayer();
-    ItemStack item = e.getItem();
-    Action a = e.getAction();
-    boolean use = a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK;
-    if (use && item != null && !isBuilder(p)) {
-      if (parkour.onItem(p, item.getType())) {
-        e.setCancelled(true);
+    Lang.run(e.getPlayer(), () -> {
+      if (e.getHand() == EquipmentSlot.OFF_HAND) {
         return;
       }
-      if (item.getType() == Material.COMPASS) {
-        e.setCancelled(true);
-        menus.serverMenus().openServers(p);
-        return;
+      Player p = e.getPlayer();
+      ItemStack item = e.getItem();
+      Action a = e.getAction();
+      boolean use = a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK;
+      if (use && item != null && !isBuilder(p)) {
+        if (parkour.onItem(p, item.getType())) {
+          e.setCancelled(true);
+          return;
+        }
+        if (item.getType() == Material.COMPASS) {
+          e.setCancelled(true);
+          menus.serverMenus().openServers(p);
+          return;
+        }
+        if (item.getType() == Material.NETHER_STAR) {
+          e.setCancelled(true);
+          menus.openAdmin(p);
+          return;
+        }
       }
-      if (item.getType() == Material.NETHER_STAR) {
-        e.setCancelled(true);
-        menus.openAdmin(p);
-        return;
+      if (a == Action.PHYSICAL && !isBuilder(p)) {
+        e.setCancelled(true); // kein Feld-Zertrampeln o. Ä.
       }
-    }
-    if (a == Action.PHYSICAL && !isBuilder(p)) {
-      e.setCancelled(true); // kein Feld-Zertrampeln o. Ä.
-    }
+    });
   }
 
   // ---------------------------------------------------------------- Menü-Klicks & Inventarschutz
 
   @EventHandler(priority = EventPriority.HIGHEST)
   public void onClick(InventoryClickEvent e) {
-    HumanEntity who = e.getWhoClicked();
-    if (!(who instanceof Player p)) {
-      return;
-    }
-    InventoryHolder holder = e.getInventory().getHolder();
-    if (holder instanceof Gui gui) {
-      e.setCancelled(true);
-      int raw = e.getRawSlot();
-      if (raw >= 0 && raw < gui.size()) {
-        gui.click(p, raw, e.isShiftClick());
+    Lang.run(e.getWhoClicked(), () -> {
+      HumanEntity who = e.getWhoClicked();
+      if (!(who instanceof Player p)) {
+        return;
       }
-      return;
-    }
-    if (!isBuilder(p)) {
-      e.setCancelled(true);
-    }
+      InventoryHolder holder = e.getInventory().getHolder();
+      if (holder instanceof Gui gui) {
+        e.setCancelled(true);
+        int raw = e.getRawSlot();
+        if (raw >= 0 && raw < gui.size()) {
+          gui.click(p, raw, e.isShiftClick());
+        }
+        return;
+      }
+      if (!isBuilder(p)) {
+        e.setCancelled(true);
+      }
+    });
   }
 
   @EventHandler(priority = EventPriority.HIGHEST)
@@ -643,16 +650,18 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
 
   @EventHandler
   public void onEntityInteract(PlayerInteractEntityEvent e) {
-    if (objects.isNpc(e.getRightClicked())) {
-      e.setCancelled(true);
-      if (e.getHand() != EquipmentSlot.OFF_HAND) {
-        objects.clickNpc(e.getPlayer(), e.getRightClicked());
+    Lang.run(e.getPlayer(), () -> {
+      if (objects.isNpc(e.getRightClicked())) {
+        e.setCancelled(true);
+        if (e.getHand() != EquipmentSlot.OFF_HAND) {
+          objects.clickNpc(e.getPlayer(), e.getRightClicked());
+        }
+        return;
       }
-      return;
-    }
-    if (!isBuilder(e.getPlayer())) {
-      e.setCancelled(true);
-    }
+      if (!isBuilder(e.getPlayer())) {
+        e.setCancelled(true);
+      }
+    });
   }
 
   @EventHandler
@@ -672,20 +681,22 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
 
   @EventHandler
   public void onDamage(EntityDamageEvent e) {
-    if (objects.isNpc(e.getEntity())) {
-      e.setCancelled(true);
-      if (e instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Player p
-          && !isBuilder(p)) {
-        objects.clickNpc(p, e.getEntity()); // Linksklick zählt auch
+    Lang.run(e.getEntity(), () -> {
+      if (objects.isNpc(e.getEntity())) {
+        e.setCancelled(true);
+        if (e instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Player p
+            && !isBuilder(p)) {
+          objects.clickNpc(p, e.getEntity()); // Linksklick zählt auch
+        }
+        return;
       }
-      return;
-    }
-    if (e.getEntity() instanceof Player p) {
-      e.setCancelled(true);
-      if (e.getCause() == EntityDamageEvent.DamageCause.VOID) {
-        toSpawn(p);
+      if (e.getEntity() instanceof Player p) {
+        e.setCancelled(true);
+        if (e.getCause() == EntityDamageEvent.DamageCause.VOID) {
+          toSpawn(p);
+        }
       }
-    }
+    });
   }
 
   @EventHandler
@@ -700,41 +711,45 @@ public final class LobbyPlugin extends JavaPlugin implements Listener, PluginMes
   @EventHandler
   @SuppressWarnings("deprecation") // isOnGround() meldet der Client – für den Doppelsprung reicht das
   public void onMove(PlayerMoveEvent e) {
-    Player p = e.getPlayer();
-    Location to = e.getTo();
-    if (to.getY() < to.getWorld().getMinHeight() - 10) {
-      toSpawn(p);
-      return;
-    }
-    Location from = e.getFrom();
-    if (!isBuilder(p) && (from.getBlockX() != to.getBlockX() || from.getBlockY() != to.getBlockY()
-        || from.getBlockZ() != to.getBlockZ())) {
-      objects.checkPortals(p, to);
-    }
-    parkour.onMove(p, from, to);
-    if (config.doubleJump() && !isBuilder(p) && p.getGameMode() == GameMode.ADVENTURE
-        && !p.getAllowFlight() && p.isOnGround() && !parkour.isRunning(p)) {
-      p.setAllowFlight(true);
-    }
+    Lang.run(e.getPlayer(), () -> {
+      Player p = e.getPlayer();
+      Location to = e.getTo();
+      if (to.getY() < to.getWorld().getMinHeight() - 10) {
+        toSpawn(p);
+        return;
+      }
+      Location from = e.getFrom();
+      if (!isBuilder(p) && (from.getBlockX() != to.getBlockX() || from.getBlockY() != to.getBlockY()
+          || from.getBlockZ() != to.getBlockZ())) {
+        objects.checkPortals(p, to);
+      }
+      parkour.onMove(p, from, to);
+      if (config.doubleJump() && !isBuilder(p) && p.getGameMode() == GameMode.ADVENTURE
+          && !p.getAllowFlight() && p.isOnGround() && !parkour.isRunning(p)) {
+        p.setAllowFlight(true);
+      }
+    });
   }
 
   @EventHandler
   public void onFlight(PlayerToggleFlightEvent e) {
-    Player p = e.getPlayer();
-    if (parkour.isRunning(p) && e.isFlying()) {
-      e.setCancelled(true); // kein Doppelsprung im Parkour
+    Lang.run(e.getPlayer(), () -> {
+      Player p = e.getPlayer();
+      if (parkour.isRunning(p) && e.isFlying()) {
+        e.setCancelled(true); // kein Doppelsprung im Parkour
+        p.setFlying(false);
+        p.setAllowFlight(false);
+        return;
+      }
+      if (!config.doubleJump() || isBuilder(p) || p.getGameMode() != GameMode.ADVENTURE
+          || !e.isFlying()) {
+        return;
+      }
+      e.setCancelled(true);
       p.setFlying(false);
       p.setAllowFlight(false);
-      return;
-    }
-    if (!config.doubleJump() || isBuilder(p) || p.getGameMode() != GameMode.ADVENTURE
-        || !e.isFlying()) {
-      return;
-    }
-    e.setCancelled(true);
-    p.setFlying(false);
-    p.setAllowFlight(false);
-    p.setVelocity(p.getLocation().getDirection().multiply(1.1).setY(0.85));
-    p.setFallDistance(0f);
+      p.setVelocity(p.getLocation().getDirection().multiply(1.1).setY(0.85));
+      p.setFallDistance(0f);
+    });
   }
 }

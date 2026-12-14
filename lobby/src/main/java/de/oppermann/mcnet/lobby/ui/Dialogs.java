@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.lobby.ui;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.lobby.LobbyPlugin;
 import de.oppermann.mcnet.lobby.world.LobbyObjects;
@@ -39,7 +40,10 @@ public final class Dialogs {
   /** Callback in den Hauptthread holen – Dialog-Antworten kommen evtl. vom Netzwerk-Thread. */
   private DialogAction onSubmit(Consumer<DialogResponseView> handler) {
     return DialogAction.customClick(
-        (view, audience) -> Bukkit.getScheduler().runTask(plugin, () -> handler.accept(view)),
+        (view, audience) -> {
+          String lang = audience instanceof Player pl ? Lang.of(pl) : I18n.defaultLanguage();
+          Bukkit.getScheduler().runTask(plugin, () -> I18n.run(lang, () -> handler.accept(view)));
+        },
         once());
   }
 
@@ -50,7 +54,9 @@ public final class Dialogs {
   private static DialogInput select(String key, String label, List<String> ids, String initial) {
     List<SingleOptionDialogInput.OptionEntry> entries = new ArrayList<>();
     for (String id : ids) {
-      entries.add(opt(id, id, id.equals(initial)));
+      // Feste Optionen (yes/no/forever) bekommen einen übersetzten Anzeigetext, der Rest zeigt die ID
+      String text = I18n.has("dialogs.option." + id) ? I18n.tr("dialogs.option." + id) : id;
+      entries.add(opt(id, text, id.equals(initial)));
     }
     return DialogInput.singleOption(key, Text.mm(label), entries).width(220).build();
   }
@@ -65,7 +71,7 @@ public final class Dialogs {
         .base(DialogBase.builder(Text.mm(title)).inputs(inputs).build())
         .type(DialogType.confirmation(
             ActionButton.builder(Text.mm("<green>" + okLabel)).action(onSubmit(handler)).build(),
-            ActionButton.builder(Text.mm("<red>Abbrechen")).build())));
+            ActionButton.builder(Text.mm(I18n.tr("dialogs.abbrechen"))).build())));
     p.showDialog(dialog);
   }
 
@@ -79,8 +85,7 @@ public final class Dialogs {
   void createServer(Player p, Map<String, Object> meta) {
     if (!Boolean.TRUE.equals(meta.get("dialogs"))) {
       if (Boolean.TRUE.equals(meta.get("creator"))) {
-        p.sendRichMessage(Text.PREFIX + "<click:suggest_command:'/mc create  paper'><aqua>[/mc create \\<name> paper]</aqua></click>"
-            + " <gray>– bis " + meta.getOrDefault("playerRam", "3G") + " RAM, z. B. ram=2G");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.mc_create_paper_bis_ram", "orDefault", meta.getOrDefault("playerRam", "3G")));
         return;
       }
       plugin.bridge().cmd(p, "wizard"); // Chat-Assistent für ältere Clients
@@ -110,31 +115,31 @@ public final class Dialogs {
       rams.add(defaultRam);
     }
     List<DialogInput> inputs = new ArrayList<>(List.of(
-        text("name", "Name <gray>(a-z, 0-9, -)", "", 24),
-        select("type", "Typ", types, types.isEmpty() ? "paper" : types.get(0)),
-        select("version", "Version", versions, "latest"),
-        text("version_custom", "Andere Version <gray>(leer = Auswahl oben)", "", 32),
+        text("name", I18n.tr("dialogs.name_a_z_0_9"), "", 24),
+        select("type", I18n.tr("dialogs.label.type"), types, types.isEmpty() ? "paper" : types.get(0)),
+        select("version", I18n.tr("dialogs.label.version"), versions, "latest"),
+        text("version_custom", I18n.tr("dialogs.andere_version_leer_auswahl_oben"), "", 32),
         select("ram", "RAM", rams, defaultRam),
-        select("mode", "Spielmodus", List.of("survival", "creative", "adventure"), "survival"),
-        select("difficulty", "Schwierigkeit", List.of("peaceful", "easy", "normal", "hard"), "normal"),
-        select("level", "Welt", List.of("normal", "flat", "amplified", "large_biomes"), "normal"),
-        text("seed", "Seed <gray>(leer = zufällig)", "", 64),
-        text("map", "Map-Link <gray>(optional: https://…zip)", "", 200),
-        text("pack", "Nur bei Modpack: <gray>curseforge:slug, modrinth:slug oder Link", "", 200),
-        select("loader", "Nur bei Modpack: Loader", List.of("neoforge", "forge", "fabric"), "neoforge")));
+        select("mode", I18n.tr("dialogs.label.mode"), List.of("survival", "creative", "adventure"), "survival"),
+        select("difficulty", I18n.tr("dialogs.label.difficulty"), List.of("peaceful", "easy", "normal", "hard"), "normal"),
+        select("level", I18n.tr("dialogs.label.level"), List.of("normal", "flat", "amplified", "large_biomes"), "normal"),
+        text("seed", I18n.tr("dialogs.seed_leer_zufaellig"), "", 64),
+        text("map", I18n.tr("dialogs.map_link_optional_https_zip"), "", 200),
+        text("pack", I18n.tr("dialogs.nur_bei_modpack_curseforge_slug"), "", 200),
+        select("loader", I18n.tr("dialogs.nur_bei_modpack_loader"), List.of("neoforge", "forge", "fabric"), "neoforge")));
     if (types.contains("custom")) {
-      inputs.add(select("channel", "Nur bei Paper: Builds", List.of("stabil", "experimental"), "stabil"));
-      inputs.add(text("jar", "Nur bei custom: <gray>Link zur Server-Jar (https://…jar)", "", 300));
-      inputs.add(text("pregen", "Vorgenerieren: <gray>Radius in Blöcken (leer = aus, z. B. 2000)", "", 6));
-      inputs.add(select("border", "Weltgrenze auf den Radius", List.of("nein", "ja"), "nein"));
+      inputs.add(select("channel", I18n.tr("dialogs.nur_bei_paper_builds"), List.of("stabil", "experimental"), "stabil"));
+      inputs.add(text("jar", I18n.tr("dialogs.nur_bei_custom_link_zur"), "", 300));
+      inputs.add(text("pregen", I18n.tr("dialogs.vorgenerieren_radius_in_bloecken_leer"), "", 6));
+      inputs.add(select("border", I18n.tr("dialogs.weltgrenze_auf_den_radius"), List.of("no", "yes"), "no"));
     }
     if (nodes.size() > 1) {
-      inputs.add(2, select("node", "Wo? <gray>(local = Hetzner)", nodes, "local"));
+      inputs.add(2, select("node", I18n.tr("dialogs.wo_local_hetzner"), nodes, "local"));
     }
-    show(p, "<gold>Neuer Server", inputs, "Erstellen", v -> {
+    show(p, I18n.tr("dialogs.neuer_server"), inputs, "Erstellen", v -> {
       String name = val(v, "name").toLowerCase(Locale.ROOT);
       if (name.isEmpty()) {
-        p.sendRichMessage(Text.PREFIX + "<red>Bitte einen Namen eingeben.");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.bitte_einen_namen_eingeben"));
         createServer(p, meta);
         return;
       }
@@ -153,7 +158,7 @@ public final class Dialogs {
       }
       if (!val(v, "pregen").isEmpty()) {
         args.add("pregen=" + val(v, "pregen"));
-        if (val(v, "border").equals("ja")) {
+        if (val(v, "border").equals("yes")) {
           args.add("border=true");
         }
       }
@@ -162,16 +167,14 @@ public final class Dialogs {
       }
       if (val(v, "type").equals("custom")) {
         if (val(v, "jar").isEmpty()) {
-          p.sendRichMessage(Text.PREFIX + "<red>Bei custom bitte den Link zur Jar angeben "
-              + "(oder im Dashboard hochladen).");
+          p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.bei_custom_bitte_den_link"));
           return;
         }
         args.add("jar=" + val(v, "jar"));
       }
       if (val(v, "type").equals("modpack")) {
         if (val(v, "pack").isEmpty()) {
-          p.sendRichMessage(Text.PREFIX + "<red>Bei Modpacks bitte das Pack angeben "
-              + "(z. B. curseforge:craftoria).");
+          p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.bei_modpacks_bitte_pack_angeben"));
           return;
         }
         args.add("pack=" + val(v, "pack"));
@@ -206,14 +209,14 @@ public final class Dialogs {
     String address = String.valueOf(s.getOrDefault("address", ""));
     String restart = String.valueOf(s.getOrDefault("restart", ""));
     List<DialogInput> inputs = List.of(
-        text("maxrunning", "Max. gleichzeitig laufende Server", maxRunning, 3),
-        text("defaultram", "Standard-RAM <gray>(z. B. 2G)", defaultRam, 6),
-        text("maxram", "Maximal-RAM pro Server", maxRam, 6),
-        text("idle", "Leere Server schlafen nach … Minuten <gray>(0 = nie)", idle, 4),
-        text("motd", "MOTD in der Serverliste <gray>(MiniMessage, leer = Standard)", motd, 300),
-        text("address", "Adresse für Direktverbindungen <gray>(z. B. 203.0.113.10.nip.io:25566)", address, 100),
-        text("restart", "Täglicher Neustart um <gray>(HH:mm, leer = aus)", restart, 5));
-    show(p, "<gold>Netzwerk-Limits", inputs, "Speichern", v -> {
+        text("maxrunning", I18n.tr("dialogs.max_gleichzeitig_laufende_server"), maxRunning, 3),
+        text("defaultram", I18n.tr("dialogs.standard_ram_z_b_2g"), defaultRam, 6),
+        text("maxram", I18n.tr("dialogs.maximal_ram_pro_server"), maxRam, 6),
+        text("idle", I18n.tr("dialogs.leere_server_schlafen_nach_minuten"), idle, 4),
+        text("motd", I18n.tr("dialogs.motd_in_serverliste_minimessage_leer"), motd, 300),
+        text("address", I18n.tr("dialogs.adresse_fuer_direktverbindungen_z_b"), address, 100),
+        text("restart", I18n.tr("dialogs.taeglicher_neustart_um_hh_mm"), restart, 5));
+    show(p, I18n.tr("dialogs.netzwerk_limits"), inputs, I18n.tr("dialogs.save"), v -> {
       // maxram vor defaultram, damit größere Standardwerte erlaubt sind
       if (!val(v, "maxram").equalsIgnoreCase(maxRam)) {
         plugin.bridge().cmd(p, "set", "maxram", val(v, "maxram"));
@@ -257,8 +260,7 @@ public final class Dialogs {
   void prompt(Player p, boolean dialogs, String title, String label, String fallbackCommand,
       Consumer<String> onValue) {
     if (!dialogs) {
-      p.sendRichMessage(Text.PREFIX + "<gray>" + title + ": <click:suggest_command:'"
-          + fallbackCommand + "'><aqua>[hier klicken und eingeben]</aqua></click>");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.hier_klicken_und_eingeben", "title", title, "fallbackCommand", fallbackCommand));
       return;
     }
     show(p, "<gold>" + title, List.of(text("value", label, "", 64)), "OK", v -> {
@@ -271,36 +273,35 @@ public final class Dialogs {
 
   /** Freund auf den eigenen Server einladen. */
   void invite(Player p, boolean dialogs, String server) {
-    prompt(p, dialogs, "Freund einladen (" + server + ")", "Minecraft-Name", "/mc access " + server + " add ",
+    prompt(p, dialogs, I18n.tr("dialogs.freund_einladen", "server", server), I18n.tr("dialogs.minecraft_name"), "/mc access " + server + " add ",
         n -> plugin.bridge().cmd(p, "access", server, "add", n));
   }
 
   /** Server klonen: neuer Name. */
   void cloneServer(Player p, boolean dialogs, String source) {
-    prompt(p, dialogs, "Kopie von " + source, "Name der Kopie", "/mc clone " + source + " ",
+    prompt(p, dialogs, I18n.tr("dialogs.kopie_von", "source", source), I18n.tr("dialogs.name_kopie"), "/mc clone " + source + " ",
         n -> plugin.bridge().cmd(p, "clone", source, n.toLowerCase(java.util.Locale.ROOT)));
   }
 
   /** Neue Map für einen gestoppten Server. */
   void newMap(Player p, boolean dialogs, String server) {
-    prompt(p, dialogs, "Neue Map für " + server, "Direkter https-Link zur .zip", "/mc map " + server + " ",
+    prompt(p, dialogs, I18n.tr("dialogs.neue_map_fuer", "server", server), I18n.tr("dialogs.direkter_https_link_zur_zip"), "/mc map " + server + " ",
         url -> plugin.bridge().cmd(p, "map", server, url));
   }
 
   /** Server als Vorlage speichern: Name + ob die Welt dazugehört. */
   void saveTemplate(Player p, boolean dialogs, String server) {
     if (!dialogs) {
-      p.sendRichMessage(Text.PREFIX + "<click:suggest_command:'/mc template save  " + server
-          + "'><aqua>[/mc template save \\<vorlage> " + server + " (mitwelt)]</aqua></click>");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.mc_template_save_mitwelt", "server", server, "server2", server));
       return;
     }
-    show(p, "<gold>Vorlage aus " + server, List.of(
-        text("name", "Name der Vorlage", server, 24),
-        select("world", "Welt mitspeichern? <gray>(nur wenn gestoppt)", List.of("nein", "ja"), "nein")),
-        "Speichern", v -> {
+    show(p, I18n.tr("dialogs.vorlage_aus", "server", server), List.of(
+        text("name", I18n.tr("dialogs.name_vorlage"), server, 24),
+        select("world", I18n.tr("dialogs.welt_mitspeichern_nur_wenn_gestoppt"), List.of("no", "yes"), "no")),
+        I18n.tr("dialogs.save"), v -> {
           List<String> args = new ArrayList<>(List.of("template", "save",
               val(v, "name").toLowerCase(java.util.Locale.ROOT), server));
-          if (val(v, "world").equals("ja")) {
+          if (val(v, "world").equals("yes")) {
             args.add("mitwelt");
           }
           plugin.bridge().cmd(p, args.toArray(String[]::new));
@@ -309,91 +310,87 @@ public final class Dialogs {
 
   /** Server aus einer Vorlage erstellen: nur Name. */
   void fromTemplate(Player p, boolean dialogs, String template) {
-    prompt(p, dialogs, "Server aus Vorlage " + template, "Name des neuen Servers",
+    prompt(p, dialogs, I18n.tr("dialogs.server_aus_vorlage", "template", template), I18n.tr("dialogs.name_des_neuen_servers"),
         "/mc create  template=" + template, n -> plugin.bridge().cmd(p, "create",
             n.toLowerCase(java.util.Locale.ROOT), "template=" + template));
   }
 
   /** Plugin-/Mod-Suche. */
   void pluginSearch(Player p, boolean dialogs, String server, java.util.function.Consumer<String> onQuery) {
-    prompt(p, dialogs, "Auf Modrinth suchen (" + server + ")", "Suchbegriff, z. B. worldedit",
+    prompt(p, dialogs, I18n.tr("dialogs.auf_modrinth_suchen", "server", server), I18n.tr("dialogs.suchbegriff_z_b_worldedit"),
         "/mc plugins " + server + " search ", onQuery);
   }
 
   /** Auswahlfeld mit allen Zielen (server:… und warp:…). */
   private static DialogInput targetSelect(List<String> targets, String initial) {
-    return select("target", "Ziel", targets, initial == null || !targets.contains(initial)
+    return select("target", I18n.tr("dialogs.label.target"), targets, initial == null || !targets.contains(initial)
         ? targets.get(0) : initial);
   }
 
   /** NPC an der eigenen Position erstellen: Ziel + Skin. */
   void createNpc(Player p, boolean dialogs, List<String> targets) {
     if (!dialogs || targets.isEmpty()) {
-      noDialog(p, targets, "/npc create ", "/npc create server:\\<name> [skin]");
+      noDialog(p, targets, "/npc create ", I18n.tr("dialogs.npc_create_server_skin"));
       return;
     }
-    show(p, "<gold>NPC hier erstellen", List.of(
+    show(p, I18n.tr("dialogs.npc_hier_erstellen"), List.of(
         targetSelect(targets, null),
-        text("skin", "Skin <gray>(Minecraft-Name, dessen Skin der NPC trägt)", p.getName(), 16)),
-        "Erstellen", v -> plugin.objectsCommand(p, new String[] {"npc", "create", val(v, "target"),
+        text("skin", I18n.tr("dialogs.skin_minecraft_name_dessen_skin"), p.getName(), 16)),
+        I18n.tr("dialogs.create"), v -> plugin.objectsCommand(p, new String[] {"npc", "create", val(v, "target"),
             val(v, "skin").isEmpty() ? p.getName() : val(v, "skin")}));
   }
 
   /** Portal aus den markierten Ecken erstellen: Ziel wählen. */
   void createPortal(Player p, boolean dialogs, List<String> targets) {
     if (!dialogs || targets.isEmpty()) {
-      noDialog(p, targets, "/portal create ", "/portal create server:\\<name>");
+      noDialog(p, targets, "/portal create ", I18n.tr("dialogs.portal_create_server"));
       return;
     }
-    show(p, "<gold>Portal erstellen", List.of(targetSelect(targets, null)), "Erstellen",
+    show(p, I18n.tr("dialogs.portal_erstellen"), List.of(targetSelect(targets, null)), "Erstellen",
         v -> plugin.objectsCommand(p, new String[] {"portal", "create", val(v, "target")}));
   }
 
   /** Ziel eines NPCs oder Portals ändern. */
   void changeTarget(Player p, boolean dialogs, List<String> targets, String id, String current) {
     if (!dialogs || targets.isEmpty()) {
-      noDialog(p, targets, "/npc target ", "/npc target server:\\<name> (neben dem NPC stehen)");
+      noDialog(p, targets, "/npc target ", I18n.tr("dialogs.npc_target_server_neben_dem"));
       return;
     }
-    show(p, "<gold>Neues Ziel", List.of(targetSelect(targets, current)), "Speichern", v -> {
+    show(p, I18n.tr("dialogs.neues_ziel"), List.of(targetSelect(targets, current)), I18n.tr("dialogs.save"), v -> {
       try {
         plugin.objects().setTarget(id, LobbyObjects.Target.parse(val(v, "target")));
-        p.sendRichMessage(Text.PREFIX + "<green>Ziel geändert.");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.ziel_geaendert"));
       } catch (IllegalArgumentException e) {
-        p.sendRichMessage(Text.PREFIX + "<red>" + Text.esc(e.getMessage()));
+        p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.text", "message", Text.esc(e.getMessage())));
       }
     });
   }
 
   private void noDialog(Player p, List<String> targets, String cmd, String usage) {
     if (targets.isEmpty()) {
-      p.sendRichMessage(Text.PREFIX + "<red>Es gibt noch keine Ziele – erst einen Server erstellen "
-          + "oder einen Ort speichern.");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.es_gibt_noch_keine_ziele"));
       return;
     }
-    p.sendRichMessage(Text.PREFIX + "<gray>Ziele: <white>" + Text.esc(String.join(", ", targets)));
-    p.sendRichMessage(Text.PREFIX + "<click:suggest_command:'" + cmd + "'><aqua>[" + usage
-        + "]</aqua></click>");
+    p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.ziele", "join", Text.esc(String.join(", ", targets))));
+    p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.text_2", "cmd", cmd, "usage", usage));
   }
 
   /** OP vergeben: Spielername + Server (Lobby oder dynamischer Server). */
   void op(Player p, boolean dialogs, List<String> servers) {
     if (!dialogs) {
-      p.sendRichMessage(Text.PREFIX + "<gray>OP vergeben: <click:suggest_command:'/mc op '>"
-          + "<aqua>[/mc op \\<server> \\<spieler>]</aqua></click> <gray>oder für die Lobby</gray> "
-          + "<click:suggest_command:'/lobbyop '><aqua>[/lobbyop \\<spieler>]</aqua></click>");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.op_vergeben_mc_op_oder"));
       return;
     }
     List<String> targets = new ArrayList<>();
     targets.add("lobby");
     targets.addAll(servers);
-    show(p, "<gold>OP vergeben", List.of(
-        text("name", "Spielername", "", 16),
-        select("server", "Server", targets, "lobby")), "OP geben", v -> {
+    show(p, I18n.tr("dialogs.op_vergeben"), List.of(
+        text("name", I18n.tr("dialogs.spielername"), "", 16),
+        select("server", I18n.tr("dialogs.server_2"), targets, "lobby")), I18n.tr("dialogs.op_geben"), v -> {
           String name = val(v, "name");
           String server = val(v, "server");
           if (!name.matches("[A-Za-z0-9_]{1,16}")) {
-            p.sendRichMessage(Text.PREFIX + "<red>Ungültiger Spielername.");
+            p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.ungueltiger_spielername"));
             return;
           }
           if (server.equals("lobby")) {
@@ -410,13 +407,12 @@ public final class Dialogs {
   void punish(Player p, boolean dialogs, String type, String name) {
     boolean ban = type.equals("ban");
     if (!dialogs) {
-      p.sendRichMessage(Text.PREFIX + "<click:suggest_command:'/" + type + " " + name + " 1d '><aqua>[/" + type + " " + name
-          + " \\<dauer> \\<grund>]</aqua></click> <gray>– Dauer z. B. 30m, 2h, 3d oder dauerhaft");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.dauer_z_b_30m_2h", "type", type, "name", name, "type2", type, "name2", name));
       return;
     }
-    show(p, "<gold>" + name + (ban ? " bannen" : " stummschalten"), List.of(
-        select("duration", "Dauer", MenuSupport.durations(), ban ? "1d" : "1h"),
-        text("reason", "Grund <gray>(sieht der Spieler)", "", 200)), ban ? "Bannen" : "Stummschalten", v -> {
+    show(p, I18n.tr(ban ? "dialogs.ban_title" : "dialogs.mute_title", "name", name), List.of(
+        select("duration", I18n.tr("dialogs.label.duration"), MenuSupport.durations(), ban ? "1d" : "1h"),
+        text("reason", I18n.tr("dialogs.grund_sieht_spieler"), "", 200)), ban ? "Bannen" : "Stummschalten", v -> {
           List<String> args = new ArrayList<>(List.of(type, name, val(v, "duration")));
           String reason = val(v, "reason");
           if (!reason.isEmpty()) {
@@ -430,20 +426,19 @@ public final class Dialogs {
   void maintenanceOn(Player p, boolean dialogs, String server) {
     String base = "/mc maintenance " + (server == null ? "" : server + " ") + "on ";
     if (!dialogs) {
-      p.sendRichMessage(Text.PREFIX + "<click:suggest_command:'" + base + "'><aqua>[" + base
-          + "[18:00|2h] [grund]]</aqua></click>");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("dialogs.18_00_2h_grund", "base", base, "base2", base));
       return;
     }
-    show(p, "<gold>Wartung: " + (server == null ? "ganzes Netzwerk" : server), List.of(
-        select("until", "Wie lange?", List.of("bis auf Weiteres", "30m", "1h", "2h", "6h", "1d"), "1h"),
-        text("reason", "Grund <gray>(optional, sehen die Spieler)", "", 120)), "Wartung starten", v -> {
+    show(p, I18n.tr("dialogs.wartung", "value", (server == null ? I18n.tr("dialogs.ganzes_netzwerk") : server)), List.of(
+        select("until", I18n.tr("dialogs.wie_lange"), List.of("forever", "30m", "1h", "2h", "6h", "1d"), "1h"),
+        text("reason", I18n.tr("dialogs.grund_optional_sehen_spieler"), "", 120)), I18n.tr("dialogs.wartung_starten"), v -> {
           List<String> args = new ArrayList<>(List.of("maintenance"));
           if (server != null) {
             args.add(server);
           }
           args.add("on");
           String until = val(v, "until");
-          if (!until.startsWith("bis")) {
+          if (!"forever".equals(until)) {
             args.add(until);
           }
           String reason = val(v, "reason");

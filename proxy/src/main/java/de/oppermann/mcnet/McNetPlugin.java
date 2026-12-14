@@ -21,13 +21,16 @@ import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.ProxyServer;
 import com.velocitypowered.api.proxy.server.ServerPing;
 import de.oppermann.mcnet.backup.BackupService;
+import de.oppermann.mcnet.command.LanguageCommand;
 import de.oppermann.mcnet.command.McCommand;
 import de.oppermann.mcnet.command.StatsCommands;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.config.SetupAssistant;
 import de.oppermann.mcnet.content.ModpackCreator;
 import de.oppermann.mcnet.content.PluginPacks;
 import de.oppermann.mcnet.discord.DiscordBot;
+import de.oppermann.mcnet.i18n.Languages;
 import de.oppermann.mcnet.lobby.LobbyBridge;
 import de.oppermann.mcnet.map.LiveMap;
 import de.oppermann.mcnet.moderation.AuditLog;
@@ -101,6 +104,7 @@ public final class McNetPlugin {
     }
     NetworkState st = NetworkState.load(dataDir.resolve("state.json"), log);
     state = st;
+    Languages.init(st, System.getenv("MCNET_LANGUAGE"));
     ServerManager mgr = new ServerManager(proxy, this, log, st.applyTo(cfg));
     log.info("Knoten: " + mgr.loadNodes(dataDir.resolve("nodes.properties")));
     try {
@@ -152,6 +156,8 @@ public final class McNetPlugin {
     cm.register(cm.metaBuilder("lobby").aliases("hub").plugin(this).build(),
         new McCommand.LobbyCommand(mc));
     cm.register(cm.metaBuilder("stats").aliases("statistik").plugin(this).build(), new StatsCommands.StatsCommand(mc));
+    cm.register(cm.metaBuilder("lang").aliases("language", "sprache").plugin(this).build(),
+        new LanguageCommand(() -> bridge));
     NetworkChat nc = new NetworkChat(proxy, st);
     chat = nc;
     cm.register(cm.metaBuilder("msg").aliases("tell", "w", "whisper").plugin(this).build(),
@@ -289,67 +295,75 @@ public final class McNetPlugin {
 
   @Subscribe
   public void onLogin(LoginEvent e) {
-    NetworkState st = state;
-    McCommand cmd = mc;
-    ModerationService t = tools;
-    if (st == null || cmd == null) {
-      return;
-    }
-    Player p = e.getPlayer();
-    // Bann und Wartung zuerst – gelten auch für Spieler auf der Whitelist
-    String deny = t == null ? null : t.loginDenial(p);
-    if (deny != null) {
-      log.info(p.getUsername() + " abgewiesen (Bann/Wartung)");
-      e.setResult(ResultedEvent.ComponentResult.denied(ModerationService.mm(deny)));
-      return;
-    }
-    if (!st.whitelistOn()) {
-      return;
-    }
-    // Eingeladene von Spieler-Servern dürfen auch ohne Whitelist ins Netzwerk
-    if (cmd.isAdmin(p) || st.isWhitelisted(p.getUsername(), p.getUniqueId()) || st.invitedAnywhere(p.getUsername())) {
-      return;
-    }
-    log.info(p.getUsername() + " abgewiesen (nicht auf der Whitelist)");
-    e.setResult(ResultedEvent.ComponentResult.denied(
-        Component.text("Du stehst nicht auf der Whitelist dieses Netzwerks.")));
+    Languages.run(e.getPlayer(), () -> {
+      NetworkState st = state;
+      McCommand cmd = mc;
+      ModerationService t = tools;
+      if (st == null || cmd == null) {
+        return;
+      }
+      Player p = e.getPlayer();
+      // Bann und Wartung zuerst – gelten auch für Spieler auf der Whitelist
+      String deny = t == null ? null : t.loginDenial(p);
+      if (deny != null) {
+        log.info(p.getUsername() + " abgewiesen (Bann/Wartung)");
+        e.setResult(ResultedEvent.ComponentResult.denied(ModerationService.mm(deny)));
+        return;
+      }
+      if (!st.whitelistOn()) {
+        return;
+      }
+      // Eingeladene von Spieler-Servern dürfen auch ohne Whitelist ins Netzwerk
+      if (cmd.isAdmin(p) || st.isWhitelisted(p.getUsername(), p.getUniqueId()) || st.invitedAnywhere(p.getUsername())) {
+        return;
+      }
+      log.info(p.getUsername() + " abgewiesen (nicht auf der Whitelist)");
+      e.setResult(ResultedEvent.ComponentResult.denied(
+          Component.text(I18n.tr("mcnetplugin.du_stehst_nicht_auf_whitelist"))));
+    });
   }
 
   /** Direktverbindung (name.adresse): schlafenden Server wecken und Login mit Hinweis beenden. */
   @Subscribe(priority = -100)
   public void onLoginDirect(LoginEvent e) {
-    ServerManager mgr = manager;
-    if (mgr == null || !e.getResult().isAllowed()) {
-      return;
-    }
-    String reason = mgr.routing().checkDirectLogin(e.getPlayer());
-    if (reason == null) {
-      reason = mgr.routing().checkNewerClient(e.getPlayer());
-    }
-    if (reason != null) {
-      e.setResult(ResultedEvent.ComponentResult.denied(Component.text(reason)));
-    }
+    Languages.run(e.getPlayer(), () -> {
+      ServerManager mgr = manager;
+      if (mgr == null || !e.getResult().isAllowed()) {
+        return;
+      }
+      String reason = mgr.routing().checkDirectLogin(e.getPlayer());
+      if (reason == null) {
+        reason = mgr.routing().checkNewerClient(e.getPlayer());
+      }
+      if (reason != null) {
+        e.setResult(ResultedEvent.ComponentResult.denied(Component.text(reason)));
+      }
+    });
   }
 
   @Subscribe
   public void onChooseServer(PlayerChooseInitialServerEvent e) {
-    ServerManager mgr = manager;
-    ManagedServer target = mgr == null ? null : mgr.routing().routeTarget(e.getPlayer());
-    if (target == null && mgr != null) {
-      target = mgr.routing().takeNewerRoute(e.getPlayer()); // Client neuer als die Lobby
-    }
-    if (target != null && target.running && target.registered != null
-        && mgr.routing().joinDenial(e.getPlayer(), target.name) == null) {
-      e.setInitialServer(target.registered);
-    }
+    Languages.run(e.getPlayer(), () -> {
+      ServerManager mgr = manager;
+      ManagedServer target = mgr == null ? null : mgr.routing().routeTarget(e.getPlayer());
+      if (target == null && mgr != null) {
+        target = mgr.routing().takeNewerRoute(e.getPlayer()); // Client neuer als die Lobby
+      }
+      if (target != null && target.running && target.registered != null
+          && mgr.routing().joinDenial(e.getPlayer(), target.name) == null) {
+        e.setInitialServer(target.registered);
+      }
+    });
   }
 
   @Subscribe
   public void onChat(PlayerChatEvent e) {
-    NetworkChat nc = chat;
-    if (nc != null) {
-      nc.onChat(e);
-    }
+    Languages.run(e.getPlayer(), () -> {
+      NetworkChat nc = chat;
+      if (nc != null) {
+        nc.onChat(e);
+      }
+    });
   }
 
   @Subscribe
@@ -392,56 +406,61 @@ public final class McNetPlugin {
 
   @Subscribe
   public void onPreConnect(ServerPreConnectEvent e) {
-    ServerManager mgr = manager;
-    if (mgr != null) {
-      mgr.routing().handlePreConnect(e);
-    }
+    Languages.run(e.getPlayer(), () -> {
+      ServerManager mgr = manager;
+      if (mgr != null) {
+        mgr.routing().handlePreConnect(e);
+      }
+    });
   }
 
   @Subscribe
   public void onPostLogin(PostLoginEvent e) {
-    Player p = e.getPlayer();
-    proxy.getScheduler().buildTask(this, () -> {
-      ModerationService t = tools;
-      if (p.isActive() && t != null) {
-        t.onJoin(p);
-      }
-      if (p.isActive() && manager != null) {
-        p.sendRichMessage(Msg.PREFIX + "<gray>Willkommen! </gray>"
-            + "<click:run_command:'/mc list'><aqua>/mc list</aqua></click><gray> zeigt alle Server, "
-            + "</gray><click:run_command:'/mc help'><aqua>/mc help</aqua></click><gray> alle "
-            + "Befehle.</gray>");
-      }
-    }).delay(2, TimeUnit.SECONDS).schedule();
+    Languages.run(e.getPlayer(), () -> {
+      Player p = e.getPlayer();
+      proxy.getScheduler().buildTask(this, () -> {
+        ModerationService t = tools;
+        if (p.isActive() && t != null) {
+          t.onJoin(p);
+        }
+        if (p.isActive() && manager != null) {
+          p.sendRichMessage(Msg.PREFIX + I18n.tr("mcnetplugin.willkommen_mc_list_zeigt_alle"));
+        }
+      }).delay(2, TimeUnit.SECONDS).schedule();
+    });
   }
 
   @Subscribe
   public void onServerConnected(ServerConnectedEvent e) {
-    String server = e.getServer().getServerInfo().getName();
-    PlaytimeStats s = stats;
-    if (s != null) {
-      s.connected(e.getPlayer().getUniqueId(), e.getPlayer().getUsername(), server, System.currentTimeMillis());
-    }
-    GameStats gs = gameStats;
-    if (gs != null) {
-      gs.seen(e.getPlayer().getUniqueId(), e.getPlayer().getUsername());
-    }
-    Party pt = party;
-    if (pt != null) {
-      pt.onServerConnected(e.getPlayer(), server);
-    }
+    Languages.run(e.getPlayer(), () -> {
+      String server = e.getServer().getServerInfo().getName();
+      PlaytimeStats s = stats;
+      if (s != null) {
+        s.connected(e.getPlayer().getUniqueId(), e.getPlayer().getUsername(), server, System.currentTimeMillis());
+      }
+      GameStats gs = gameStats;
+      if (gs != null) {
+        gs.seen(e.getPlayer().getUniqueId(), e.getPlayer().getUsername());
+      }
+      Party pt = party;
+      if (pt != null) {
+        pt.onServerConnected(e.getPlayer(), server);
+      }
+    });
   }
 
   @Subscribe
   public void onDisconnect(DisconnectEvent e) {
-    PlaytimeStats s = stats;
-    if (s != null) {
-      s.disconnected(e.getPlayer().getUniqueId(), System.currentTimeMillis());
-    }
-    Party pt = party;
-    if (pt != null) {
-      pt.leave(e.getPlayer().getUniqueId(), false);
-    }
+    Languages.run(e.getPlayer(), () -> {
+      PlaytimeStats s = stats;
+      if (s != null) {
+        s.disconnected(e.getPlayer().getUniqueId(), System.currentTimeMillis());
+      }
+      Party pt = party;
+      if (pt != null) {
+        pt.leave(e.getPlayer().getUniqueId(), false);
+      }
+    });
   }
 
   @Subscribe

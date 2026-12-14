@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.node;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
@@ -45,7 +46,7 @@ public final class ProxmoxClient {
   static String normalize(String fp) {
     String hex = fp == null ? "" : fp.replace(":", "").replace(" ", "").toLowerCase(Locale.ROOT);
     if (!hex.matches("[0-9a-f]{64}")) {
-      throw new UserException("proxmox.fingerprint muss der SHA-256-Fingerabdruck sein (64 Hex-Zeichen).");
+      throw new UserException(I18n.tr("proxmoxclient.proxmox_fingerprint_muss_sha_256"));
     }
     return hex;
   }
@@ -54,18 +55,18 @@ public final class ProxmoxClient {
     TrustManager tm = new X509TrustManager() {
       @Override
       public void checkClientTrusted(X509Certificate[] chain, String authType) throws CertificateException {
-        throw new CertificateException("nicht unterstützt");
+        throw new CertificateException(I18n.tr("proxmoxclient.nicht_unterstuetzt"));
       }
 
       @Override
       public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
         if (chain == null || chain.length == 0) {
-          throw new CertificateException("kein Zertifikat");
+          throw new CertificateException(I18n.tr("proxmoxclient.kein_zertifikat"));
         }
         try {
           String got = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded()));
           if (!got.equals(expectedHex)) {
-            throw new CertificateException("Fingerabdruck passt nicht (Proxmox-Zertifikat geändert?)");
+            throw new CertificateException(I18n.tr("proxmoxclient.fingerabdruck_passt_nicht_proxmox_zertifikat"));
           }
         } catch (java.security.NoSuchAlgorithmException e) {
           throw new CertificateException(e);
@@ -93,7 +94,7 @@ public final class ProxmoxClient {
       // Zertifikat ist über den Fingerabdruck fest gepinnt – der Name (IP vs. "pve") spielt keine Rolle
       https.setHostnameVerifier((h, s) -> true);
     } else {
-      throw new IOException("Proxmox-Adresse muss mit https:// beginnen");
+      throw new IOException(I18n.tr("proxmoxclient.proxmox_adresse_muss_mit_https"));
     }
     c.setRequestMethod(method);
     c.setConnectTimeout(8000);
@@ -112,10 +113,10 @@ public final class ProxmoxClient {
       body = in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }
     if (code == 401) {
-      throw new IOException("Proxmox lehnt das API-Token ab (401)");
+      throw new IOException(I18n.tr("proxmoxclient.proxmox_lehnt_api_token_ab"));
     }
     if (code == 403) {
-      throw new IOException("Dem API-Token fehlt die Berechtigung (403) – Rolle PVEVMUser auf /vms/" + vmid);
+      throw new IOException(I18n.tr("proxmoxclient.dem_api_token_fehlt_berechtigung", "vmid", vmid));
     }
     if (code >= 300) {
       throw new IOException("Proxmox " + code + ": " + body.strip());
@@ -131,7 +132,7 @@ public final class ProxmoxClient {
   public String status() throws IOException {
     Map<String, Object> d = Json.obj(call("GET", vmPath() + "/status/current").get("data"));
     String s = Json.str(d, "status");
-    return s == null ? "unbekannt" : s;
+    return s == null ? I18n.tr("common.unknown") : s;
   }
 
   /**
@@ -160,6 +161,6 @@ public final class ProxmoxClient {
   }
 
   public String describe() {
-    return type + " " + vmid + " auf " + pveNode;
+    return I18n.tr("proxmoxclient.auf", "type", type, "vmid", vmid, "pveNode", pveNode);
   }
 }

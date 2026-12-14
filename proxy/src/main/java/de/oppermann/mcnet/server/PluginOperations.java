@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.content.PluginBrowser;
 import de.oppermann.mcnet.content.PluginPacks;
 import de.oppermann.mcnet.node.ServerFiles;
@@ -57,7 +58,7 @@ public final class PluginOperations {
       return r;
     } catch (IOException | RuntimeException e) {
       mgr.log.warn(s.name + ": Pakete nicht abgeglichen: " + e.getMessage());
-      progress.accept("Pakete nicht abgeglichen: " + e.getMessage());
+      progress.accept(I18n.tr("pluginoperations.pakete_nicht_abgeglichen", "message", e.getMessage()));
       return null;
     }
   }
@@ -67,15 +68,14 @@ public final class PluginOperations {
     ManagedServer s = mgr.require(name);
     PluginPacks pk = mgr.packs;
     if (pk == null || pk.get(packId) == null) {
-      throw new UserException("Unbekanntes Paket '" + packId + "'. Vorhanden: /mc packs");
+      throw new UserException(I18n.tr("pluginoperations.unbekanntes_paket_vorhanden_mc_packs", "packId", packId));
     }
     if (on && PluginPacks.platform(s) == null) {
-      throw new UserException(s.name + " (" + s.options.getOrDefault("jarsoftware", s.type.id())
-          + ") kann keine Plugins oder Mods laden.");
+      throw new UserException(I18n.tr("pluginoperations.kann_keine_plugins_oder_mods", "name", s.name, "orDefault", s.options.getOrDefault("jarsoftware", s.type.id())));
     }
     java.util.Set<String> set = mgr.netState.serverPacks(s.name);
     if (on ? !set.add(packId) : !set.remove(packId)) {
-      throw new UserException("Paket ist auf " + s.name + " schon " + (on ? "an." : "aus."));
+      throw new UserException(I18n.tr("pluginoperations.paket_ist_auf_schon", "name", s.name, "value", (on ? I18n.tr("common.on") : I18n.tr("common.off")) + "."));
     }
     mgr.netState.setServerPacks(s.name, set);
     return mgr.busyCall(s.name, () -> {
@@ -90,7 +90,7 @@ public final class PluginOperations {
       try {
         return PluginBrowser.search(query, s, PluginBrowser.gameVersion(s, mgr.filesOf(s)));
       } catch (IOException e) {
-        throw new UserException("Suche fehlgeschlagen: " + e.getMessage());
+        throw new UserException(I18n.tr("pluginoperations.suche_fehlgeschlagen", "message", e.getMessage()));
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw new UserException("Abgebrochen");
@@ -101,7 +101,7 @@ public final class PluginOperations {
   public CompletableFuture<String> pluginInstall(String name, String slug) {
     ManagedServer s = mgr.require(name);
     if (!slug.matches("[A-Za-z0-9_\\-]{1,64}")) {
-      throw new UserException("Ungültiger Projektname.");
+      throw new UserException(I18n.tr("pluginoperations.ungueltiger_projektname"));
     }
     return CompletableFuture.supplyAsync(() -> {
       Path stage = null;
@@ -114,7 +114,7 @@ public final class PluginOperations {
         stage = null;
         return file;
       } catch (IOException e) {
-        throw new UserException("Installation fehlgeschlagen: " + e.getMessage());
+        throw new UserException(I18n.tr("pluginoperations.installation_fehlgeschlagen", "message", e.getMessage()));
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw new UserException("Abgebrochen");
@@ -131,7 +131,7 @@ public final class PluginOperations {
     try {
       return PluginBrowser.installed(mgr.filesOf(s), s);
     } catch (IOException e) {
-      throw new UserException("Liste nicht lesbar: " + e.getMessage());
+      throw new UserException(I18n.tr("pluginoperations.liste_nicht_lesbar", "message", e.getMessage()));
     }
   }
 
@@ -140,7 +140,7 @@ public final class PluginOperations {
     try {
       return PluginBrowser.remove(mgr.filesOf(s), s, file);
     } catch (IOException e) {
-      throw new UserException("Entfernen fehlgeschlagen: " + e.getMessage());
+      throw new UserException(I18n.tr("pluginoperations.entfernen_fehlgeschlagen", "message", e.getMessage()));
     }
   }
 }

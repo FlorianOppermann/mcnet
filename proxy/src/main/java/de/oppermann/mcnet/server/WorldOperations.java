@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.util.FileUtils;
 import de.oppermann.mcnet.util.UserException;
@@ -21,7 +22,7 @@ public final class WorldOperations {
   ManagedServer requireStopped(String name) {
     ManagedServer s = mgr.require(name);
     if (s.running || mgr.isPending(s.name) || mgr.busy.contains(s.name)) {
-      throw new UserException("'" + s.name + "' muss dafür gestoppt sein: /mc stop " + s.name);
+      throw new UserException(I18n.tr("worldoperations.muss_dafuer_gestoppt_sein_mc", "name", s.name, "name2", s.name));
     }
     return s;
   }
@@ -84,7 +85,7 @@ public final class WorldOperations {
           MapInstaller.install(map, stage, progress);
           commit(s, stage);
         } else if (tpl != null && t != null && t.get(tpl) != null && t.get(tpl).withWorld()) {
-          progress.accept("Setze Welt aus Vorlage " + tpl + " ein …");
+          progress.accept(I18n.tr("worldoperations.setze_welt_aus_vorlage", "tpl", tpl));
           stage = stage(s);
           FileUtils.copyTree(t.filesDir(tpl), stage, rel -> {
             String top = rel.contains("/") ? rel.substring(0, rel.indexOf('/')) : rel;
@@ -92,19 +93,18 @@ public final class WorldOperations {
           });
           commit(s, stage);
         } else {
-          progress.accept("Welt gelöscht – beim nächsten Start wird eine neue erzeugt"
-              + (s.options.containsKey("seed") ? " (gleicher Seed)." : "."));
+          progress.accept(I18n.tr("worldoperations.welt_geloescht_beim_naechsten_start", "value", (s.options.containsKey("seed") ? I18n.tr("worldoperations.gleicher_seed") : ".")));
         }
       } catch (IOException e) {
         if (stage != null) {
           discard(s, stage);
         }
-        throw new UserException("Zurücksetzen fehlgeschlagen: " + e.getMessage());
+        throw new UserException(I18n.tr("worldoperations.zuruecksetzen_fehlgeschlagen", "message", e.getMessage()));
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw new UserException("Abgebrochen");
       }
-      mgr.emit("♻️ Welt von **" + s.name + "** wurde zurückgesetzt", null);
+      mgr.emit(I18n.shared(() -> I18n.tr("worldoperations.welt_von_wurde_zurueckgesetzt", "name", s.name)), null);
     });
   }
 
@@ -124,7 +124,7 @@ public final class WorldOperations {
         stage = null;
         mgr.recreateContainer(s, () -> s.options.put("map", u));
       } catch (IOException e) {
-        throw new UserException("Map-Wechsel fehlgeschlagen: " + e.getMessage());
+        throw new UserException(I18n.tr("worldoperations.map_wechsel_fehlgeschlagen", "message", e.getMessage()));
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw new UserException("Abgebrochen");
@@ -153,13 +153,13 @@ public final class WorldOperations {
           mgr.recreateContainer(s, () -> s.options.remove("map"));
         }
       } catch (IOException e) {
-        throw new UserException("Welt-Upload fehlgeschlagen: " + e.getMessage());
+        throw new UserException(I18n.tr("worldoperations.welt_upload_fehlgeschlagen", "message", e.getMessage()));
       } finally {
         if (stage != null) {
           discard(s, stage);
         }
       }
-      mgr.emit("🌍 **" + s.name + "** hat eine neue Welt bekommen", null);
+      mgr.emit(I18n.shared(() -> I18n.tr("worldoperations.hat_neue_welt_bekommen", "name", s.name)), null);
     });
   }
 
@@ -168,13 +168,13 @@ public final class WorldOperations {
     ManagedServer s = mgr.require(server);
     Templates t = mgr.templates;
     if (t == null) {
-      throw new UserException("Vorlagen sind nicht verfügbar.");
+      throw new UserException(I18n.tr("worldoperations.vorlagen_sind_nicht_verfuegbar"));
     }
     return CompletableFuture.runAsync(() -> {
       try {
         t.snapshot(mgr.filesOf(s), s.name, template, withWorld);
       } catch (IOException e) {
-        throw new UserException("Speichern fehlgeschlagen: " + e.getMessage());
+        throw new UserException(I18n.tr("worldoperations.speichern_fehlgeschlagen", "message", e.getMessage()));
       }
     }, mgr.executor);
   }

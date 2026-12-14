@@ -1,6 +1,8 @@
 package de.oppermann.mcnet.lobby.parkour;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
+import de.oppermann.mcnet.lobby.ui.Lang;
 import de.oppermann.mcnet.lobby.ui.Text;
 import de.oppermann.mcnet.lobby.world.LobbyObjects.Loc;
 import de.oppermann.mcnet.lobby.world.WorldObjects;
@@ -181,7 +183,7 @@ public final class Parkour {
   }
 
   public String boardText(Course c) {
-    StringBuilder b = new StringBuilder("<gold><b>🏃 Parkour: ").append(Text.esc(c.name)).append("</b></gold>\n<gray>Bestzeiten</gray>");
+    StringBuilder b = new StringBuilder(I18n.tr("parkour.parkour")).append(Text.esc(c.name)).append(I18n.tr("parkour.bestzeiten"));
     int rank = 1;
     for (Map.Entry<String, Best> e : c.top(10)) {
       String color = rank == 1 ? "yellow" : rank == 2 ? "white" : rank == 3 ? "gold" : "gray";
@@ -191,20 +193,20 @@ public final class Parkour {
       rank++;
     }
     if (c.records.isEmpty()) {
-      b.append("\n<dark_gray>noch niemand im Ziel – sei der Erste!</dark_gray>");
+      b.append(I18n.tr("parkour.noch_niemand_im_ziel_sei"));
     }
     if (!c.enabled) {
-      b.append("\n<red>(gerade geschlossen)</red>");
+      b.append(I18n.tr("parkour.gerade_geschlossen"));
     }
     return b.toString();
   }
 
   private static String pointText(Course c, Point p) {
-    String closed = c.enabled ? "" : "\n<red>(geschlossen)</red>";
+    String closed = c.enabled ? "" : I18n.tr("parkour.geschlossen");
     return switch (p.kind()) {
-      case 'S' -> "<green><b>▶ Start</b></green>\n<white>" + Text.esc(c.name) + "</white>" + closed;
-      case 'C' -> "<aqua>Checkpoint " + (p.index() + 1) + "</aqua>";
-      default -> "<gold><b>🏁 Ziel</b></gold>\n<white>" + Text.esc(c.name) + "</white>";
+      case 'S' -> I18n.tr("parkour.start", "name", Text.esc(c.name), "closed", closed);
+      case 'C' -> I18n.tr("parkour.checkpoint", "value", (p.index() + 1));
+      default -> I18n.tr("parkour.ziel", "name", Text.esc(c.name));
     };
   }
 
@@ -224,7 +226,7 @@ public final class Parkour {
     if (run != null) {
       Course c = courses.get(run.course);
       if (c == null || !c.enabled) {
-        abort(p, "Die Strecke wurde geschlossen.");
+        abort(p, I18n.tr("parkour.strecke_wurde_geschlossen"));
         return;
       }
       if (to.getY() < c.effectiveFallY() || to.getBlock().isLiquid()) {
@@ -242,7 +244,7 @@ public final class Parkour {
     Course c = courses.get(pt.course());
     if (c == null || !c.enabled) {
       if (c != null && pt.kind() == 'S') {
-        hint(p, null, "<red>Diese Strecke ist gerade geschlossen.");
+        hint(p, null, I18n.tr("parkour.diese_strecke_ist_gerade_geschlossen"));
       }
       return;
     }
@@ -268,7 +270,7 @@ public final class Parkour {
 
   void begin(Player p, Course c) {
     if (!c.complete()) {
-      p.sendRichMessage(Text.PREFIX + "<red>Die Strecke „" + Text.esc(c.name) + "“ ist noch nicht fertig (Ziel fehlt).");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("parkour.strecke_ist_noch_nicht_fertig", "name", Text.esc(c.name)));
       return;
     }
     long now = System.currentTimeMillis();
@@ -280,13 +282,10 @@ public final class Parkour {
     p.setAllowFlight(false);
     if (old == null || !restart) {
       host.giveRunItems(p);
-      p.sendRichMessage(Text.PREFIX + "<green>Parkour „<white>" + Text.esc(c.name) + "</white>“ gestartet!</green> <gray>"
-          + (c.checkpoints.isEmpty() ? "" : c.checkpoints.size() + " Checkpoints · ")
-          + "Uhr läuft. Rechtsklick auf die Gegenstände unten: Checkpoint, Neustart, Aufgeben.");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("parkour.parkour_gestartet_uhr_laeuft_rechtsklick", "name", Text.esc(c.name), "value", (c.checkpoints.isEmpty() ? "" : I18n.tr("parkour.checkpoints", "size", c.checkpoints.size()))));
       Best rec = c.record();
       if (rec != null) {
-        p.sendRichMessage(Text.PREFIX + "<gray>Rekord: <yellow>" + time(rec.ms()) + "</yellow> von " + Text.esc(rec.name())
-            + bestLine(c, p));
+        p.sendRichMessage(Text.PREFIX + I18n.tr("parkour.rekord_von", "time", time(rec.ms()), "rec", Text.esc(rec.name()), "bestLine", bestLine(c, p)));
       }
     }
     sound(p, "block.note_block.pling", 1.2f);
@@ -294,26 +293,25 @@ public final class Parkour {
 
   private String bestLine(Course c, Player p) {
     Best mine = c.records.get(p.getUniqueId().toString());
-    return mine == null ? "" : " · deine Bestzeit: <aqua>" + time(mine.ms()) + "</aqua>";
+    return mine == null ? "" : I18n.tr("parkour.deine_bestzeit", "time", time(mine.ms()));
   }
 
   private void checkpoint(Player p, Run run, Course c, int index) {
     if (run == null || !run.course.equals(c.id)) {
-      hint(p, run, "<gray>Starte erst am Start von „" + Text.esc(c.name) + "“.");
+      hint(p, run, I18n.tr("parkour.starte_erst_am_start_von", "name", Text.esc(c.name)));
       return;
     }
     if (index < run.next) {
       return; // schon erreicht
     }
     if (index > run.next) {
-      hint(p, run, "<yellow>Du hast Checkpoint " + (run.next + 1) + " ausgelassen – zurück!");
+      hint(p, run, I18n.tr("parkour.du_hast_checkpoint_ausgelassen_zurueck", "value", (run.next + 1)));
       return;
     }
     run.next = index + 1;
     run.respawn = c.checkpoints.get(index);
     long t = System.currentTimeMillis() - run.startMs;
-    p.sendRichMessage(Text.PREFIX + "<aqua>Checkpoint " + (index + 1) + "/" + c.checkpoints.size() + "</aqua> <gray>– "
-        + time(t));
+    p.sendRichMessage(Text.PREFIX + I18n.tr("parkour.checkpoint_2", "value", (index + 1), "size", c.checkpoints.size(), "time", time(t)));
     sound(p, "entity.experience_orb.pickup", 1.0f);
   }
 
@@ -322,7 +320,7 @@ public final class Parkour {
       return;
     }
     if (run.next < c.checkpoints.size()) {
-      hint(p, run, "<yellow>Erst alle Checkpoints! Dir fehlt noch Checkpoint " + (run.next + 1) + ".");
+      hint(p, run, I18n.tr("parkour.erst_alle_checkpoints_dir_fehlt", "value", (run.next + 1)));
       return;
     }
     long ms = System.currentTimeMillis() - run.startMs;
@@ -337,17 +335,14 @@ public final class Parkour {
       save();
       refreshBoard(c);
     }
-    p.sendRichMessage(Text.PREFIX + "<gold><b>🏁 Ziel!</b></gold> <white>" + time(ms) + "</white>"
-        + (run.fails > 0 ? " <gray>(" + run.fails + "× gestürzt)</gray>" : "")
-        + (personal && before != null ? " <green>Neue Bestzeit! (vorher " + time(before.ms()) + ")</green>"
-            : personal ? " <green>Erste Bestzeit!</green>" : " <gray>Bestzeit: " + time(before.ms()) + "</gray>"));
+    p.sendRichMessage(Text.PREFIX + I18n.tr("parkour.ziel_2", "time", time(ms), "value", (run.fails > 0 ? I18n.tr("parkour.gestuerzt", "fails", run.fails) : ""), "value2", (personal && before != null ? I18n.tr("parkour.neue_bestzeit_vorher", "time", time(before.ms()))
+            : personal ? I18n.tr("parkour.erste_bestzeit") : I18n.tr("parkour.bestzeit", "time", time(before.ms())))));
     sound(p, "ui.toast.challenge_complete", 1.0f);
     if (courseRecord) {
-      String text = Text.PREFIX + "<gold>🏆 <white>" + Text.esc(p.getName()) + "</white> hat einen neuen Rekord auf „"
-          + Text.esc(c.name) + "“ aufgestellt: <yellow>" + time(ms) + "</yellow>"
-          + (rec != null ? " <gray>(vorher " + time(rec.ms()) + " von " + Text.esc(rec.name()) + ")</gray>" : "");
       for (Player o : Bukkit.getOnlinePlayers()) {
-        o.sendRichMessage(text);
+        Lang.run(o, () -> o.sendRichMessage(Text.PREFIX + I18n.tr("parkour.hat_einen_neuen_rekord_auf",
+            "name", Text.esc(p.getName()), "name2", Text.esc(c.name), "time", time(ms),
+            "value", (rec != null ? I18n.tr("parkour.vorher_von", "time", time(rec.ms()), "rec", Text.esc(rec.name())) : ""))));
       }
       Map<String, Object> params = new LinkedHashMap<>();
       params.put("course", c.name);
@@ -361,7 +356,7 @@ public final class Parkour {
     run.fails++;
     Location l = (run.respawn != null ? run.respawn : c.start).toLocation();
     if (l == null) {
-      abort(p, "Die Welt der Strecke ist nicht geladen.");
+      abort(p, I18n.tr("parkour.welt_strecke_ist_nicht_geladen"));
       return;
     }
     teleport(p, l);
@@ -400,7 +395,7 @@ public final class Parkour {
     if (runs.containsKey(p.getUniqueId())) {
       end(p);
       if (reason != null) {
-        p.sendRichMessage(Text.PREFIX + "<gray>Parkour beendet: " + reason);
+        p.sendRichMessage(Text.PREFIX + I18n.tr("parkour.parkour_beendet", "reason", reason));
       }
     }
   }
@@ -418,7 +413,7 @@ public final class Parkour {
   /** Teleport von außen (Portal, /warp, Void …) beendet den Versuch. */
   public void onTeleport(Player p) {
     if (!ownTeleport.contains(p.getUniqueId()) && isRunning(p)) {
-      host.later(() -> abort(p, "du hast dich wegteleportiert."), 1L);
+      host.later(() -> abort(p, I18n.tr("parkour.du_hast_dich_wegteleportiert")), 1L);
     }
   }
 
@@ -437,7 +432,7 @@ public final class Parkour {
   public void teleportToStart(Player p, Course c) {
     Location l = c.start == null ? null : c.start.toLocation();
     if (l == null) {
-      p.sendRichMessage(Text.PREFIX + "<red>Die Strecke hat noch keinen Start.");
+      p.sendRichMessage(Text.PREFIX + I18n.tr("parkour.strecke_hat_noch_keinen_start"));
       return;
     }
     abort(p, null);
@@ -478,9 +473,7 @@ public final class Parkour {
       if (c == null || !run.player.isOnline()) {
         continue;
       }
-      run.player.sendActionBar(Text.mm("<gold>⏱ " + time(now - run.startMs) + "</gold>"
-          + (c.checkpoints.isEmpty() ? "" : " <gray>· Checkpoint " + run.next + "/" + c.checkpoints.size() + "</gray>")
-          + (run.fails > 0 ? " <dark_gray>· ✖ " + run.fails + "</dark_gray>" : "")));
+      Lang.run(run.player, () -> run.player.sendActionBar(Text.mm(I18n.tr("parkour.text_2", "time", time(now - run.startMs), "value", (c.checkpoints.isEmpty() ? "" : I18n.tr("parkour.checkpoint_3", "next", run.next, "size", c.checkpoints.size())), "value2", (run.fails > 0 ? I18n.tr("parkour.text", "fails", run.fails) : "")))));
     }
   }
 
@@ -565,8 +558,8 @@ public final class Parkour {
     Point there = points.get(key(at));
     if (there != null && !there.equals(self)) {
       Course c = courses.get(there.course());
-      throw new IllegalArgumentException("Hier liegt schon " + (there.kind() == 'S' ? "der Start" : there.kind() == 'F'
-          ? "das Ziel" : "Checkpoint " + (there.index() + 1)) + " von „" + (c == null ? "?" : c.name) + "“.");
+      throw new IllegalArgumentException(I18n.tr("parkour.hier_liegt_schon_von", "value", (there.kind() == 'S' ? I18n.tr("parkour.start_2") : there.kind() == 'F'
+          ? I18n.tr("parkour.ziel_3") : I18n.tr("parkour.checkpoint_4", "value", (there.index() + 1))), "value2", (c == null ? "?" : c.name)));
     }
   }
 
@@ -595,16 +588,16 @@ public final class Parkour {
   }
 
   private String placed(Location l, Material plate) {
-    return placePlate(l, plate) ? "" : " <yellow>(kein Platz für eine Druckplatte – der Punkt zählt trotzdem)</yellow>";
+    return placePlate(l, plate) ? "" : I18n.tr("parkour.kein_platz_fuer_druckplatte_punkt");
   }
 
   public Course create(String name, Location at) {
     if (!validName(name)) {
-      throw new IllegalArgumentException("Name: Buchstaben, Zahlen, Leerzeichen, - und _, max. 24 Zeichen.");
+      throw new IllegalArgumentException(I18n.tr("parkour.name_buchstaben_zahlen_leerzeichen_und"));
     }
     String id = idOf(name);
     if (courses.containsKey(id)) {
-      throw new IllegalArgumentException("Eine Strecke „" + name.strip() + "“ gibt es schon.");
+      throw new IllegalArgumentException(I18n.tr("parkour.strecke_gibt_es_schon", "strip", name.strip()));
     }
     Loc start = pointAt(at);
     checkFree(start, null);
@@ -627,7 +620,7 @@ public final class Parkour {
     c.start = l;
     String extra = placed(at, START_PLATE);
     changed();
-    return "Start gesetzt." + extra;
+    return I18n.tr("parkour.start_gesetzt", "extra", extra);
   }
 
   public String addCheckpoint(Course c, Location at) {
@@ -636,17 +629,17 @@ public final class Parkour {
     c.checkpoints.add(l);
     String extra = placed(at, CHECKPOINT_PLATE);
     changed();
-    return "Checkpoint " + c.checkpoints.size() + " gesetzt." + extra;
+    return I18n.tr("parkour.checkpoint_gesetzt", "size", c.checkpoints.size(), "extra", extra);
   }
 
   public String removeLastCheckpoint(Course c) {
     if (c.checkpoints.isEmpty()) {
-      throw new IllegalArgumentException("Die Strecke hat keine Checkpoints.");
+      throw new IllegalArgumentException(I18n.tr("parkour.strecke_hat_keine_checkpoints"));
     }
     Loc l = c.checkpoints.remove(c.checkpoints.size() - 1);
     removePlate(l);
     changed();
-    return "Checkpoint " + (c.checkpoints.size() + 1) + " entfernt.";
+    return I18n.tr("parkour.checkpoint_entfernt", "value", (c.checkpoints.size() + 1));
   }
 
   public String setFinish(Course c, Location at) {
@@ -658,7 +651,7 @@ public final class Parkour {
     c.finish = l;
     String extra = placed(at, FINISH_PLATE);
     changed();
-    return "Ziel gesetzt." + extra;
+    return I18n.tr("parkour.ziel_gesetzt", "extra", extra);
   }
 
   public void setBoard(Course c, Location at) {
@@ -682,7 +675,7 @@ public final class Parkour {
     if (!on) {
       for (Run r : new ArrayList<>(runs.values())) {
         if (r.course.equals(c.id)) {
-          abort(r.player, "die Strecke wurde geschlossen.");
+          abort(r.player, I18n.tr("parkour.strecke_wurde_geschlossen_2"));
         }
       }
     }
@@ -697,7 +690,7 @@ public final class Parkour {
   public void delete(Course c) {
     for (Run r : new ArrayList<>(runs.values())) {
       if (r.course.equals(c.id)) {
-        abort(r.player, "die Strecke wurde gelöscht.");
+        abort(r.player, I18n.tr("parkour.strecke_wurde_geloescht"));
       }
     }
     for (Loc l : c.points()) {

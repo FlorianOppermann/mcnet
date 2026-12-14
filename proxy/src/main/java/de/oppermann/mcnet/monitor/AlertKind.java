@@ -1,17 +1,22 @@
 package de.oppermann.mcnet.monitor;
 
+import de.oppermann.mcnet.common.I18n;
+
 public enum AlertKind {
-  LAG("lag", "Lag"),
-  CRASH("crash", "Absturz / hängt"),
-  RAM("ram", "RAM fast voll"),
-  DISK("disk", "Platte fast voll");
+  LAG("lag"),
+  CRASH("crash"),
+  RAM("ram"),
+  DISK("disk");
 
   public final String id;
-  public final String label;
 
-  AlertKind(String id, String label) {
+  AlertKind(String id) {
     this.id = id;
-    this.label = label;
+  }
+
+  /** Anzeigename in der aktuellen Sprache. */
+  public String label() {
+    return I18n.tr("alertkind." + id);
   }
 
   static AlertKind of(String id) {

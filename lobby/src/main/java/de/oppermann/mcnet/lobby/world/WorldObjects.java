@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.lobby.world;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.lobby.LobbyPlugin;
 import de.oppermann.mcnet.lobby.ui.Text;
@@ -45,7 +46,7 @@ public final class WorldObjects {
   private volatile Map<String, Map<String, Object>> status = Map.of();
 
   /** Text der Bestenliste (von Velocity, jede Minute neu). */
-  private volatile String boardText = "<gold><b>Bestenliste</b></gold>\n<dark_gray>…</dark_gray>";
+  private volatile String boardText = I18n.tr("worldobjects.bestenliste");
 
   private int statusCalls;
 
@@ -106,8 +107,8 @@ public final class WorldObjects {
   }
 
   public static String boardText(String title, List<Object> top) {
-    StringBuilder b = new StringBuilder("<gold><b>⭐ Bestenliste ⭐</b></gold>\n<gray>")
-        .append(title == null ? "Spielzeit im Netzwerk" : Text.esc(title)).append("</gray>");
+    StringBuilder b = new StringBuilder(I18n.tr("worldobjects.bestenliste_2"))
+        .append(title == null ? I18n.tr("worldobjects.spielzeit_im_netzwerk") : Text.esc(title)).append("</gray>");
     int rank = 1;
     for (Object o : top) {
       Map<String, Object> e = Json.obj(o);
@@ -118,7 +119,7 @@ public final class WorldObjects {
       rank++;
     }
     if (top.isEmpty()) {
-      b.append("\n<dark_gray>noch keine Daten</dark_gray>");
+      b.append(I18n.tr("worldobjects.noch_keine_daten"));
     }
     return b.toString();
   }
@@ -187,7 +188,8 @@ public final class WorldObjects {
       return; // Plugin-Messages brauchen einen Spieler als "Leitung"
     }
     Player carrier = online.iterator().next();
-    plugin.bridge().request(carrier, "servers", null, d -> {
+    // Hologramme und Scoreboard sehen alle gleich: Netzwerk-Standardsprache, nicht die des "carrier"
+    plugin.bridge().request(carrier, "servers", null, d -> I18n.run(I18n.defaultLanguage(), () -> {
       Map<String, Map<String, Object>> m = new HashMap<>();
       for (Object o : Json.arr(d.get("servers"))) {
         Map<String, Object> s = Json.obj(o);
@@ -196,12 +198,12 @@ public final class WorldObjects {
       status = m;
       plugin.hud().update(d);
       maintain();
-    });
+    }));
     if (!data.boards.isEmpty() && statusCalls++ % 12 == 0) { // etwa jede Minute
-      plugin.bridge().request(carrier, "stats", null, d -> {
+      plugin.bridge().request(carrier, "stats", null, d -> I18n.run(I18n.defaultLanguage(), () -> {
         boardText = boardText(d.get("title") == null ? null : String.valueOf(d.get("title")), Json.arr(d.get("top")));
         maintain();
-      });
+      }));
     }
   }
 
@@ -217,22 +219,22 @@ public final class WorldObjects {
     String st = String.valueOf(s.get("status"));
     Object players = s.getOrDefault("players", 0);
     b.append('\n').append(switch (st) {
-      case "running" -> "<green>● läuft</green> <gray>· " + players + " Spieler</gray>";
-      case "starting" -> "<yellow>◐ startet …</yellow>";
-      case "busy" -> "<gold>◑ wird gestoppt</gold>";
-      default -> "<gray>○ schläft – Klick weckt ihn</gray>";
+      case "running" -> I18n.tr("worldobjects.laeuft_spieler", "players", players);
+      case "starting" -> I18n.tr("worldobjects.startet");
+      case "busy" -> I18n.tr("worldobjects.wird_gestoppt");
+      default -> I18n.tr("worldobjects.schlaeft_klick_weckt_ihn");
     });
     if (s.get("maintenance") != null) {
       Map<String, Object> m = Json.obj(s.get("maintenance"));
-      b.append("\n<red>⚠ Wartung ").append(Text.esc(String.valueOf(m.get("untilText")))).append("</red>");
+      b.append(I18n.tr("worldobjects.wartung")).append(Text.esc(String.valueOf(m.get("untilText")))).append("</red>");
     }
     if (s.containsKey("directOnly")) {
       b.append("\n<yellow>").append(Text.esc(String.valueOf(s.get("software"))))
-          .append("</yellow> <gray>– direkt: ").append(Text.esc(String.valueOf(s.get("direct")))).append("</gray>");
+          .append(I18n.tr("worldobjects.direkt")).append(Text.esc(String.valueOf(s.get("direct")))).append("</gray>");
     } else if (s.containsKey("modded")) {
-      b.append("\n<yellow>").append(s.containsKey("pack") ? "Modpack" : "Mod-Server")
+      b.append("\n<yellow>").append(s.containsKey("pack") ? I18n.tr("worldobjects.modpack") : I18n.tr("worldobjects.mod_server"))
           .append("</yellow> <gray>(").append(s.get("loader")).append(' ')
-          .append(s.get("version")).append(") – eigener Client nötig</gray>");
+          .append(s.get("version")).append(I18n.tr("worldobjects.eigener_client_noetig"));
     } else {
       b.append("\n<gray>").append(s.get("type")).append(' ').append(s.get("version"))
           .append("</gray>");
@@ -315,7 +317,7 @@ public final class WorldObjects {
       Loc w = data.warps.get(t.name());
       Location l = w == null ? null : w.toLocation();
       if (l == null) {
-        p.sendRichMessage(Text.PREFIX + "<red>Den Ort '" + Text.esc(t.name()) + "' gibt es nicht mehr.");
+        p.sendRichMessage(Text.PREFIX + I18n.tr("worldobjects.den_ort_gibt_es_nicht", "t", Text.esc(t.name())));
         return;
       }
       p.setFallDistance(0f);
@@ -371,7 +373,7 @@ public final class WorldObjects {
 
   public String createPortal(Location a, Location b, Target target) {
     if (!a.getWorld().getName().equals(b.getWorld().getName())) {
-      throw new IllegalArgumentException("Beide Ecken müssen in derselben Welt liegen.");
+      throw new IllegalArgumentException(I18n.tr("worldobjects.beide_ecken_muessen_in_derselben"));
     }
     Portal p = new Portal();
     p.id = data.newId("portal");
@@ -385,7 +387,7 @@ public final class WorldObjects {
     long volume = (long) (Math.abs(p.x1 - p.x2) + 1) * (Math.abs(p.y1 - p.y2) + 1)
         * (Math.abs(p.z1 - p.z2) + 1);
     if (volume > 2000) {
-      throw new IllegalArgumentException("Der Bereich ist zu groß (" + volume + " Blöcke, max. 2000).");
+      throw new IllegalArgumentException(I18n.tr("worldobjects.bereich_ist_zu_gross_bloecke", "volume", volume));
     }
     p.target = target;
     data.portals.put(p.id, p);

@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.util.UserException;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -20,17 +21,16 @@ public final class MinecraftVersions {
       return "LATEST";
     }
     if (!v.matches("[0-9A-Za-z.\\-]{1,32}")) {
-      throw new UserException("Ungültige Version: " + v);
+      throw new UserException(I18n.tr("minecraftversions.ungueltige_version", "v", v));
     }
     int[] p = parse(v);
     if (p != null && p[0] == 1 && p[1] >= 22) {
       // Seit 2026 zählt Minecraft nach Jahr: 26.1, 26.2, 26.3 … – "1.26.3" gibt es nicht
       String hint = p[1] >= 26 ? p[1] + "." + Math.max(1, p[2]) : "26.3";
-      throw new UserException("Version " + v + " gibt es nicht. Meintest du " + hint
-          + "? (Seit 2026 ohne \"1.\" davor, oder einfach latest)");
+      throw new UserException(I18n.tr("minecraftversions.version_gibt_es_nicht_meintest", "v", v, "hint", hint));
     }
     if (p != null && p[0] >= 2 && p[0] <= 25) {
-      throw new UserException("Version " + v + " gibt es nicht. Beispiele: 26.3, 1.21.4, latest");
+      throw new UserException(I18n.tr("minecraftversions.version_gibt_es_nicht_beispiele", "v", v));
     }
     return v;
   }
@@ -94,7 +94,7 @@ public final class MinecraftVersions {
   public static int parseRamMb(String ram) {
     Matcher m = RAM.matcher(ram.trim());
     if (!m.matches()) {
-      throw new UserException("RAM-Angabe ungültig: " + ram + " (Beispiele: 2G, 1536M)");
+      throw new UserException(I18n.tr("minecraftversions.ram_angabe_ungueltig_beispiele_2g", "ram", ram));
     }
     int n = Integer.parseInt(m.group(1));
     return m.group(2).toLowerCase(Locale.ROOT).equals("g") ? n * 1024 : n;

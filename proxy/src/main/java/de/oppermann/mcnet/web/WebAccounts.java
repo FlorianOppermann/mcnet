@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.web;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
@@ -45,6 +46,8 @@ public final class WebAccounts {
   private final Map<String, Session> sessions = new ConcurrentHashMap<>();
   /** Fehlversuche pro Schlüssel (IP oder Name): [Anzahl, Fensterbeginn]. */
   private final Map<String, long[]> failures = new ConcurrentHashMap<>();
+  /** Gewählte Dashboard-Sprache pro Konto (fehlt = Browsersprache). */
+  private final Map<String, String> languages = new ConcurrentHashMap<>();
 
   public WebAccounts(Path file) {
     this.file = file;
@@ -67,8 +70,9 @@ public final class WebAccounts {
           accounts.put(key(a.name()), a);
         }
       }
+      Json.obj(root.get("languages")).forEach((k, v) -> languages.put(k, String.valueOf(v)));
     } catch (IOException | RuntimeException e) {
-      throw new IllegalStateException("web-accounts.json nicht lesbar: " + e.getMessage(), e);
+      throw new IllegalStateException(I18n.tr("webaccounts.web_accounts_json_nicht_lesbar", "message", e.getMessage()), e);
     }
   }
 
@@ -89,11 +93,30 @@ public final class WebAccounts {
     try {
       Files.createDirectories(file.getParent());
       Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-      Files.writeString(tmp, Json.write(Map.of("accounts", list)), StandardCharsets.UTF_8);
+      Map<String, Object> root = new LinkedHashMap<>();
+      root.put("accounts", list);
+      if (!languages.isEmpty()) {
+        root.put("languages", new java.util.TreeMap<>(languages));
+      }
+      Files.writeString(tmp, Json.write(root), StandardCharsets.UTF_8);
       Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     } catch (IOException e) {
-      throw new UserException("Konten konnten nicht gespeichert werden: " + e.getMessage());
+      throw new UserException(I18n.tr("webaccounts.konten_konnten_nicht_gespeichert_werden", "message", e.getMessage()));
     }
+  }
+
+  /** Dashboard-Sprache dieses Kontos, null = automatisch (Browser). */
+  public String language(String name) {
+    return name == null ? null : languages.get(key(name));
+  }
+
+  public void setLanguage(String name, String lang) {
+    if (lang == null) {
+      languages.remove(key(name));
+    } else {
+      languages.put(key(name), lang);
+    }
+    save();
   }
 
   static String key(String name) {
@@ -126,7 +149,7 @@ public final class WebAccounts {
     }
     Map.Entry<String, Long> e = codes.remove(c);
     if (e == null || e.getValue() < System.currentTimeMillis()) {
-      throw new UserException("Code ungültig oder abgelaufen – im Spiel /mc web eingeben.");
+      throw new UserException(I18n.tr("webaccounts.code_ungueltig_oder_abgelaufen_im"));
     }
     checkPassword(password);
     String salt = b64(randomBytes(16));
@@ -140,10 +163,10 @@ public final class WebAccounts {
 
   static void checkPassword(String password) {
     if (password == null || password.length() < 8) {
-      throw new UserException("Passwort: mindestens 8 Zeichen.");
+      throw new UserException(I18n.tr("webaccounts.passwort_mindestens_8_zeichen"));
     }
     if (password.length() > 200) {
-      throw new UserException("Passwort zu lang.");
+      throw new UserException(I18n.tr("webaccounts.passwort_zu_lang"));
     }
   }
 
@@ -177,7 +200,7 @@ public final class WebAccounts {
     if (!ok) {
       fail("ip:" + ip);
       fail("name:" + key(n));
-      throw new UserException("Name oder Passwort falsch.");
+      throw new UserException(I18n.tr("webaccounts.name_oder_passwort_falsch"));
     }
     failures.remove("name:" + key(n));
     return newSession(a.name());
@@ -215,7 +238,7 @@ public final class WebAccounts {
   private void throttle(String k) {
     long[] f = failures.get(k);
     if (f != null && System.currentTimeMillis() - f[1] < 10 * 60_000L && f[0] >= 10) {
-      throw new UserException("Zu viele Fehlversuche – bitte 10 Minuten warten.");
+      throw new UserException(I18n.tr("webaccounts.zu_viele_fehlversuche_bitte_10"));
     }
   }
 

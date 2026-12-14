@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.stats;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.map.LiveMap;
 import de.oppermann.mcnet.node.ServerFiles;
@@ -548,7 +549,7 @@ public final class GameStats {
     for (Row r : top(id, null, weekly, 10)) {
       top.add(Map.of("name", r.name(), "seconds", r.value(), "text", r.text()));
     }
-    return Map.of("title", m.label() + (weekly ? " – diese Woche" : " im Netzwerk"), "top", top);
+    return Map.of("title", m.label() + (weekly ? I18n.tr("gamestats.diese_woche") : I18n.tr("gamestats.im_netzwerk")), "top", top);
   }
 
   // ================================================================ Web

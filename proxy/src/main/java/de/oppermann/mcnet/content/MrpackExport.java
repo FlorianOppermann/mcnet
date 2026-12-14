@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.content;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.util.UserException;
@@ -41,7 +42,7 @@ public final class MrpackExport {
   /** Baut das .mrpack nach Modrinth-Format (Mods als Links, Configs als overrides). */
   byte[] mrpack(ModpackCreator.Manifest m) throws IOException {
     if (m.version == 0) {
-      throw new UserException("Erst „Übernehmen“, dann gibt es das Client-Pack.");
+      throw new UserException(I18n.tr("mrpackexport.erst_uebernehmen_dann_gibt_es"));
     }
     List<Object> files = new ArrayList<>();
     for (ModpackCreator.Entry e : m.entries.values()) {
@@ -72,7 +73,7 @@ public final class MrpackExport {
     index.put("game", "minecraft");
     index.put("versionId", String.valueOf(m.version));
     index.put("name", m.name == null ? m.server : m.name);
-    index.put("summary", "Client-Pack für " + m.server + " (mcnet)");
+    index.put("summary", I18n.tr("mrpackexport.client_pack_fuer_mcnet", "server", m.server));
     index.put("files", files);
     index.put("dependencies", deps);
     ByteArrayOutputStream bo = new ByteArrayOutputStream();
@@ -96,7 +97,7 @@ public final class MrpackExport {
   public WebResponse serve(String path) {
     Matcher x = Pattern.compile("/pack/([a-f0-9]{32})/[^/]{1,120}").matcher(path);
     if (!x.matches()) {
-      return WebResponse.error(404, "Nicht gefunden");
+      return WebResponse.error(404, I18n.tr("mrpackexport.nicht_gefunden"));
     }
     for (ManagedServer s : modpackCreator.mgr.all()) {
       try {
@@ -116,6 +117,6 @@ public final class MrpackExport {
         modpackCreator.log.warn("Modpack von " + s.name + " nicht lieferbar: " + e.getMessage());
       }
     }
-    return WebResponse.error(404, "Nicht gefunden");
+    return WebResponse.error(404, I18n.tr("mrpackexport.nicht_gefunden"));
   }
 }

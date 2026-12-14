@@ -3,6 +3,7 @@ package de.oppermann.mcnet.command;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.map.LiveMap;
 import de.oppermann.mcnet.server.ServerManager;
@@ -43,7 +44,7 @@ public final class StatsCommands {
   void statsCmd(CommandSource src, String[] a) {
     PlaytimeStats st = mc.stats;
     if (st == null) {
-      throw new UserException("Statistik ist nicht verfügbar.");
+      throw new UserException(I18n.tr("statscommands.statistik_ist_nicht_verfuegbar"));
     }
     GameStats gs = mgr.gameStats();
     List<String> l = new ArrayList<>();
@@ -53,21 +54,19 @@ public final class StatsCommands {
         return;
       }
       if (a.length < 3) {
-        throw new UserException("Benutzung: /mc stats public on|off – Statistik-Seite ist "
-            + (gs.publicPage() ? "an" : "aus"));
+        throw new UserException(I18n.tr("statscommands.benutzung_mc_stats_public_on", "value", (gs.publicPage() ? I18n.tr("common.on") : I18n.tr("common.off"))));
       }
       boolean on = a[2].equalsIgnoreCase("on") || a[2].equalsIgnoreCase("an");
       gs.setPublicPage(on);
       gs.save();
       mc.audit(src, "stats", "public", on ? "on" : "off");
       String u = statsUrl();
-      src.sendRichMessage(Msg.ok("Öffentliche Statistik-Seite ist jetzt " + (on ? "an" : "aus") + "."
-          + (on && u != null ? " <click:open_url:'" + u + "'><aqua><u>" + Msg.esc(u) + "</u></aqua></click>" : "")));
+      src.sendRichMessage(Msg.ok(I18n.tr("statscommands.oeffentliche_statistik_seite_ist_jetzt", "value", (on ? I18n.tr("common.on") : I18n.tr("common.off")), "value2", (on && u != null ? I18n.tr("statscommands.text", "u", u, "u2", Msg.esc(u)) : ""))));
       return;
     }
     if (first.equals("top") || first.equals("rang") || first.equals("bestenliste")) {
       if (gs == null) {
-        throw new UserException("Spielerstatistik ist nicht verfügbar.");
+        throw new UserException(I18n.tr("statscommands.spielerstatistik_ist_nicht_verfuegbar"));
       }
       String metric = Metrics.alias(a.length > 2 ? a[2] : "spielzeit");
       String server = null;
@@ -81,19 +80,19 @@ public final class StatsCommands {
         } else if (mgr.get(a[i]) != null || gs.servers().contains(a[i])) {
           server = a[i];
         } else {
-          throw new UserException("Unbekannter Server '" + a[i] + "'. Benutzung: /mc stats top <wert> [server] [woche]");
+          throw new UserException(I18n.tr("statscommands.unbekannter_server_benutzung_mc_stats", "value", a[i]));
         }
       }
       Metric m = Metrics.metric(metric);
-      l.add("<gold>" + m.label() + "</gold> <gray>· " + (server == null ? "Netzwerk" : Msg.esc(server))
-          + " · " + (weekly ? "diese Woche" : "gesamt") + "</gray>");
+      l.add("<gold>" + m.label() + "</gold> <gray>· " + (server == null ? I18n.tr("common.network") : Msg.esc(server))
+          + " · " + (weekly ? I18n.tr("statscommands.diese_woche") : I18n.tr("common.total")) + "</gray>");
       List<GameStats.Row> rows = gs.top(metric, server, weekly, 10);
       int rank = 1;
       for (GameStats.Row r : rows) {
         l.add(" <yellow>" + rank++ + ".</yellow> <white>" + Msg.esc(r.name()) + "</white> <gray>" + r.text() + "</gray>");
       }
       if (rows.isEmpty()) {
-        l.add(" <gray>Noch keine Daten.</gray>");
+        l.add(I18n.tr("statscommands.noch_keine_daten"));
       }
       CommandSupport.send(src, l);
       return;
@@ -102,9 +101,9 @@ public final class StatsCommands {
     if (who != null && gs != null) {
       Map<String, Object> prof = gs.profile(who);
       if (prof == null) {
-        l.add(Msg.info("Für " + Msg.esc(who) + " gibt es noch keine Statistik."));
+        l.add(Msg.info(I18n.tr("statscommands.fuer_gibt_es_noch_keine", "who", Msg.esc(who))));
       } else {
-        l.add("<gold>" + Msg.esc(String.valueOf(prof.get("name"))) + "</gold> <gray>· gesamt (Platz) · diese Woche</gray>");
+        l.add(I18n.tr("statscommands.gesamt_platz_diese_woche", "prof", Msg.esc(String.valueOf(prof.get("name")))));
         for (Object o : Json.arr(prof.get("metrics"))) {
           Map<String, Object> e = Json.obj(o);
           if (!(e.get("total") instanceof Number t) || t.longValue() <= 0) {
@@ -119,21 +118,21 @@ public final class StatsCommands {
       }
     } else if (who != null) {
       PlaytimeStats.PlayerStat ps = st.player(who);
-      l.add(ps == null ? Msg.info("Für " + Msg.esc(who) + " gibt es noch keine Statistik.")
-          : "<gold>" + Msg.esc(ps.name) + "</gold> <gray>· gespielt:</gray> <white>" + PlaytimeStats.duration(ps.total) + "</white>");
+      l.add(ps == null ? Msg.info(I18n.tr("statscommands.fuer_gibt_es_noch_keine", "who", Msg.esc(who)))
+          : I18n.tr("statscommands.gespielt", "name", Msg.esc(ps.name), "total", PlaytimeStats.duration(ps.total)));
     }
     if (a.length <= 1) {
-      l.add("<gold>Bestenliste</gold> <gray>(Spielzeit)</gray>");
+      l.add(I18n.tr("statscommands.bestenliste_spielzeit"));
       int rank = 1;
       for (Map.Entry<String, Long> e : st.top(5)) {
         l.add(" <yellow>" + rank++ + ".</yellow> <white>" + Msg.esc(e.getKey()) + "</white> <gray>"
             + PlaytimeStats.duration(e.getValue()) + "</gray>");
       }
-      l.add("<gray>Mehr: /stats top <wert> [server] [woche] – Werte: " + String.join(", ", Metrics.ALIASES) + "</gray>");
+      l.add(I18n.tr("statscommands.mehr_stats_top_server_woche", "join", String.join(", ", Metrics.ALIASES)));
     }
     String u = statsUrl();
     if (u != null) {
-      l.add("<gray>Alle Ranglisten:</gray> <click:open_url:'" + u + "'><aqua><u>" + Msg.esc(u) + "</u></aqua></click>");
+      l.add(I18n.tr("statscommands.alle_ranglisten", "u", u, "u2", Msg.esc(u)));
     }
     CommandSupport.send(src, l);
   }

@@ -43,6 +43,8 @@ services:
       MCNET_DYNAMIC_HEAP: ${MCNET_DYNAMIC_HEAP:-true}
       # Ports für eigene Server-Jars ohne Proxy-Unterstützung (Vanilla, Spigot, Forge …)
       MCNET_DIRECT_PORTS: ${MCNET_DIRECT_PORTS:-25600-25619}
+      # Standardsprache (de, en) für Discord, Ereignisse, Warnungen und Spieler ohne eigene Wahl
+      MCNET_LANGUAGE: ${MCNET_LANGUAGE:-de}
       MCNET_WEB_PORT: 8080
       MCNET_WEB_URL: ${MCNET_WEB_URL:-}
       # optional: eigener CurseForge-API-Key → Update-Hinweise auch für CurseForge-Modpacks

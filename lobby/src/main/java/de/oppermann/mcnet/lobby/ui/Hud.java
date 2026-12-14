@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.lobby.ui;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import java.util.ArrayList;
@@ -19,12 +20,13 @@ public final class Hud {
   private Scoreboard board;
   private Objective objective;
   private int lastLines;
-  private String header = "<aqua><b>mcnet</b></aqua>";
-  private String footer = "<gray>Kompass oder /menu · /find \\<spieler></gray>";
+  private static final String BRAND = "<aqua><b>mcnet</b></aqua>"; // i18n-ignore (Markenname)
+  private Object online;
+  private Object shown;
 
   public void init() {
     board = Bukkit.getScoreboardManager().getNewScoreboard();
-    objective = board.registerNewObjective("mcnet", Criteria.DUMMY, Text.mm("<aqua><b>mcnet</b>"));
+    objective = board.registerNewObjective("mcnet", Criteria.DUMMY, Text.mm("<aqua><b>mcnet</b>")); // i18n-ignore
     objective.setDisplaySlot(DisplaySlot.SIDEBAR);
     objective.numberFormat(NumberFormat.blank());
   }
@@ -33,7 +35,7 @@ public final class Hud {
     if (board != null) {
       p.setScoreboard(board);
     }
-    p.sendPlayerListHeaderAndFooter(Text.mm(header), Text.mm(footer));
+    tabList(p);
   }
 
   /** Mit den Daten der "servers"-Antwort von Velocity aktualisieren. */
@@ -43,9 +45,9 @@ public final class Hud {
     }
     Object online = data.getOrDefault("online", 0);
     List<String> lines = new ArrayList<>();
-    lines.add("<gray>Online: <white>" + online);
+    lines.add(I18n.tr("hud.online", "online", online));
     lines.add("");
-    lines.add("<gold>Server");
+    lines.add(I18n.tr("hud.server"));
     int shown = 0;
     int sleeping = 0;
     for (Object o : Json.arr(data.get("servers"))) {
@@ -62,17 +64,17 @@ public final class Hud {
       }
     }
     if (shown == 0) {
-      lines.add("<dark_gray>gerade keiner an");
+      lines.add(I18n.tr("hud.gerade_keiner_an"));
     }
     if (sleeping > 0) {
       lines.add("<dark_gray>+ " + sleeping + " schlafend");
     }
     if (data.get("hostFreeMb") instanceof Number n) {
       lines.add(" ");
-      lines.add(String.format(java.util.Locale.GERMANY, "<gray>RAM frei: <white>%.1f GB", n.doubleValue() / 1024));
+      lines.add(String.format(I18n.locale(), I18n.tr("hud.ram_frei_1f_gb"), n.doubleValue() / 1024));
     }
     lines.add("  ");
-    lines.add("<aqua>/menu");
+    lines.add(I18n.tr("hud.menu"));
     for (int i = 0; i < lines.size(); i++) {
       Score sc = objective.getScore("l" + i);
       sc.setScore(lines.size() - i);
@@ -82,9 +84,17 @@ public final class Hud {
       board.resetScores("l" + i);
     }
     lastLines = lines.size();
-    header = "<aqua><b>mcnet</b></aqua>\n<gray>" + online + " Spieler im Netzwerk · " + shown + " Server laufen";
+    this.online = online;
+    this.shown = shown;
     for (Player p : Bukkit.getOnlinePlayers()) {
-      p.sendPlayerListHeaderAndFooter(Text.mm(header), Text.mm(footer));
+      tabList(p);
     }
+  }
+
+  /** Kopf und Fuß der Tab-Liste – pro Spieler in seiner Sprache. */
+  private void tabList(Player p) {
+    Lang.run(p, () -> p.sendPlayerListHeaderAndFooter(
+        Text.mm(online == null ? BRAND : I18n.tr("hud.mcnet_spieler_im_netzwerk_server", "online", online, "shown", shown)),
+        Text.mm(I18n.tr("hud.kompass_oder_menu_find"))));
   }
 }

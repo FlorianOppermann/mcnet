@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.util;
 
+import de.oppermann.mcnet.common.I18n;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,7 +41,7 @@ public final class Tar {
       header(name, size, '0', 0644);
       long n = data.transferTo(out);
       if (n != size) {
-        throw new IOException("Größe von " + name + " hat sich geändert (" + n + " statt " + size + ")");
+        throw new IOException(I18n.tr("tar.groesse_von_hat_sich_geaendert", "name", name, "n", n, "size", size));
       }
       pad(size);
     }
@@ -233,7 +234,7 @@ public final class Tar {
       }
       Path p = root.resolve(n).normalize();
       if (!p.startsWith(root)) {
-        throw new IOException("Unsicherer Pfad im Archiv: " + e.name());
+        throw new IOException(I18n.tr("tar.unsicherer_pfad_im_archiv", "e", e.name()));
       }
       if (e.dir()) {
         Files.createDirectories(p);

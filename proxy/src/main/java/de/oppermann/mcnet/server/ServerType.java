@@ -1,28 +1,32 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.util.UserException;
 import java.util.Locale;
 
 /** Server-Software, die hinter Velocity mit Modern Forwarding funktioniert. */
 public enum ServerType {
-  PAPER("PAPER", "Paper – Plugins, gute Performance", 1, 13),
-  PURPUR("PURPUR", "Purpur – Paper mit mehr Einstellungen", 1, 14),
-  FABRIC("FABRIC", "Fabric – Mods (fabric-api + FabricProxy-Lite automatisch)", 1, 16),
-  MODPACK("", "Modpack von CurseForge/Modrinth – pack=…, loader=…, Version nötig", 1, 13),
-  NEOFORGE("NEOFORGE", "NeoForge mit eigenen Mods / übernommener Server (Version nötig)", 1, 20),
-  FORGE("FORGE", "Forge mit eigenen Mods / übernommener Server (Version nötig)", 1, 13),
-  CUSTOM("CUSTOM", "Eigene Server-Jar – im Dashboard hochladen oder jar=https://…", 1, 8);
+  PAPER("PAPER", 1, 13),
+  PURPUR("PURPUR", 1, 14),
+  FABRIC("FABRIC", 1, 16),
+  MODPACK("", 1, 13),
+  NEOFORGE("NEOFORGE", 1, 20),
+  FORGE("FORGE", 1, 13),
+  CUSTOM("CUSTOM", 1, 8);
 
   final String itzgType;
-  public final String description;
   public final int minMajor;
   public final int minMinor;
 
-  ServerType(String itzgType, String description, int minMajor, int minMinor) {
+  ServerType(String itzgType, int minMajor, int minMinor) {
     this.itzgType = itzgType;
-    this.description = description;
     this.minMajor = minMajor;
     this.minMinor = minMinor;
+  }
+
+  /** Kurzbeschreibung in der aktuellen Sprache. */
+  public String description() {
+    return I18n.tr("servertype." + id());
   }
 
   /** Server, für die Spieler einen Mod-Client brauchen (Proxy-Mod, Direktadresse). */
@@ -49,6 +53,6 @@ public enum ServerType {
         return t;
       }
     }
-    throw new UserException("Unbekannter Typ '" + s + "'. Möglich: paper, purpur, fabric, vanilla, modpack, neoforge, forge, custom");
+    throw new UserException(I18n.tr("servertype.unbekannter_typ_moeglich_paper_purpur", "s", s));
   }
 }

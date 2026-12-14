@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.moderation;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -532,19 +533,19 @@ public final class ModerationStore {
   public static String formatDuration(long ms) {
     long min = Math.max(1, Math.round(ms / 60_000.0));
     if (min < 60) {
-      return min + " Min.";
+      return I18n.tr("moderationstore.min", "min", min);
     }
     long h = Math.round(min / 60.0);
     if (h < 24 || (h < 48 && h % 24 != 0)) {
       return h + " Std.";
     }
     long d = Math.round(h / 24.0);
-    return d + (d == 1 ? " Tag" : " Tage");
+    return d + (d == 1 ? I18n.tr("moderationstore.tag") : I18n.tr("moderationstore.tage"));
   }
 
   /** "dauerhaft" oder "noch 2 Std.". */
   public static String remaining(Punishment p, long now) {
-    return p.permanent() ? "dauerhaft" : "noch " + formatDuration(p.until - now);
+    return p.permanent() ? I18n.tr("common.permanent") : I18n.tr("moderationstore.noch", "formatDuration", formatDuration(p.until - now));
   }
 
   public static String typeLabel(String type) {

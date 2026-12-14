@@ -1,6 +1,7 @@
 package de.oppermann.mcnet.map;
 
 import com.velocitypowered.api.proxy.Player;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.ServerManager;
@@ -405,7 +406,7 @@ public final class LiveMap {
    */
   byte[] tile(ManagedServer s, Dim d, int zoom, int x, int z, long waitMs) throws IOException, TimeoutException {
     if (zoom > 0 || zoom < MIN_ZOOM) {
-      throw new UserException("Zoom außerhalb");
+      throw new UserException(I18n.tr("livemap.zoom_ausserhalb"));
     }
     Map<Long, Long> regions = regions(s, d);
     long version = coverVersion(regions, zoom, x, z);
@@ -420,7 +421,7 @@ public final class LiveMap {
     CompletableFuture<byte[]> f = inflight.get(k);
     if (f == null) {
       if (queued.get() >= MAX_QUEUE) {
-        throw new TimeoutException("Karte ist gerade ausgelastet");
+        throw new TimeoutException(I18n.tr("livemap.karte_ist_gerade_ausgelastet"));
       }
       CompletableFuture<byte[]> nf = new CompletableFuture<>();
       f = inflight.putIfAbsent(k, nf);
@@ -447,7 +448,7 @@ public final class LiveMap {
       throw new TimeoutException("abgebrochen");
     } catch (java.util.concurrent.ExecutionException e) {
       Throwable c = e.getCause();
-      throw c instanceof IOException io ? io : new IOException(c == null ? "Fehler" : c.getMessage());
+      throw c instanceof IOException io ? io : new IOException(c == null ? I18n.tr("common.error") : c.getMessage());
     }
   }
 
@@ -524,14 +525,14 @@ public final class LiveMap {
   public List<String> diagnose(ManagedServer s) {
     List<String> out = new ArrayList<>();
     refresh(s.name);
-    out.add("Knoten " + s.node + (mgr.access().nodeAwake(s) ? " erreichbar" : " schläft") + " · Server " + (s.running ? "läuft" : "aus"));
+    out.add(I18n.tr("livemap.knoten_server", "node", s.node, "value", (mgr.access().nodeAwake(s) ? I18n.tr("livemap.erreichbar") : I18n.tr("livemap.schlaeft")), "value2", (s.running ? I18n.tr("livemap.laeuft") : I18n.tr("livemap.aus"))));
     List<Dim> ds = dims(s);
     if (ds.isEmpty()) {
-      out.add("Keine Welt mit Region-Dateien gefunden (level-name, world/region …).");
+      out.add(I18n.tr("livemap.keine_welt_mit_region_dateien"));
     }
     for (Dim d : ds) {
       Map<Long, Long> regions = regions(s, d);
-      String line = d.label() + " (" + d.dir() + "): " + regions.size() + " Regionen";
+      String line = I18n.tr("livemap.regionen", "d", d.label(), "dir", d.dir(), "size", regions.size());
       long newest = regions.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(Long.MIN_VALUE);
       if (newest != Long.MIN_VALUE && d.dir() != null && mgr.access().nodeAwake(s)) {
         int x = (int) (newest >> 32);
@@ -542,17 +543,14 @@ public final class LiveMap {
               byte[] mca = mgr.filesOf(s).read(s.name + "/" + d.dir() + "/r." + x + "." + z + ".mca", MAX_REGION_BYTES);
               long t0 = System.nanoTime();
               RegionRenderer.Result r = RegionRenderer.renderRegion(mca, d.kind());
-              return " · Probe r." + x + "." + z + " (" + (mca == null ? 0 : mca.length / 1024) + " KB): " + r.chunks()
-                  + " gemalt, " + r.parsed() + " gelesen, " + r.skippedOld() + " zu alt, " + r.errors() + " Fehler, DataVersion "
-                  + r.dataVersion() + ", " + (System.nanoTime() - t0) / 1_000_000 + " ms"
-                  + (r.skipped().isEmpty() ? "" : " · übersprungen: " + r.skippedText());
+              return I18n.tr("livemap.probe_r_kb_gemalt_gelesen", "x", x, "z", z, "value", (mca == null ? 0 : mca.length / 1024), "chunks", r.chunks(), "parsed", r.parsed(), "skippedOld", r.skippedOld(), "errors", r.errors(), "dataVersion", r.dataVersion(), "value2", (System.nanoTime() - t0) / 1_000_000, "value3", (r.skipped().isEmpty() ? "" : I18n.tr("livemap.uebersprungen", "skippedText", r.skippedText())));
             } catch (IOException e) {
-              return " · Probe fehlgeschlagen: " + e.getMessage();
+              return I18n.tr("livemap.probe_fehlgeschlagen", "message", e.getMessage());
             }
           }, render);
           line += f.get(2, TimeUnit.MINUTES);
         } catch (Exception e) {
-          line += " · Probe abgebrochen: " + e.getMessage();
+          line += I18n.tr("livemap.probe_abgebrochen", "message", e.getMessage());
         }
       }
       out.add(line);
@@ -563,7 +561,7 @@ public final class LiveMap {
     } catch (IOException e) {
       // egal
     }
-    out.add("Kacheln im Zwischenspeicher: " + cached + " · Warteschlange: " + queued.get());
+    out.add(I18n.tr("livemap.kacheln_im_zwischenspeicher_warteschlange", "cached", cached, "queued", queued.get()));
     return out;
   }
 
@@ -594,7 +592,7 @@ public final class LiveMap {
           }
         }
       }
-      done.accept(s.name + ": " + count + " Regionen gemalt");
+      done.accept(I18n.tr("livemap.regionen_gemalt", "name", s.name, "count", count));
     });
   }
 
@@ -755,10 +753,10 @@ public final class LiveMap {
   /** Routen unter /map/… – für das Dashboard und die öffentliche Karte gleich. */
   public WebResponse handle(WebRequest req, boolean isPublic) throws IOException {
     if (!req.method.equals("GET")) {
-      return WebResponse.error(405, "Nur lesen");
+      return WebResponse.error(405, I18n.tr("livemap.nur_lesen"));
     }
     if (isPublic && !allowed(req.remote, false)) {
-      return WebResponse.error(429, "Zu viele Anfragen – kurz warten.");
+      return WebResponse.error(429, I18n.tr("livemap.zu_viele_anfragen_kurz_warten"));
     }
     String p = req.path;
     switch (p) {
@@ -792,7 +790,7 @@ public final class LiveMap {
         ManagedServer s = mapServer(req.q("server"));
         Dim d = dim(s, req.q("dim") == null ? "" : req.q("dim"));
         if (d == null) {
-          return WebResponse.error(404, "Dimension nicht gefunden");
+          return WebResponse.error(404, I18n.tr("livemap.dimension_nicht_gefunden"));
         }
         List<Object> rs = new ArrayList<>();
         for (Map.Entry<Long, Long> e : regions(s, d).entrySet()) {
@@ -821,33 +819,33 @@ public final class LiveMap {
       default -> {
         Matcher m = TILE.matcher(p);
         if (!m.matches()) {
-          return WebResponse.error(404, "Nicht gefunden");
+          return WebResponse.error(404, I18n.tr("livemap.nicht_gefunden"));
         }
         ManagedServer s = mapServer(m.group(1));
         Dim d = dim(s, m.group(2));
         if (d == null) {
-          return WebResponse.error(404, "Dimension nicht gefunden");
+          return WebResponse.error(404, I18n.tr("livemap.dimension_nicht_gefunden"));
         }
         int zoom = Integer.parseInt(m.group(3));
         int x = Integer.parseInt(m.group(4));
         int z = Integer.parseInt(m.group(5));
         if (zoom > 0 || zoom < MIN_ZOOM) {
-          return WebResponse.error(404, "Zoom außerhalb");
+          return WebResponse.error(404, I18n.tr("livemap.zoom_ausserhalb"));
         }
         if (isPublic && !Files.exists(tilePath(s.name, d.id(), zoom, x, z))
             && !allowed(req.remote + "#r", true)) {
-          return WebResponse.error(429, "Zu viele Kacheln – kurz warten.");
+          return WebResponse.error(429, I18n.tr("livemap.zu_viele_kacheln_kurz_warten"));
         }
         byte[] png;
         try {
           png = tile(s, d, zoom, x, z, 25_000);
         } catch (TimeoutException e) {
-          WebResponse r = WebResponse.error(503, "Wird gemalt …");
+          WebResponse r = WebResponse.error(503, I18n.tr("livemap.wird_gemalt"));
           r.headers.put("Retry-After", "3");
           return r;
         }
         if (png == null) {
-          return WebResponse.error(404, "Keine Kachel");
+          return WebResponse.error(404, I18n.tr("livemap.keine_kachel"));
         }
         WebResponse r = new WebResponse();
         r.type = "image/png";
@@ -861,7 +859,7 @@ public final class LiveMap {
 
   private ManagedServer mapServer(String name) {
     if (name == null || !enabled(name)) {
-      throw new UserException("Für diesen Server gibt es keine Karte.");
+      throw new UserException(I18n.tr("livemap.fuer_diesen_server_gibt_es"));
     }
     return mgr.get(name);
   }
@@ -869,7 +867,7 @@ public final class LiveMap {
   private static WebResponse asset(String file, String type) throws IOException {
     try (InputStream in = LiveMap.class.getResourceAsStream("/map/" + file)) {
       if (in == null) {
-        return WebResponse.error(404, "Nicht gefunden");
+        return WebResponse.error(404, I18n.tr("livemap.nicht_gefunden"));
       }
       WebResponse r = new WebResponse();
       r.type = type;

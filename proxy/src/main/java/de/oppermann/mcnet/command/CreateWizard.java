@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.command;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.config.Settings;
 import de.oppermann.mcnet.server.MinecraftVersions;
 import de.oppermann.mcnet.server.ModpackInstaller;
@@ -44,7 +45,7 @@ public final class CreateWizard {
         case "name" -> {
           String n = v.toLowerCase(Locale.ROOT);
           if (!ServerManager.NAME.matcher(n).matches()) {
-            throw new UserException("Name ungültig: nur a-z, 0-9 und '-', max. 24 Zeichen.");
+            throw new UserException(I18n.tr("createwizard.name_ungueltig_nur_a_z"));
           }
           name = n;
         }
@@ -73,18 +74,18 @@ public final class CreateWizard {
         case "loader" -> loader = ModpackInstaller.checkLoader(v);
         case "seed" -> {
           if (!v.isEmpty() && !ServerManager.OPTION_VALUE.matcher(v).matches()) {
-            throw new UserException("Seed ungültig.");
+            throw new UserException(I18n.tr("createwizard.seed_ungueltig"));
           }
           seed = v;
         }
-        default -> throw new UserException("Unbekanntes Feld: " + field);
+        default -> throw new UserException(I18n.tr("createwizard.unbekanntes_feld", "field", field));
       }
     }
 
     private static String check(String v, List<String> allowed) {
       String x = v.toLowerCase(Locale.ROOT);
       if (!allowed.contains(x)) {
-        throw new UserException("Möglich: " + String.join(", ", allowed));
+        throw new UserException(I18n.tr("createwizard.moeglich", "join", String.join(", ", allowed)));
       }
       return x;
     }
@@ -105,23 +106,20 @@ public final class CreateWizard {
 
   public static List<String> render(Draft d, Settings cfg) {
     List<String> l = new ArrayList<>();
-    l.add("<gold><b>Neuer Server</b></gold> <gray>– klick dich durch:</gray>");
-    l.add(" <gray>Name:</gray> " + (d.name.isEmpty() ? "<red>(fehlt)</red>" : "<white>" + d.name + "</white>")
-        + " " + suggest("/mc wizard name ", "[ändern]"));
-    l.add(row("Typ", "type", TYPES, d.type));
+    l.add(I18n.tr("createwizard.neuer_server_klick_dich_durch"));
+    l.add(I18n.tr("createwizard.name", "value", (d.name.isEmpty() ? I18n.tr("createwizard.fehlt") : "<white>" + d.name + "</white>"), "suggest", suggest("/mc wizard name ", I18n.tr("createwizard.aendern"))));
+    l.add(row(I18n.tr("createwizard.label.type"), "type", TYPES, d.type));
     if (d.type.equals("modpack")) {
-      l.add(" <gray>Modpack:</gray> " + (d.pack.isEmpty() ? "<red>(fehlt)</red>"
-          : "<white>" + Msg.esc(d.pack) + "</white>") + " "
-          + suggest("/mc wizard pack curseforge:", "[CurseForge]") + " "
-          + suggest("/mc wizard pack modrinth:", "[Modrinth]"));
+      l.add(I18n.tr("createwizard.modpack", "value", (d.pack.isEmpty() ? I18n.tr("createwizard.fehlt")
+          : "<white>" + Msg.esc(d.pack) + "</white>"), "suggest", suggest("/mc wizard pack curseforge:", "[CurseForge]"), "suggest2", suggest("/mc wizard pack modrinth:", "[Modrinth]")));
       l.add(row("Loader", "loader", ModpackInstaller.LOADERS, d.loader));
-      l.add(" <dark_gray>Version = Minecraft-Version des Packs (steht auf der Modpack-Seite)</dark_gray>");
+      l.add(I18n.tr("createwizard.version_minecraft_version_des_packs"));
     }
     List<String> versions = new ArrayList<>(McCommand.VERSION_HINTS.subList(0, 6));
     if (!versions.contains(d.version)) {
       versions.add(d.version);
     }
-    l.add(row("Version", "version", versions, d.version) + " " + suggest("/mc wizard version ", "[andere]"));
+    l.add(row(I18n.tr("createwizard.label.version"), "version", versions, d.version) + " " + suggest("/mc wizard version ", I18n.tr("createwizard.other")));
     List<String> rams = new ArrayList<>();
     for (String r : RAMS) {
       if (MinecraftVersions.parseRamMb(r) <= cfg.maxRamMb()) {
@@ -132,13 +130,12 @@ public final class CreateWizard {
       rams.add(d.ram);
     }
     l.add(row("RAM", "ram", rams, d.ram));
-    l.add(row("Modus", "mode", MODES, d.mode));
-    l.add(row("Schwierigkeit", "difficulty", DIFFICULTIES, d.difficulty));
-    l.add(row("Welt", "level", LEVELS, d.level));
-    l.add(" <gray>Seed:</gray> " + (d.seed.isEmpty() ? "<dark_gray>zufällig</dark_gray>"
-        : "<white>" + d.seed + "</white>") + " " + suggest("/mc wizard seed ", "[ändern]"));
-    l.add(" <click:run_command:'/mc wizard create'><green><b>[✔ Erstellen]</b></green></click>  "
-        + "<click:run_command:'/mc wizard cancel'><red>[✖ Abbrechen]</red></click>");
+    l.add(row(I18n.tr("createwizard.label.mode"), "mode", MODES, d.mode));
+    l.add(row(I18n.tr("createwizard.label.difficulty"), "difficulty", DIFFICULTIES, d.difficulty));
+    l.add(row(I18n.tr("createwizard.label.level"), "level", LEVELS, d.level));
+    l.add(I18n.tr("createwizard.seed", "value", (d.seed.isEmpty() ? I18n.tr("createwizard.zufaellig")
+        : "<white>" + d.seed + "</white>"), "suggest", suggest("/mc wizard seed ", I18n.tr("createwizard.aendern"))));
+    l.add(I18n.tr("createwizard.erstellen_abbrechen"));
     return l;
   }
 

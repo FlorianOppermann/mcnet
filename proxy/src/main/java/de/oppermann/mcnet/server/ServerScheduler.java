@@ -1,7 +1,9 @@
 package de.oppermann.mcnet.server;
 
 import com.velocitypowered.api.proxy.Player;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.discord.DiscordBot;
+import de.oppermann.mcnet.i18n.Languages;
 import de.oppermann.mcnet.node.NodeRegistry;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.Msg;
@@ -69,7 +71,7 @@ public final class ServerScheduler {
       lastNightlyRestartDay = day;
       for (ManagedServer s : mgr.servers.values()) {
         if (s.running && !mgr.isPending(s.name) && !mgr.busy.contains(s.name)) {
-          restart(s.name, (int) secs, "täglicher Neustart").exceptionally(x -> {
+          restart(s.name, (int) secs, I18n.tr("serverscheduler.taeglicher_neustart")).exceptionally(x -> {
             mgr.log.warn("Neustart von " + s.name + " fehlgeschlagen: " + Msg.unwrap(x).getMessage());
             return null;
           });
@@ -79,11 +81,9 @@ public final class ServerScheduler {
   }
 
   /** Nachricht an alle Spieler auf einem Server. */
-  private void tell(ManagedServer s, String miniMessage) {
+  private void tell(ManagedServer s, java.util.function.Supplier<String> miniMessage) {
     if (s.registered != null) {
-      for (Player p : s.registered.getPlayersConnected()) {
-        p.sendRichMessage(miniMessage);
-      }
+      Languages.broadcast(s.registered.getPlayersConnected(), miniMessage);
     }
   }
 
@@ -94,19 +94,16 @@ public final class ServerScheduler {
   public CompletableFuture<Void> restart(String name, int delaySeconds, String reason) {
     ManagedServer s = mgr.require(name);
     if (!s.running) {
-      return CompletableFuture.failedFuture(new UserException("'" + s.name + "' läuft nicht."));
+      return CompletableFuture.failedFuture(new UserException(I18n.tr("serverscheduler.laeuft_nicht", "name", s.name)));
     }
     int delay = Math.max(0, Math.min(delaySeconds, 3600));
     CompletableFuture<Void> done = new CompletableFuture<>();
     for (int mark : new int[] {300, 120, 60, 30, 10, 5, 3, 2, 1}) {
       if (mark <= delay) {
-        mgr.proxy.getScheduler().buildTask(mgr.plugin, () -> tell(s, Msg.PREFIX + "<yellow>Neustart ("
-            + Msg.esc(reason) + ") in <white>" + (mark >= 60 ? mark / 60 + " min" : mark + " s")
-            + "</white>.</yellow>")).delay(delay - mark, TimeUnit.SECONDS).schedule();
+        mgr.proxy.getScheduler().buildTask(mgr.plugin, () -> tell(s, () -> Msg.PREFIX + I18n.tr("serverscheduler.neustart_in", "reason", Msg.esc(reason), "value", (mark >= 60 ? I18n.tr("serverscheduler.min", "value", mark / 60) : mark + " s")))).delay(delay - mark, TimeUnit.SECONDS).schedule();
       }
     }
-    mgr.emit("🔄 **" + s.name + "** wird neu gestartet (" + DiscordBot.md(reason) + ")"
-        + (delay > 0 ? " in " + delay + " s" : ""), null);
+    mgr.emit(I18n.shared(() -> I18n.tr("serverscheduler.wird_neu_gestartet", "name", s.name, "md", DiscordBot.md(reason), "value", (delay > 0 ? I18n.tr("serverscheduler.in_s", "delay", delay) : ""))), null);
     mgr.proxy.getScheduler().buildTask(mgr.plugin, () -> {
       List<java.util.UUID> back = new ArrayList<>();
       if (s.registered != null && !s.type.isModded()) {
@@ -121,7 +118,7 @@ public final class ServerScheduler {
         }
         for (Player p : mgr.proxy.getAllPlayers()) {
           if (back.contains(p.getUniqueId())) {
-            p.sendRichMessage(Msg.ok(s.name + " ist wieder da – verbinde …"));
+            Languages.run(p, () -> p.sendRichMessage(Msg.ok(I18n.tr("serverscheduler.ist_wieder_da_verbinde", "name", s.name))));
             p.createConnectionRequest(rs).fireAndForget();
           }
         }
@@ -172,7 +169,7 @@ public final class ServerScheduler {
   public CompletableFuture<Void> wakeNode(String name) {
     NodeRegistry.Node n = mgr.nodes.get(name);
     if (n == null || n.local()) {
-      throw new UserException("Knoten '" + name + "' gibt es nicht.");
+      throw new UserException(I18n.tr("serverscheduler.knoten_gibt_es_nicht", "name", name));
     }
     return CompletableFuture.runAsync(() -> mgr.wake(n, m -> { }), mgr.executor);
   }

@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.content;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.discord.DiscordBot;
 import de.oppermann.mcnet.node.ServerFiles;
@@ -193,8 +194,7 @@ public final class ModpackCreator {
     if (s.type == ServerType.FORGE) {
       return "forge";
     }
-    throw new UserException("Den Modpack-Ersteller gibt es für Fabric-, NeoForge- und Forge-Server"
-        + (s.type == ServerType.MODPACK ? " – " + s.name + " nutzt schon ein fertiges Modpack." : "."));
+    throw new UserException(I18n.tr("modpackcreator.den_modpack_ersteller_gibt_es", "value", (s.type == ServerType.MODPACK ? I18n.tr("modpackcreator.nutzt_schon_fertiges_modpack", "name", s.name) : ".")));
   }
 
   // ---------------------------------------------------------------- Laden & Speichern
@@ -261,14 +261,14 @@ public final class ModpackCreator {
     Manifest m = get(server);
     checkKind(kind);
     if (query == null || query.isBlank()) {
-      throw new UserException("Suchbegriff fehlt.");
+      throw new UserException(I18n.tr("modpackcreator.suchbegriff_fehlt"));
     }
     return api.search(query.strip(), kind, m.loader, m.mcVersion);
   }
 
   private static void checkKind(String kind) {
     if (!KINDS.contains(kind)) {
-      throw new UserException("Art muss mod, resourcepack oder shader sein.");
+      throw new UserException(I18n.tr("modpackcreator.art_muss_mod_resourcepack_oder"));
     }
   }
 
@@ -279,7 +279,7 @@ public final class ModpackCreator {
     List<Entry> added = new ArrayList<>();
     addRec(m, project, kind, false, added, new java.util.HashSet<>());
     if (added.isEmpty()) {
-      throw new UserException("Ist schon im Pack.");
+      throw new UserException(I18n.tr("modpackcreator.ist_schon_im_pack"));
     }
     m.dirty = true;
     save(m);
@@ -293,7 +293,7 @@ public final class ModpackCreator {
     }
     Project p = api.project(project);
     if (p == null) {
-      throw new UserException("Projekt '" + project + "' gibt es auf Modrinth nicht.");
+      throw new UserException(I18n.tr("modpackcreator.projekt_gibt_es_auf_modrinth", "project", project));
     }
     if (m.entries.containsKey(p.id())) {
       Entry e = m.entries.get(p.id());
@@ -308,7 +308,7 @@ public final class ModpackCreator {
         log.warn("Abhängigkeit " + p.slug() + " fehlt für " + m.loader + " " + m.mcVersion);
         return;
       }
-      throw new UserException(p.title() + " gibt es nicht für " + label(m.loader) + " " + m.mcVersion + ".");
+      throw new UserException(I18n.tr("modpackcreator.gibt_es_nicht_fuer", "title", p.title(), "label", label(m.loader), "mcVersion", m.mcVersion));
     }
     String side = kind.equals("mod") ? p.side() : "client";
     Entry e = new Entry(p.id(), p.slug(), p.title(), kind, side, auto, v.versionId(), v.number(), v.file(), v.url(),
@@ -362,17 +362,17 @@ public final class ModpackCreator {
         return e;
       }
     }
-    throw new UserException("'" + project + "' ist nicht im Pack.");
+    throw new UserException(I18n.tr("modpackcreator.ist_nicht_im_pack", "project", project));
   }
 
   public synchronized void setSide(String server, String project, String side) throws IOException {
     if (!SIDES.contains(side)) {
-      throw new UserException("Seite muss both, client oder server sein.");
+      throw new UserException(I18n.tr("modpackcreator.seite_muss_both_client_oder"));
     }
     Manifest m = get(server);
     Entry e = find(m, project);
     if (!e.kind().equals("mod") && !side.equals("client")) {
-      throw new UserException("Resource- und Shaderpacks gibt es nur auf dem Client.");
+      throw new UserException(I18n.tr("modpackcreator.resource_und_shaderpacks_gibt_es"));
     }
     m.entries.put(e.project(), e.withSide(side));
     m.dirty = true;
@@ -383,14 +383,14 @@ public final class ModpackCreator {
     Manifest m = get(server);
     if (name != null && !name.isBlank()) {
       if (name.length() > 40) {
-        throw new UserException("Name zu lang (max. 40 Zeichen).");
+        throw new UserException(I18n.tr("modpackcreator.name_zu_lang_max_40"));
       }
       m.name = name.strip();
     }
     if (loaderVersion != null) {
       String lv = loaderVersion.strip();
       if (!lv.isEmpty() && !lv.matches("[0-9][0-9A-Za-z.+\\-]{0,40}")) {
-        throw new UserException("Ungültige Loader-Version.");
+        throw new UserException(I18n.tr("modpackcreator.ungueltige_loader_version"));
       }
       m.loaderVersion = lv.isEmpty() ? null : lv;
     }
@@ -434,7 +434,7 @@ public final class ModpackCreator {
   public static String checkConfigPath(String path) {
     String p = path == null ? "" : path.replace('\\', '/').replaceAll("^/+", "");
     if (!CONFIG_PATH.matcher(p).matches() || p.contains("..")) {
-      throw new UserException("Configs liegen unter config/, defaultconfigs/ oder kubejs/ (z. B. config/sodium.json).");
+      throw new UserException(I18n.tr("modpackcreator.configs_liegen_unter_config_defaultconfigs"));
     }
     return p;
   }
@@ -446,7 +446,7 @@ public final class ModpackCreator {
     Files.createDirectories(f.getParent());
     byte[] b = in.readNBytes((int) max + 1);
     if (b.length > max) {
-      throw new UserException("Config-Datei zu groß (max. " + (max / 1024) + " KB).");
+      throw new UserException(I18n.tr("modpackcreator.config_datei_zu_gross_max", "value", (max / 1024)));
     }
     Files.write(f, b);
     m.dirty = true;
@@ -541,10 +541,8 @@ public final class ModpackCreator {
     save(m);
     String link = export.link(m);
     log.info(s.name + ": Modpack v" + m.version + " übernommen (+" + added + " / -" + removed + ")");
-    mgr.event("📦 Modpack **" + DiscordBot.md(m.name) + "** für " + s.name + " ist jetzt v" + m.version
-        + (link == null ? "" : " – Client-Pack: " + link));
-    return "Modpack v" + m.version + " übernommen: " + wanted.size() + " Mods auf dem Server ("
-        + added + " neu/aktualisiert, " + removed + " entfernt).";
+    mgr.event(I18n.shared(() -> I18n.tr("modpackcreator.modpack_fuer_ist_jetzt_v", "md", DiscordBot.md(m.name), "name", s.name, "version", m.version, "value", (link == null ? "" : I18n.tr("modpackcreator.client_pack", "link", link)))));
+    return I18n.tr("modpackcreator.modpack_v_uebernommen_mods_auf", "version", m.version, "size", wanted.size(), "added", added, "removed", removed);
   }
 
   /** Loader-Version: aus dem Server-Ordner gelesen, sonst die neueste laut Loader-Seite. */
@@ -614,7 +612,7 @@ public final class ModpackCreator {
     api.download(e.url(), tmp);
     if (e.sha1() != null && !e.sha1().equalsIgnoreCase(PluginPacks.sha1(tmp))) {
       Files.deleteIfExists(tmp);
-      throw new IOException("Prüfsumme von " + e.file() + " stimmt nicht.");
+      throw new IOException(I18n.tr("modpackcreator.pruefsumme_von_stimmt_nicht", "file", e.file()));
     }
     Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
     return f;

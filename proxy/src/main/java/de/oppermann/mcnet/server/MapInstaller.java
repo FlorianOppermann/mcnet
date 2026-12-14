@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,7 +31,7 @@ public final class MapInstaller {
 
   public static String check(String url) {
     if (url == null || !URL.matcher(url).matches()) {
-      throw new UserException("map= muss ein direkter https-Link zu einer .zip sein.");
+      throw new UserException(I18n.tr("mapinstaller.map_muss_direkter_https_link"));
     }
     // Dropbox-Freigabelinks direkt herunterladbar machen
     if (url.contains("dropbox.com/") && url.contains("dl=0")) {
@@ -48,12 +49,12 @@ public final class MapInstaller {
     String u = check(url);
     Path zip = serverDir.resolve(".map-download.zip");
     Files.createDirectories(serverDir);
-    progress.accept("Lade Map herunter …");
+    progress.accept(I18n.tr("mapinstaller.lade_map_herunter"));
     HttpRequest req = HttpRequest.newBuilder(URI.create(u))
         .header("User-Agent", "mcnet/0.9").timeout(Duration.ofMinutes(20)).build();
     HttpResponse<InputStream> res = HTTP.send(req, HttpResponse.BodyHandlers.ofInputStream());
     if (res.statusCode() != 200) {
-      throw new UserException("Map-Download fehlgeschlagen (HTTP " + res.statusCode() + ").");
+      throw new UserException(I18n.tr("mapinstaller.map_download_fehlgeschlagen_http", "statusCode", res.statusCode()));
     }
     long total = 0;
     long nextReport = 50L * 1024 * 1024;
@@ -64,10 +65,10 @@ public final class MapInstaller {
         out.write(buf, 0, n);
         total += n;
         if (total > MAX_BYTES) {
-          throw new UserException("Map ist größer als 4 GB.");
+          throw new UserException(I18n.tr("mapinstaller.map_ist_groesser_als_4"));
         }
         if (total >= nextReport) {
-          progress.accept("… " + (total / 1024 / 1024) + " MB");
+          progress.accept(I18n.tr("mapinstaller.mb", "value", (total / 1024 / 1024)));
           nextReport += 50L * 1024 * 1024;
         }
       }
@@ -80,7 +81,7 @@ public final class MapInstaller {
     } finally {
       Files.deleteIfExists(zip);
     }
-    progress.accept("Map eingesetzt (" + (total / 1024 / 1024) + " MB).");
+    progress.accept(I18n.tr("mapinstaller.map_eingesetzt_mb", "value", (total / 1024 / 1024)));
   }
 
   public static void extractWorld(Path zip, Path serverDir) throws IOException {
@@ -96,7 +97,7 @@ public final class MapInstaller {
         }
       }
       if (prefix == null) {
-        throw new UserException("In der Zip ist keine level.dat – ist das wirklich eine Minecraft-Welt?");
+        throw new UserException(I18n.tr("mapinstaller.in_zip_ist_keine_level"));
       }
       long ts = System.currentTimeMillis() / 1000;
       for (String old : new String[] {"world", "world_nether", "world_the_end"}) {
@@ -115,7 +116,7 @@ public final class MapInstaller {
         }
         Path out = target.resolve(name.substring(prefix.length())).normalize();
         if (!out.startsWith(target)) {
-          throw new UserException("Ungültiger Pfad in der Zip: " + name); // Zip-Slip
+          throw new UserException(I18n.tr("mapinstaller.ungueltiger_pfad_in_zip", "name", name)); // Zip-Slip
         }
         if (e.isDirectory()) {
           Files.createDirectories(out);

@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.monitor;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.node.NodeRegistry;
 import de.oppermann.mcnet.server.ManagedServer;
 import de.oppermann.mcnet.server.MinecraftVersions;
@@ -38,11 +39,11 @@ public final class MonitorViews {
   }
 
   static String fmt(double v) {
-    return String.format(Locale.GERMANY, "%.1f", v);
+    return String.format(I18n.locale(), "%.1f", v);
   }
 
   static String gb(double mb) {
-    return String.format(Locale.GERMANY, "%.1f GB", mb / 1024);
+    return String.format(I18n.locale(), "%.1f GB", mb / 1024);
   }
 
   private Map<String, Object> current(MetricSeries s, List<String> fields, int sparkIndex) {
@@ -98,7 +99,7 @@ public final class MonitorViews {
     }
     List<Object> kinds = new ArrayList<>();
     for (AlertKind k : AlertKind.values()) {
-      kinds.add(Map.of("id", k.id, "label", k.label));
+      kinds.add(Map.of("id", k.id, "label", k.label()));
     }
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("servers", srv);
@@ -124,7 +125,7 @@ public final class MonitorViews {
   public Map<String, Object> seriesJson(String kind, String name, String range) {
     boolean node = "node".equals(kind);
     if (name == null || (node ? monitor.mgr.nodes().get(name) == null : monitor.mgr.get(name) == null)) {
-      throw new UserException(node ? "Knoten gibt es nicht." : "Server gibt es nicht.");
+      throw new UserException(node ? I18n.tr("monitorviews.knoten_gibt_es_nicht") : I18n.tr("monitorviews.server_gibt_es_nicht"));
     }
     long r = rangeSeconds(range);
     MetricSeries s = monitor.series.get(node ? PerformanceMonitor.nodeKey(name) : PerformanceMonitor.serverKey(name));

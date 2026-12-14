@@ -23,6 +23,7 @@ dependencies {
     annotationProcessor(libs.velocity.api) // erzeugt velocity-plugin.json aus @Plugin
 
     testImplementation(libs.velocity.api)
+    testImplementation(testFixtures(project(":common")))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

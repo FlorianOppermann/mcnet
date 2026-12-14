@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.web;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.node.ServerFiles;
 import de.oppermann.mcnet.server.JarInstaller;
@@ -29,7 +30,7 @@ final class ServerApi {
   ManagedServer server(WebRequest req) {
     ManagedServer s = web.mgr.get(req.q("server"));
     if (s == null) {
-      throw new UserException("Server gibt es nicht.");
+      throw new UserException(I18n.tr("serverapi.server_gibt_es_nicht"));
     }
     return s;
   }
@@ -51,7 +52,7 @@ final class ServerApi {
     String server = Json.str(b, "server");
     String cmd = Json.str(b, "command");
     if (cmd == null || cmd.isBlank() || cmd.length() > 1000) {
-      throw new UserException("Befehl fehlt.");
+      throw new UserException(I18n.tr("serverapi.befehl_fehlt"));
     }
     cmd = cmd.strip();
     if (cmd.startsWith("/")) {
@@ -81,12 +82,12 @@ final class ServerApi {
         int max = download ? Web.MAX_DOWNLOAD : Web.MAX_TEXT;
         byte[] b = web.mgr.access().readFile(s.name, path, max + 1);
         if (b == null) {
-          return WebResponse.error(404, "Datei nicht gefunden.");
+          return WebResponse.error(404, I18n.tr("serverapi.datei_nicht_gefunden"));
         }
         WebResponse r = new WebResponse();
         if (download) {
           if (b.length > Web.MAX_DOWNLOAD) {
-            return WebResponse.error(413, "Zu groß für den Browser-Download (max. 64 MB) – bitte per scp holen.");
+            return WebResponse.error(413, I18n.tr("serverapi.zu_gross_fuer_den_browser"));
           }
           String fn = path.contains("/") ? path.substring(path.lastIndexOf('/') + 1) : path;
           r.type = "application/octet-stream";
@@ -95,13 +96,13 @@ final class ServerApi {
           return r;
         }
         if (b.length > Web.MAX_TEXT) {
-          return WebResponse.error(413, "Zu groß für den Editor – bitte herunterladen.");
+          return WebResponse.error(413, I18n.tr("serverapi.zu_gross_fuer_den_editor"));
         }
         return WebResponse.json(Map.of("text", new String(b, StandardCharsets.UTF_8)));
       }
       case "PUT" -> {
         if (req.length > Web.MAX_UPLOAD) {
-          return WebResponse.error(413, "Datei zu groß (max. 4 GB).");
+          return WebResponse.error(413, I18n.tr("serverapi.datei_zu_gross_max_4"));
         }
         InputStream body = req.body;
         long size = req.length;
@@ -113,7 +114,7 @@ final class ServerApi {
           }
           if (size > Web.MAX_UPLOAD) {
             Files.deleteIfExists(tmp);
-            return WebResponse.error(413, "Datei zu groß (max. 4 GB).");
+            return WebResponse.error(413, I18n.tr("serverapi.datei_zu_gross_max_4"));
           }
           body = Files.newInputStream(tmp);
         }
@@ -136,7 +137,7 @@ final class ServerApi {
         return WebResponse.json(Map.of("ok", true));
       }
       default -> {
-        return WebResponse.error(400, "Methode nicht erlaubt.");
+        return WebResponse.error(400, I18n.tr("serverapi.methode_nicht_erlaubt"));
       }
     }
   }
@@ -153,7 +154,7 @@ final class ServerApi {
         n = new Tar.BoundedStream(req.body, Web.MAX_UPLOAD + 1).transferTo(o);
       }
       if (n > Web.MAX_UPLOAD) {
-        return WebResponse.error(413, "Welt zu groß (max. 4 GB).");
+        return WebResponse.error(413, I18n.tr("serverapi.welt_zu_gross_max_4"));
       }
       web.mgr.worlds().installWorldZip(s.name, zip).join();
       web.log.info("Dashboard: " + req.user + " hat eine Welt in " + s.name + " hochgeladen (" + n + " Bytes)");
@@ -170,7 +171,7 @@ final class ServerApi {
       return WebResponse.error(400, "PUT erwartet.");
     }
     if (req.length > JarInstaller.MAX_BYTES) {
-      return WebResponse.error(413, "Jar zu groß (max. 512 MB).");
+      return WebResponse.error(413, I18n.tr("serverapi.jar_zu_gross_max_512"));
     }
     String id = JarInstaller.stage(web.mgr.jarStage(), req.body, JarInstaller.MAX_BYTES);
     Path f = web.mgr.jarStage().resolve(id + ".jar");
@@ -187,7 +188,7 @@ final class ServerApi {
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("jar", "upload:" + id);
     out.put("kind", info.kind().id);
-    out.put("kindLabel", info.kind().label);
+    out.put("kindLabel", info.kind().label());
     out.put("software", info.software());
     out.put("version", info.version());
     out.put("size", size);

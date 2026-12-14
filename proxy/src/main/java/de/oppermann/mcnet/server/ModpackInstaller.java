@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.common.Json;
 import de.oppermann.mcnet.util.UserException;
 import java.io.IOException;
@@ -51,8 +52,7 @@ public final class ModpackInstaller {
 
   public static Source parse(String pack) {
     if (pack == null || pack.isBlank() || !PACK_VALUE.matcher(pack).matches()) {
-      throw new UserException("pack= fehlt oder ist ungültig. Beispiele: pack=curseforge:craftoria, "
-          + "pack=modrinth:cobblemon-fabric oder der Link zur Modpack-Seite.");
+      throw new UserException(I18n.tr("modpackinstaller.pack_fehlt_oder_ist_ungueltig"));
     }
     String p = pack.trim();
     String lower = p.toLowerCase(Locale.ROOT);
@@ -67,7 +67,7 @@ public final class ModpackInstaller {
       String prefix = lower.substring(0, colon);
       String slug = p.substring(colon + 1);
       if (!slug.matches("[A-Za-z0-9_\\-]{1,100}")) {
-        throw new UserException("Ungültiger Modpack-Slug: " + slug);
+        throw new UserException(I18n.tr("modpackinstaller.ungueltiger_modpack_slug", "slug", slug));
       }
       switch (prefix) {
         case "curseforge", "cf" -> {
@@ -79,14 +79,13 @@ public final class ModpackInstaller {
         default -> { }
       }
     }
-    throw new UserException("Bitte angeben, woher das Pack kommt: curseforge:<slug>, "
-        + "modrinth:<slug> oder den Link zur Modpack-Seite.");
+    throw new UserException(I18n.tr("modpackinstaller.bitte_angeben_woher_pack_kommt"));
   }
 
   public static String checkLoader(String loader) {
     String l = loader == null ? "" : loader.toLowerCase(Locale.ROOT);
     if (!LOADERS.contains(l)) {
-      throw new UserException("loader= muss neoforge, forge oder fabric sein (steht auf der Modpack-Seite).");
+      throw new UserException(I18n.tr("modpackinstaller.loader_muss_neoforge_forge_oder"));
     }
     return l;
   }
@@ -156,7 +155,7 @@ public final class ModpackInstaller {
         + enc(slug) + "/version" + q)).header("User-Agent", UA).timeout(Duration.ofSeconds(20)).build();
     HttpResponse<String> res = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
     if (res.statusCode() != 200) {
-      throw new IOException("Modrinth antwortet " + res.statusCode() + " für " + slug);
+      throw new IOException(I18n.tr("modpackinstaller.modrinth_antwortet_fuer", "statusCode", res.statusCode(), "slug", slug));
     }
     List<Object> versions = Json.arr(Json.parse(res.body()));
     Map<String, Object> pick = null;
@@ -171,8 +170,7 @@ public final class ModpackInstaller {
       }
     }
     if (pick == null) {
-      throw new UserException(slug + " gibt es nicht für " + loader + " " + gameVersion
-          + ". Stimmen Loader und Version?");
+      throw new UserException(I18n.tr("modpackinstaller.gibt_es_nicht_fuer_stimmen", "slug", slug, "loader", loader, "gameVersion", gameVersion));
     }
     Map<String, Object> file = null;
     for (Object o : Json.arr(pick.get("files"))) {
@@ -182,7 +180,7 @@ public final class ModpackInstaller {
       }
     }
     if (file == null) {
-      throw new IOException("Keine Datei für " + slug);
+      throw new IOException(I18n.tr("modpackinstaller.keine_datei_fuer", "slug", slug));
     }
     String name = Path.of(String.valueOf(file.get("filename"))).getFileName().toString();
     Files.createDirectories(modsDir);
@@ -190,7 +188,7 @@ public final class ModpackInstaller {
         .header("User-Agent", UA).timeout(Duration.ofMinutes(2)).build();
     HttpResponse<InputStream> body = HTTP.send(dl, HttpResponse.BodyHandlers.ofInputStream());
     if (body.statusCode() != 200) {
-      throw new IOException("Download von " + slug + " fehlgeschlagen (" + body.statusCode() + ")");
+      throw new IOException(I18n.tr("modpackinstaller.download_von_fehlgeschlagen", "slug", slug, "statusCode", body.statusCode()));
     }
     try (InputStream in = body.body()) {
       Files.copy(in, modsDir.resolve(name), StandardCopyOption.REPLACE_EXISTING);

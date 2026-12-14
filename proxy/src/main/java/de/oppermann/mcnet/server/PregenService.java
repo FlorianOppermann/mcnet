@@ -1,6 +1,7 @@
 package de.oppermann.mcnet.server;
 
 import com.velocitypowered.api.proxy.Player;
+import de.oppermann.mcnet.common.I18n;
 import de.oppermann.mcnet.state.NetworkState;
 import de.oppermann.mcnet.util.Msg;
 import de.oppermann.mcnet.util.UserException;
@@ -53,10 +54,9 @@ public final class PregenService {
       return null;
     }
     if (!p.started()) {
-      return "startet gleich (Radius " + p.radius() + ")";
+      return I18n.tr("pregenservice.startet_gleich_radius", "radius", p.radius());
     }
-    return String.format(Locale.GERMANY, "%.1f %%", p.percent())
-        + (p.eta() != null ? ", noch ca. " + p.eta() : "") + " (Radius " + p.radius() + ")";
+    return I18n.tr("pregenservice.radius", "format", (String.format(I18n.locale(), "%.1f %%", p.percent()) + (p.eta() != null ? I18n.tr("pregenservice.noch_ca", "eta", p.eta()) : "")), "radius", p.radius());
   }
 
   /** Für Tests ersetzbar: Mod/Plugin von Modrinth laden (gameVersion null = neueste). */
@@ -70,13 +70,12 @@ public final class PregenService {
       return; // kommt per MODRINTH_PROJECTS (optional)
     }
     if (s.direct()) {
-      throw new UserException("Vorgenerieren geht nicht bei " + s.options.getOrDefault("jarsoftware", "dieser Jar")
-          + " (Direktverbindung) – Chunky braucht Paper, Fabric oder Forge.");
+      throw new UserException(I18n.tr("pregenservice.vorgenerieren_geht_nicht_bei_direktverbindung", "orDefault", s.options.getOrDefault("jarsoftware", "dieser Jar")));
     }
     boolean plugins = s.paperLike();
     boolean concrete = MinecraftVersions.parse(s.version) != null && !"LATEST".equalsIgnoreCase(s.version);
     if (!concrete && !plugins) {
-      throw new UserException("Zum Vorgenerieren bitte die Minecraft-Version angeben (z. B. 1.21.4).");
+      throw new UserException(I18n.tr("pregenservice.zum_vorgenerieren_bitte_minecraft_version"));
     }
     Path target = dir.resolve(plugins ? "plugins" : "mods");
     try (Stream<Path> l = Files.isDirectory(target) ? Files.list(target) : Stream.empty()) {
@@ -86,7 +85,7 @@ public final class PregenService {
     }
     List<String> loaders = plugins ? List.of("paper", "spigot", "bukkit")
         : List.of(s.loader != null ? s.loader : "neoforge");
-    progress.accept("Lade Chunky (Vorgenerierung) für " + String.join("/", loaders) + " " + s.version + " …");
+    progress.accept(I18n.tr("pregenservice.lade_chunky_vorgenerierung_fuer", "join", String.join("/", loaders), "version", s.version));
     try {
       String file;
       try {
@@ -94,13 +93,13 @@ public final class PregenService {
       } catch (UserException noRelease) {
         if (!plugins) {
           // Mods müssen zur Version passen – ohne Chunky wird eben nicht vorgeneriert
-          progress.accept("Chunky gibt es für " + s.version + " noch nicht – der Server wird ohne Vorgenerierung erstellt.");
+          progress.accept(I18n.tr("pregenservice.chunky_gibt_es_fuer_noch", "version", s.version));
           s.options.remove("pregen");
           s.options.remove("border");
           return;
         }
         // Plugins laufen meist auch auf neueren Versionen (z. B. Paper-Experimental-Builds)
-        progress.accept("Chunky ist für " + s.version + " noch nicht freigegeben – nehme die neueste Plugin-Version.");
+        progress.accept(I18n.tr("pregenservice.chunky_ist_fuer_noch_nicht", "version", s.version));
         file = modDownload.get("chunky", loaders, null, target);
       }
       mgr.log.info(s.name + ": " + file + " installiert");
@@ -113,8 +112,7 @@ public final class PregenService {
   /** Spieler wartet in der Lobby, bis die Vorgenerierung fertig ist. */
   void waitForPregen(Player p, ManagedServer s) {
     pregenWaiters.computeIfAbsent(s.name, k -> ConcurrentHashMap.newKeySet()).add(p.getUniqueId());
-    p.sendRichMessage(Msg.info("<aqua>" + s.name + "</aqua> generiert gerade die Welt vor – "
-        + Msg.esc(String.valueOf(pregenText(s.name))) + ". Du wirst automatisch verbunden, sobald es fertig ist."));
+    p.sendRichMessage(Msg.info(I18n.tr("pregenservice.generiert_gerade_welt_vor_du", "name", s.name, "pregenText", Msg.esc(String.valueOf(pregenText(s.name))))));
   }
 
   /** Chunky starten (beim ersten Start mit Weltgrenze; nach Neustarts geht es weiter). */
@@ -137,7 +135,7 @@ public final class PregenService {
         mgr.netState.setPregen(s.name, new NetworkState.Pregen(p.radius(), p.border(), true, p.percent(), p.eta()));
         mgr.log.info(s.name + ": Vorgenerierung gestartet (Radius " + p.radius() + ")");
         if (first) {
-          mgr.emit("⛏️ **" + s.name + "**: Welt wird vorgeneriert (Radius " + p.radius() + " Blöcke)", null);
+          mgr.emit(I18n.shared(() -> I18n.tr("pregenservice.welt_wird_vorgeneriert_radius_bloecke", "name", s.name, "radius", p.radius())), null);
         }
         return;
       } catch (IOException e) {
@@ -232,8 +230,8 @@ public final class PregenService {
     mgr.netState.setPregen(s.name, null);
     pregenRetries.remove(s.name);
     mgr.emptySince.put(s.name, System.currentTimeMillis());
-    mgr.emit(done ? "✅ **" + s.name + "**: Welt vorgeneriert (Radius " + p.radius() + ") – der Server ist offen"
-        : "⚠️ **" + s.name + "**: Vorgenerierung abgebrochen – der Server ist offen", null);
+    mgr.emit(I18n.shared(() -> done ? I18n.tr("pregenservice.welt_vorgeneriert_radius_server_ist", "name", s.name, "radius", p.radius())
+        : I18n.tr("pregenservice.vorgenerierung_abgebrochen_server_ist_offen", "name", s.name)), null);
     Set<java.util.UUID> waiting = pregenWaiters.remove(s.name);
     if (waiting == null || mgr.proxy == null) {
       return;
@@ -241,7 +239,7 @@ public final class PregenService {
     for (java.util.UUID id : waiting) {
       mgr.proxy.getPlayer(id).ifPresent(pl -> {
         if (pl.isActive() && s.registered != null) {
-          pl.sendRichMessage(Msg.ok("<aqua>" + s.name + "</aqua> ist fertig vorgeneriert – verbinde …"));
+          pl.sendRichMessage(Msg.ok(I18n.tr("pregenservice.ist_fertig_vorgeneriert_verbinde", "name", s.name)));
           pl.createConnectionRequest(s.registered).fireAndForget();
         }
       });
@@ -252,7 +250,7 @@ public final class PregenService {
   public CompletableFuture<Void> cancelPregen(String name) {
     ManagedServer s = mgr.require(name);
     if (!pregenActive(s.name)) {
-      throw new UserException("Auf '" + s.name + "' läuft keine Vorgenerierung.");
+      throw new UserException(I18n.tr("pregenservice.auf_laeuft_keine_vorgenerierung", "name", s.name));
     }
     return CompletableFuture.runAsync(() -> {
       if (s.running) {

@@ -1,5 +1,6 @@
 package de.oppermann.mcnet.server;
 
+import de.oppermann.mcnet.common.I18n;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -37,7 +38,7 @@ public final class RconClient {
         auth = read(in);
       }
       if (auth.id == -1) {
-        throw new IOException("RCON-Anmeldung abgelehnt (falsches Passwort)");
+        throw new IOException(I18n.tr("rconclient.rcon_anmeldung_abgelehnt_falsches_passwort"));
       }
       List<String> responses = new ArrayList<>();
       int id = 2;
@@ -73,15 +74,15 @@ public final class RconClient {
   public static Packet read(InputStream in) throws IOException {
     byte[] lenBytes = in.readNBytes(4);
     if (lenBytes.length < 4) {
-      throw new EOFException("RCON-Verbindung geschlossen");
+      throw new EOFException(I18n.tr("rconclient.rcon_verbindung_geschlossen"));
     }
     int len = ByteBuffer.wrap(lenBytes).order(ByteOrder.LITTLE_ENDIAN).getInt();
     if (len < 10 || len > 1 << 20) {
-      throw new IOException("Ungültiges RCON-Paket (Länge " + len + ")");
+      throw new IOException(I18n.tr("rconclient.ungueltiges_rcon_paket_laenge", "len", len));
     }
     byte[] data = in.readNBytes(len);
     if (data.length < len) {
-      throw new EOFException("RCON-Paket unvollständig");
+      throw new EOFException(I18n.tr("rconclient.rcon_paket_unvollstaendig"));
     }
     ByteBuffer b = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
     int id = b.getInt();
