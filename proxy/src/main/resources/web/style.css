@@ -262,3 +262,6 @@ select.fit { width: auto !important; flex: 0 0 auto; }
 table.perf.statsrv tbody tr { cursor: default; }
 table.perf.statsrv th:not(:first-child) { text-align: right; }
 .statgrid .card.stat { min-height: 0; padding: 10px 12px; min-width: 0; }
+
+/* Sprachauswahl unten in der Seitenleiste */
+.me .langsel { margin: 6px 0 2px; padding: 3px 6px; font-size: 12px; max-width: 100%; }

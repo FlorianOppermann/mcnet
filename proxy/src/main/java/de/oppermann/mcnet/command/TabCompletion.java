@@ -147,7 +147,7 @@ final class TabCompletion {
       return CommandSupport.filter(onlineNames(), last);
     }
     if (a.length == 3 && (sub.equals("ban") || sub.equals("mute"))) {
-      return CommandSupport.filter(List.of("30m", "1h", "1d", "3d", "7d", "30d", "dauerhaft"), last);
+      return CommandSupport.filter(List.of("30m", "1h", "1d", "3d", "7d", "30d", I18n.tr("common.permanent")), last);
     }
     return List.of();
   }

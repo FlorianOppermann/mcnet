@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spielerstatistik</title>
+<title data-i18n="pub.stats.title">Spielerstatistik</title>
 <link rel="stylesheet" href="stats.css">
 </head>
 <body>
 <header>
-  <div class="brand"><span class="block"></span> Spielerstatistik</div>
-  <nav><a href="/map/">Live-Karte</a></nav>
+  <div class="brand"><span class="block"></span> <span data-i18n="pub.stats.title">Spielerstatistik</span></div>
+  <nav><a href="/map/" data-i18n="pub.live_map">Live-Karte</a></nav>
 </header>
 <main>
   <section class="controls">
-    <label>Wert <select id="metric"></select></label>
-    <label>Server <select id="server"></select></label>
+    <label><span data-i18n="pub.stats.metric">Wert</span> <select id="metric"></select></label>
+    <label><span data-i18n="pub.stats.server">Server</span> <select id="server"></select></label>
     <div class="seg" id="period">
-      <button data-p="total" class="on">Gesamt</button>
-      <button data-p="week">Diese Woche</button>
+      <button data-p="total" class="on" data-i18n="pub.stats.total">Gesamt</button>
+      <button data-p="week" data-i18n="pub.stats.week">Diese Woche</button>
     </div>
-    <label class="find">Spieler <input id="find" list="names" placeholder="Name suchen …" autocomplete="off"></label>
+    <label class="find"><span data-i18n="pub.stats.player">Spieler</span> <input id="find" list="names" placeholder="Name suchen …" data-i18n-placeholder="pub.stats.find" autocomplete="off"></label>
     <datalist id="names"></datalist>
   </section>
 
@@ -27,16 +27,17 @@
 
   <section class="grid">
     <div class="panel">
-      <h2 id="boardTitle">Rangliste</h2>
+      <h2 id="boardTitle" data-i18n="pub.stats.board">Rangliste</h2>
       <ol id="board" class="board"></ol>
     </div>
     <div class="panel">
-      <h2 id="hlTitle">Spitzenreiter</h2>
+      <h2 id="hlTitle" data-i18n="pub.stats.leaders">Spitzenreiter</h2>
       <div id="highlights" class="highlights"></div>
     </div>
   </section>
   <p class="foot" id="foot"></p>
 </main>
+<script src="/i18n.js?set=pub"></script>
 <script src="stats.js"></script>
 </body>
 </html>

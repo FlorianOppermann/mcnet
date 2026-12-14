@@ -273,7 +273,7 @@ public final class Dialogs {
 
   /** Freund auf den eigenen Server einladen. */
   void invite(Player p, boolean dialogs, String server) {
-    prompt(p, dialogs, I18n.tr("dialogs.freund_einladen", "server", server), I18n.tr("dialogs.minecraft_name"), I18n.tr("dialogs.mc_access_add", "server", server),
+    prompt(p, dialogs, I18n.tr("dialogs.freund_einladen", "server", server), I18n.tr("dialogs.minecraft_name"), "/mc access " + server + " add ",
         n -> plugin.bridge().cmd(p, "access", server, "add", n));
   }
 
@@ -318,7 +318,7 @@ public final class Dialogs {
   /** Plugin-/Mod-Suche. */
   void pluginSearch(Player p, boolean dialogs, String server, java.util.function.Consumer<String> onQuery) {
     prompt(p, dialogs, I18n.tr("dialogs.auf_modrinth_suchen", "server", server), I18n.tr("dialogs.suchbegriff_z_b_worldedit"),
-        I18n.tr("dialogs.mc_plugins_search", "server", server), onQuery);
+        "/mc plugins " + server + " search ", onQuery);
   }
 
   /** Auswahlfeld mit allen Zielen (server:… und warp:…). */

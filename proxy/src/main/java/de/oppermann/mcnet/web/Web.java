@@ -246,6 +246,20 @@ public final class Web {
     return r;
   }
 
+  /**
+   * Dieselben Texte als Skript ({@code <script src="/i18n.js">} vor dem eigentlichen Skript), damit sie
+   * schon beim Laden da sind. {@code ?set=pub} für die öffentlichen Seiten (Karte, Statistik).
+   */
+  WebResponse textsScript(WebRequest req) {
+    String prefix = "pub".equals(req.query.get("set")) ? "pub." : "dash.";
+    WebResponse r = new WebResponse();
+    r.type = "application/javascript; charset=utf-8";
+    r.body = ("window.MCNET_I18N = " + Json.write(Map.of("lang", I18n.lang(), "texts", I18n.all(I18n.lang(), prefix)))
+        + ";\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    r.headers.put("Cache-Control", "no-cache");
+    return r;
+  }
+
   // ================================================================ Routen
 
   WebResponse route(WebRequest req) throws IOException {
@@ -261,6 +275,9 @@ public final class Web {
       if (p.equals("/api/i18n") && req.method.equals("GET")) {
         return textsApi(req, "pub.");
       }
+      if (p.equals("/i18n.js") && req.method.equals("GET")) {
+        return textsScript(req);
+      }
       ModpackCreator mp = modpacks;
       if (mp != null && p.startsWith("/pack/") && req.method.equals("GET")) {
         return mp.export().serve(p);
@@ -275,6 +292,9 @@ public final class Web {
     if (m != null && (p.equals("/map") || p.startsWith("/map/"))) {
       return m.handle(req, false);
     }
+    if (req.method.equals("GET") && p.equals("/i18n.js")) {
+      return textsScript(req);
+    }
     if (req.method.equals("GET") && !p.startsWith("/api/")) {
       return staticFile(p);
     }
@@ -283,7 +303,7 @@ public final class Web {
     }
     // Schutz vor Cross-Site-Anfragen: eigener Header, den fremde Seiten nicht setzen dürfen
     if (!req.method.equals("GET") && !"1".equals(req.header("x-mcnet"))) {
-      return WebResponse.error(403, "Fehlender Header");
+      return WebResponse.error(403, I18n.tr("web.missing_header"));
     }
     switch (p) {
       case "/api/i18n" -> {

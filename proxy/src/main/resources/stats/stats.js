@@ -1,4 +1,16 @@
 'use strict';
+// Texte aus /i18n.js?set=pub (lang/<sprache>.properties, Schlüssel pub.*)
+const I18N = window.MCNET_I18N || { lang: 'de', texts: {} };
+const t = (key, vars) => {
+  let s = I18N.texts[key];
+  if (s == null) return key;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  return s;
+};
+document.documentElement.lang = I18N.lang;
+document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
+document.querySelectorAll('[data-i18n-placeholder]').forEach(e => { e.placeholder = t(e.dataset.i18nPlaceholder); });
+document.querySelectorAll('[data-i18n-aria-label]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.i18nAriaLabel)); });
 // Öffentliche Spielerstatistik (mcnet) – Ranglisten und Spielerprofile.
 (() => {
   const $ = id => document.getElementById(id);
@@ -42,8 +54,8 @@
 
   function loadBoard() {
     writeHash();
-    $('boardTitle').textContent = label(state.metric) + ' · ' + (state.server === '*' ? 'Netzwerk' : state.server)
-      + ' · ' + (state.period === 'week' ? 'diese Woche' : 'gesamt');
+    $('boardTitle').textContent = label(state.metric) + ' · ' + (state.server === '*' ? t('pub.netzwerk') : state.server)
+      + ' · ' + (state.period === 'week' ? t('pub.diese_woche') : 'gesamt');
     get('top', { metric: state.metric, server: state.server, period: state.period, n: 25 }).then(d => {
       const max = d.rows.length ? d.rows[0].value : 0;
       $('board').replaceChildren(...(d.rows.length ? d.rows.map((r, i) => {
@@ -53,14 +65,14 @@
           h('span', { class: 'rank' }, i + 1),
           h('div', { class: 'who' }, h('span', { class: 'name' }, r.name), bar),
           h('span', { class: 'val' }, r.text));
-      }) : [h('li', { class: 'empty' }, 'Noch keine Daten.')]));
+      }) : [h('li', { class: 'empty' }, t('pub.noch_keine_daten'))]));
     }).catch(e => $('board').replaceChildren(h('li', { class: 'empty' }, e.message)));
-    $('hlTitle').textContent = 'Spitzenreiter ' + (state.period === 'week' ? 'diese Woche' : 'gesamt');
+    $('hlTitle').textContent = t('pub.spitzenreiter', { value: (state.period === 'week' ? t('pub.diese_woche') : t('pub.gesamt')) });
     get('highlights', { period: state.period }).then(d => {
       $('highlights').replaceChildren(...(d.rows.length ? d.rows.map(r =>
         h('div', { class: 'hl', onclick: () => { state.metric = r.id; $('metric').value = r.id; loadBoard(); } },
           h('div', { class: 'l' }, r.label), h('div', { class: 'n' }, r.name), h('div', { class: 'v' }, r.text)))
-        : [h('div', { class: 'empty' }, 'Noch keine Daten.')]));
+        : [h('div', { class: 'empty' }, t('pub.noch_keine_daten'))]));
     }).catch(() => {});
   }
 
@@ -69,26 +81,26 @@
     writeHash();
     const box = $('profile');
     box.classList.remove('hidden');
-    box.replaceChildren(h('div', { class: 'muted' }, 'Lädt …'));
+    box.replaceChildren(h('div', { class: 'muted' }, t('pub.laedt')));
     get('player', { name }).then(p => {
       const cards = p.metrics.filter(m => m.total > 0).map(m => h('div', { class: 'card' },
         h('div', { class: 'l' }, m.label),
         h('div', {}, h('span', { class: 't' }, m.totalText), m.rank ? h('span', { class: 'r' }, '#' + m.rank) : null),
-        m.week > 0 ? h('div', { class: 'w' }, 'diese Woche ' + m.weekText) : null));
+        m.week > 0 ? h('div', { class: 'w' }, t('pub.diese_woche_2', { weekText: m.weekText })) : null));
       const cols = p.metrics.filter(m => m.total > 0);
       const table = p.servers.length ? h('div', { class: 'table' }, h('table', {},
-        h('thead', {}, h('tr', {}, h('th', {}, 'Server'), ...cols.map(m => h('th', {}, m.label)))),
+        h('thead', {}, h('tr', {}, h('th', {}, t('pub.stats.server')), ...cols.map(m => h('th', {}, m.label)))),
         h('tbody', {}, ...p.servers.map(s => h('tr', {}, h('td', {}, s.server),
           ...cols.map(m => h('td', {}, s.values[m.id]))))))) : null;
       box.replaceChildren(
         h('div', { class: 'head' }, h('h2', {}, p.name),
-          p.first ? h('span', { class: 'muted' }, 'dabei seit ' + new Date(p.first).toLocaleDateString('de-DE')) : null,
-          h('button', { class: 'close', onclick: closePlayer }, 'Schließen')),
-        cards.length ? h('div', { class: 'cards' }, cards) : h('div', { class: 'empty' }, 'Noch keine Werte.'),
-        table ? h('h3', {}, 'Pro Server') : null, table);
+          p.first ? h('span', { class: 'muted' }, t('pub.dabei_seit', { toLocaleDateString: new Date(p.first).toLocaleDateString(I18N.lang) })) : null,
+          h('button', { class: 'close', onclick: closePlayer }, t('pub.schliessen'))),
+        cards.length ? h('div', { class: 'cards' }, cards) : h('div', { class: 'empty' }, t('pub.noch_keine_werte')),
+        table ? h('h3', {}, t('pub.pro_server')) : null, table);
       box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }).catch(e => box.replaceChildren(h('div', { class: 'empty' }, e.message),
-      h('button', { class: 'close', onclick: closePlayer }, 'Schließen')));
+      h('button', { class: 'close', onclick: closePlayer }, t('pub.schliessen'))));
   }
 
   function closePlayer() {
@@ -101,7 +113,7 @@
     meta = m;
     readHash();
     $('metric').replaceChildren(...m.metrics.map(x => h('option', { value: x.id }, x.label)));
-    $('server').replaceChildren(h('option', { value: '*' }, 'Ganzes Netzwerk'),
+    $('server').replaceChildren(h('option', { value: '*' }, t('pub.ganzes_netzwerk')),
       ...m.servers.map(s => h('option', { value: s }, s)));
     $('names').replaceChildren(...m.players.map(n => h('option', { value: n })));
     if (!m.metrics.some(x => x.id === state.metric)) state.metric = 'playtime';
@@ -109,8 +121,7 @@
     $('metric').value = state.metric;
     $('server').value = state.server;
     for (const b of $('period').children) b.classList.toggle('on', b.dataset.p === state.period);
-    $('foot').textContent = m.lastScan ? 'Stand der Welten: ' + new Date(m.lastScan).toLocaleString('de-DE')
-      + ' · wird alle 10 Minuten aktualisiert · Woche ab Montag 0 Uhr' : 'Die Welten werden gerade zum ersten Mal gelesen …';
+    $('foot').textContent = m.lastScan ? t('pub.stand_welten_wird_alle_10', { toLocaleString: new Date(m.lastScan).toLocaleString(I18N.lang) }) : t('pub.welten_werden_gerade_zum_ersten');
     loadBoard();
     if (state.player) openPlayer(state.player);
   }).catch(e => $('board').replaceChildren(h('li', { class: 'empty' }, e.message)));

@@ -2,6 +2,19 @@
 // Zoom 0 = 1 Region (512 Blöcke) pro 512-px-Kachel, Zoom -k = 2^k Regionen pro Kachel.
 'use strict';
 
+// Texte aus /i18n.js?set=pub (lang/<sprache>.properties, Schlüssel pub.*)
+const I18N = window.MCNET_I18N || { lang: 'de', texts: {} };
+const t = (key, vars) => {
+  let s = I18N.texts[key];
+  if (s == null) return key;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
+  return s;
+};
+document.documentElement.lang = I18N.lang;
+document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
+document.querySelectorAll('[data-i18n-placeholder]').forEach(e => { e.placeholder = t(e.dataset.i18nPlaceholder); });
+document.querySelectorAll('[data-i18n-aria-label]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.i18nAriaLabel)); });
+
 const TILE = 512;
 const MIN_L = -5;
 const MAX_L = 3;
@@ -58,11 +71,11 @@ async function loadServers() {
   sel.replaceChildren(...S.servers.map(s => {
     const o = document.createElement('option');
     o.value = s.name;
-    o.textContent = s.name + (s.players ? ' · ' + s.players + ' online' : s.running ? '' : ' · schläft');
+    o.textContent = s.name + (s.players ? t('pub.online', { players: s.players }) : s.running ? '' : t('pub.schlaeft'));
     return o;
   }));
   if (!S.servers.length) {
-    notice('Noch hat kein Server eine Live-Karte. Admins schalten sie mit <b>/mc livemap &lt;server&gt; on</b> ein.');
+    notice(t('pub.noch_hat_kein_server_live'));
     return false;
   }
   if (!S.servers.some(s => s.name === S.server)) S.server = S.servers[0].name;
@@ -106,9 +119,9 @@ async function loadRegions() {
     S.levels.push(m);
   }
   S.info = d;
-  if (!S.regions.size) notice('In dieser Dimension gibt es noch nichts zu sehen – hier war noch niemand.');
-  else if (d.legacy) notice('Teile dieser Welt sind im alten Format (vor Minecraft 1.18) und bleiben leer.');
-  else if (d.sleeping) notice('Der Server-Knoten schläft – du siehst den letzten Stand.');
+  if (!S.regions.size) notice(t('pub.in_dieser_dimension_gibt_es'));
+  else if (d.legacy) notice(t('pub.teile_dieser_welt_sind_im'));
+  else if (d.sleeping) notice(t('pub.server_knoten_schlaeft_du_siehst'));
   else notice(null);
   if (!S.centered) centerDefault();
   render();
@@ -217,7 +230,7 @@ function draw() {
   const here = S.players.filter(p => p.dim === S.dim);
   markersEl.replaceChildren(...here.map(p => {
     const m = document.createElement('div');
-    m.className = 'marker' + (S.follow === p.name ? ' followed' : '');
+    m.className = 'marker' + (S.follow === p.name ? ' followed' : ''); // i18n-ignore
     m.style.left = Math.round((p.x - left) * ppb) + 'px';
     m.style.top = Math.round((p.z - top) * ppb) + 'px';
     const dot = document.createElement('div');
@@ -240,7 +253,7 @@ function renderPlayers() {
   const dimLabel = id => (s?.dims.find(d => d.id === id)?.label) || id.replace(/^.*~/, '');
   const list = $('players');
   if (!S.players.length) {
-    list.innerHTML = '<div class="empty">Gerade ist niemand auf diesem Server.</div>';
+    list.innerHTML = t('pub.gerade_ist_niemand_auf_diesem');
     return;
   }
   list.replaceChildren(...S.players.map(p => {
@@ -376,7 +389,7 @@ window.addEventListener('hashchange', () => {
   if (window.innerWidth > 900) $('players').classList.remove('hidden');
   try {
     if (!(await loadServers())) return;
-  } catch (e) { notice('Karte nicht erreichbar: ' + esc(e.message)); return; }
+  } catch (e) { notice(t('pub.karte_nicht_erreichbar', { message: esc(e.message) })); return; }
   await loadPlayers();
   await loadRegions();
   setInterval(loadPlayers, 3000);

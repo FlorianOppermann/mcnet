@@ -1,6 +1,7 @@
 // Code, den Proxy- und Lobby-Plugin teilen (wird in beide Jars eingebettet).
 plugins {
     `java-library`
+    `java-test-fixtures` // LangCheck: Prüfung der Sprachdateien in den Tests von Proxy und Lobby
 }
 
 java {

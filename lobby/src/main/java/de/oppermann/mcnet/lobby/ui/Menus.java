@@ -25,7 +25,7 @@ public final class Menus {
 
   final LobbyPlugin plugin;
 
-  static final List<String> DURATIONS = List.of("30m", "1h", "6h", "1d", "3d", "7d", "30d", "dauerhaft");
+  static final List<String> DURATIONS = List.of("30m", "1h", "6h", "1d", "3d", "7d", "30d", "perm");
 
   public Menus(LobbyPlugin plugin) {
     this.plugin = plugin;

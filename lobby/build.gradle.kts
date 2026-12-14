@@ -21,6 +21,7 @@ dependencies {
     compileOnly(libs.paper.api)
 
     testImplementation(libs.paper.api)
+    testImplementation(testFixtures(project(":common")))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
