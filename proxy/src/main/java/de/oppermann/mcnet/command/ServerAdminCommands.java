@@ -376,6 +376,66 @@ final class ServerAdminCommands {
     CommandSupport.send(src, l);
   }
 
+  /**
+   * /mc rules &lt;server&gt; [regel wert | difficulty|time|weather wert] – Spielregeln über RCON. Ohne
+   * Regel: Liste mit Schaltern zum Anklicken.
+   */
+  void rules(CommandSource src, String[] a) {
+    String name = CommandSupport.arg(a, 1, I18n.tr("rules.usage"));
+    ManagedServer s = mgr.get(name.toLowerCase(java.util.Locale.ROOT));
+    if (s == null) {
+      throw new UserException(I18n.tr("serveradmincommands.server_gibt_es_nicht"));
+    }
+    var gr = mgr.gameRules();
+    String what = a.length > 2 ? a[2].toLowerCase(java.util.Locale.ROOT) : null;
+    String value = a.length > 3 ? a[3] : null;
+    if (what != null && value == null) {
+      throw new UserException(I18n.tr("rules.usage"));
+    }
+    mgr.executor().execute(() -> {
+      try {
+        if (what == null) {
+          showRules(src, s, gr.read(s));
+          return;
+        }
+        switch (what) {
+          case "difficulty", "schwierigkeit" -> gr.difficulty(s, value);
+          case "time", "zeit" -> gr.time(s, value);
+          case "weather", "wetter" -> gr.weather(s, value);
+          default -> gr.set(s, what, value);
+        }
+        src.sendRichMessage(Msg.ok(I18n.tr("rules.set", "name", s.name, "what", what, "value", Msg.esc(value))));
+      } catch (UserException | java.io.IOException e) {
+        src.sendRichMessage(Msg.error(Msg.esc(e.getMessage())));
+      }
+    });
+  }
+
+  private static void showRules(CommandSource src, ManagedServer s, java.util.Map<String, Object> d) {
+    StringBuilder sb = new StringBuilder(I18n.tr("rules.header", "name", s.name));
+    String diff = String.valueOf(d.get("difficulty"));
+    sb.append("\n").append(I18n.tr("rules.difficulty_line", "value", diff));
+    for (String v : de.oppermann.mcnet.server.GameRules.DIFFICULTIES) {
+      sb.append(" <click:run_command:'/mc rules ").append(s.name).append(" difficulty ").append(v).append("'>")
+          .append(v.equals(diff) ? "<green>[" : "<gray>[").append(v).append("]</click>");
+    }
+    for (Object o : de.oppermann.mcnet.common.Json.arr(d.get("rules"))) {
+      var r = de.oppermann.mcnet.common.Json.obj(o);
+      String id = String.valueOf(r.get("id"));
+      String v = String.valueOf(r.get("value"));
+      sb.append("\n <gray>").append(Msg.esc(String.valueOf(r.get("label")))).append(":</gray> ");
+      if ("flag".equals(r.get("type"))) {
+        boolean on = "true".equals(v);
+        sb.append("<click:run_command:'/mc rules ").append(s.name).append(' ').append(id).append(' ').append(!on).append("'>")
+            .append(on ? "<green>[" + I18n.tr("common.on") + "]" : "<red>[" + I18n.tr("common.off") + "]").append("</click>");
+      } else {
+        sb.append("<click:suggest_command:'/mc rules ").append(s.name).append(' ').append(id).append(" '><aqua>[")
+            .append(v).append("]</aqua></click>");
+      }
+    }
+    src.sendRichMessage(sb.toString());
+  }
+
   void always(CommandSource src, String[] a) {
     String name = CommandSupport.arg(a, 1, I18n.tr("serveradmincommands.mc_always_on_off"));
     if (mgr.get(name) == null) {

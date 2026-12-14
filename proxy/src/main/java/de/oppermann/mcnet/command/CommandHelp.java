@@ -83,6 +83,7 @@ final class CommandHelp {
       l.add(cmd(I18n.tr("commandhelp.mc_access"), I18n.tr("commandhelp.zugang_zu_spieler_servern")));
       l.add(cmd(I18n.tr("commandhelp.mc_restart_sek"), I18n.tr("commandhelp.neustart_mit_countdown")));
       l.add(cmd(I18n.tr("commandhelp.mc_always_on_off"), I18n.tr("commandhelp.server_immer_an_lassen")));
+      l.add(cmd(I18n.tr("commandhelp.mc_rules"), I18n.tr("commandhelp.mc_rules_desc")));
       l.add(cmd(I18n.tr("commandhelp.mc_pregen_stop"), I18n.tr("commandhelp.stand_chunk_vorgenerierung_abbrechen")));
       l.add(cmd(I18n.tr("commandhelp.mc_backup_list_restore_auto"), I18n.tr("commandhelp.backup_jetzt_auflisten_einspielen")));
       l.add(cmd(I18n.tr("commandhelp.mc_backups_schedule_node_now"), I18n.tr("commandhelp.backup_zeitplan_und_ort")));

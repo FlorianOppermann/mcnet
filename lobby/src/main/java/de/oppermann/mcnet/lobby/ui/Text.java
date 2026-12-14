@@ -33,7 +33,9 @@ public final class Text {
       meta.displayName(mm("<!i>" + name));
       List<Component> l = new ArrayList<>();
       for (String line : lore) {
-        l.add(mm("<!i><gray>" + line)); // i18n-ignore
+        if (line != null && !line.isEmpty()) {
+          l.add(mm("<!i><gray>" + line)); // i18n-ignore
+        }
       }
       meta.lore(l);
       it.setItemMeta(meta);

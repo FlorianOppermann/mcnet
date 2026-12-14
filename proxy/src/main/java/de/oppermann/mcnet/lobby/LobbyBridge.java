@@ -398,6 +398,39 @@ public final class LobbyBridge {
         m.put("running", s.running);
         return m;
       }
+      case "rules", "ruleset" -> {
+        String name = Json.str(req, "server");
+        ManagedServer s = mgr.get(name);
+        if (s == null) {
+          throw new UserException(I18n.tr("lobbybridge.server_gibt_es_nicht"));
+        }
+        if (!admin && !(p instanceof Player pl && mc.isOwner(pl.getUsername(), s.name))) {
+          throw new UserException(I18n.tr("lobbybridge.nur_fuer_admins"));
+        }
+        var gr = mgr.gameRules();
+        String who = p instanceof Player pl ? pl.getUsername() : "?";
+        return java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+          try {
+            if (action.equals("ruleset")) {
+              String what = Json.str(req, "what");
+              String value = String.valueOf(req.get("value"));
+              switch (what == null ? "" : what) {
+                case "difficulty" -> gr.difficulty(s, value);
+                case "time" -> gr.time(s, value);
+                case "weather" -> gr.weather(s, value);
+                default -> gr.set(s, what, value);
+              }
+              ModerationService t = tools;
+              if (t != null) {
+                t.audit.record(who, AuditLog.MENU, "gamerule", s.name, what + "=" + value);
+              }
+            }
+            return (Object) gr.read(s);
+          } catch (java.io.IOException e) {
+            throw new UserException(e.getMessage());
+          }
+        }, mgr.executor());
+      }
       case "pluginsearch" -> {
         requireAdmin(admin);
         String name = Json.str(req, "server");

@@ -142,6 +142,45 @@ final class ServerApi {
     }
   }
 
+  /**
+   * Spielregeln eines laufenden Servers: GET liefert Schwierigkeit und Regeln, POST setzt eins davon
+   * ({@code {rule, value}}, {@code {difficulty}}, {@code {time}} oder {@code {weather}}).
+   */
+  WebResponse rules(WebRequest req) throws IOException {
+    ManagedServer s = server(req);
+    var gr = web.mgr.gameRules();
+    if (req.method.equals("GET")) {
+      if (!s.running) {
+        return WebResponse.json(Map.of("running", false));
+      }
+      Map<String, Object> m = new LinkedHashMap<>(gr.read(s));
+      m.put("running", true);
+      return WebResponse.json(m);
+    }
+    if (!req.method.equals("POST")) {
+      return WebResponse.error(405, I18n.tr("serverapi.methode_nicht_erlaubt"));
+    }
+    Map<String, Object> b = req.json();
+    String detail;
+    if (b.get("rule") != null) {
+      String v = gr.set(s, Json.str(b, "rule"), String.valueOf(b.get("value")));
+      detail = Json.str(b, "rule") + "=" + v;
+    } else if (b.get("difficulty") != null) {
+      gr.difficulty(s, Json.str(b, "difficulty"));
+      detail = "difficulty=" + Json.str(b, "difficulty");
+    } else if (b.get("time") != null) {
+      gr.time(s, Json.str(b, "time"));
+      detail = "time=" + Json.str(b, "time");
+    } else if (b.get("weather") != null) {
+      gr.weather(s, Json.str(b, "weather"));
+      detail = "weather=" + Json.str(b, "weather");
+    } else {
+      return WebResponse.error(400, I18n.tr("serverapi.methode_nicht_erlaubt"));
+    }
+    web.rec(req.user, "gamerule", s.name, detail);
+    return WebResponse.json(Map.of("ok", true));
+  }
+
   WebResponse world(WebRequest req) throws IOException {
     if (!req.method.equals("PUT")) {
       return WebResponse.error(400, "PUT erwartet.");

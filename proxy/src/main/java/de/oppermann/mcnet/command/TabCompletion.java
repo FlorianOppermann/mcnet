@@ -56,6 +56,19 @@ final class TabCompletion {
       }
       return CommandSupport.filter(opts, last);
     }
+    if (sub.equals("rules") && a.length == 3) {
+      List<String> o = new ArrayList<>(List.of("difficulty", "time", "weather"));
+      de.oppermann.mcnet.server.GameRules.RULES.forEach(r -> o.add(r.id()));
+      return CommandSupport.filter(o, last);
+    }
+    if (sub.equals("rules") && a.length == 4) {
+      return CommandSupport.filter(switch (a[2].toLowerCase(java.util.Locale.ROOT)) {
+        case "difficulty" -> de.oppermann.mcnet.server.GameRules.DIFFICULTIES;
+        case "time" -> de.oppermann.mcnet.server.GameRules.TIMES;
+        case "weather" -> de.oppermann.mcnet.server.GameRules.WEATHER;
+        default -> List.of("true", "false");
+      }, last);
+    }
     if (sub.equals("delete") && a.length == 3) {
       return CommandSupport.filter(List.of("confirm"), last);
     }
