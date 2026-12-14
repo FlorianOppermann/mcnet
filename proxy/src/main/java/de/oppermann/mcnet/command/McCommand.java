@@ -108,8 +108,7 @@ public final class McCommand implements SimpleCommand {
     dispatch(inv.source(), inv.arguments());
   }
 
-  /** Führt /mc mit diesen Argumenten aus (auch für Aktionen aus der Lobby-GUI). */
-  /** Führt /mc … aus – Texte in der Sprache des Absenders. */
+  /** Führt /mc mit diesen Argumenten aus (auch für Aktionen aus der Lobby-GUI) – Texte in der Sprache des Absenders. */
   public void dispatch(CommandSource src, String[] a) {
     Languages.run(src, () -> dispatchInLanguage(src, a));
   }

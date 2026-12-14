@@ -47,8 +47,10 @@ import org.slf4j.Logger;
  */
 public final class PluginPacks {
 
-  /** Paket: für eingebaute Plattform → Projekte; für eigene "any" → Projekte. */
-  /** Ein Paket; bei mitgelieferten Paketen kommen Name und Beschreibung aus der Sprachdatei (pack.&lt;id&gt;.*). */
+  /**
+   * Paket: für eingebaute Plattform → Projekte; für eigene "any" → Projekte. Bei mitgelieferten Paketen kommen Name und
+   * Beschreibung aus der Sprachdatei (pack.&lt;id&gt;.*).
+   */
   public record Pack(String id, String name, String description, boolean builtin, Map<String, List<String>> items) {
     @Override
     public String name() {
