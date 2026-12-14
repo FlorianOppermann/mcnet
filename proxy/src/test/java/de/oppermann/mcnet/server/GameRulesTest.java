@@ -24,7 +24,7 @@ class GameRulesTest {
 
     FakeServer(boolean modern) {
       this.modern = modern;
-      for (GameRules.Rule r : GameRules.RULES) {
+      for (de.oppermann.mcnet.common.GameRuleTable.Rule r : GameRules.RULES) {
         String n = modern ? r.modern() : r.legacy();
         if (n != null) {
           values.put(n, r.invertedLegacy() && !modern ? "false" : r.fallback());
